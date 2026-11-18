@@ -13,6 +13,7 @@ import {
   Layers,
   Search,
   FileText,
+  ChevronLeft,
   ChevronRight,
   Zap,
   X,
@@ -263,12 +264,19 @@ function mapBackendConvToItem(c: BackendConvResponse): ConversationItem {
 
 function mapBackendMessageToChatMessage(msg: BackendMessageResponse): ChatMessage {
   const d = msg.created_at ? new Date(msg.created_at) : new Date();
+  const now = new Date();
+  const isToday = d.toDateString() === now.toDateString();
+  const timeFormatted = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const dateFormatted = !isToday
+    ? `${d.toLocaleDateString([], { day: '2-digit', month: '2-digit' })} `
+    : '';
+
   return {
     id: msg.uuid || `msg-${msg.id}`,
     uuid: msg.uuid || `msg-${msg.id}`,
     role: msg.role || 'user',
     content: msg.content || '',
-    createdAt: d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    createdAt: `${dateFormatted}${timeFormatted}`,
     images: msg.metadata?.images || undefined,
     toolCalls: msg.tool_calls || undefined,
     metadata: msg.metadata || undefined,
@@ -543,6 +551,59 @@ export default function ChatbotPage() {
     },
     [conversations]
   );
+
+  // Tự động kiểm tra & đồng bộ ngầm khi người dùng quay lại trang hoặc khi đang tạo bài viết ở Backend
+  useEffect(() => {
+    const convUuid = activeConversation?.uuid || activeConversationId;
+    if (!convUuid) return;
+
+    const msgs = messagesByConv[convUuid] || messagesByConv[activeConversationId] || [];
+    const lastMsg = msgs[msgs.length - 1];
+
+    // Nếu tin nhắn cuối cùng là của user nhưng chưa có bot trả lời (do đang tạo ngầm ở Backend)
+    const isPendingAssistant = lastMsg?.role === 'user';
+    if (!isPendingAssistant && !isAiLoading) return;
+
+    let isPolling = true;
+    let pollCount = 0;
+    const maxPolls = 35; // 35 x 3s = 105s
+
+    const interval = setInterval(async () => {
+      pollCount++;
+      if (!isPolling || pollCount > maxPolls) {
+        clearInterval(interval);
+        return;
+      }
+
+      try {
+        const res = await apiClient.get(`/conversations/${convUuid}/messages`);
+        const serverMsgs = res.data?.data;
+        if (Array.isArray(serverMsgs) && serverMsgs.length > 0) {
+          const mapped = serverMsgs.map(mapBackendMessageToChatMessage);
+          const serverLast = mapped[mapped.length - 1];
+
+          // Khi bot đã hoàn thành tạo bài và lưu vào DB
+          if (serverLast && serverLast.role === 'assistant') {
+            setMessagesByConv((prev) => ({
+              ...prev,
+              [convUuid]: mapped,
+              [activeConversationId]: mapped,
+            }));
+            setIsAiLoading(false);
+            clearInterval(interval);
+            isPolling = false;
+          }
+        }
+      } catch {
+        // Tiếp tục thử lần sau
+      }
+    }, 3000);
+
+    return () => {
+      isPolling = false;
+      clearInterval(interval);
+    };
+  }, [activeConversationId, activeConversation, isAiLoading, messagesByConv]);
 
   const handleSendMessage = async (content: string, images: UploadedImage[]) => {
     const currentConvUuid = activeConversation?.uuid || activeConversationId;
@@ -1168,7 +1229,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
       <div className="relative flex flex-1 flex-col min-w-0 h-full overflow-hidden bg-gradient-to-b from-sky-50/25 via-white to-white">
         {/* Chat Center Header */}
         <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-sky-100 px-3 md:px-5 bg-white/95 backdrop-blur-xs">
-          <div className="flex items-center gap-2.5 truncate">
+          <div className="flex items-center gap-2">
             {/* Mobile toggle button */}
             <Button
               type="button"
@@ -1181,48 +1242,26 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
               <PanelLeft className="h-4 w-4" />
             </Button>
 
-            {/* Desktop toggle Left Conversation Sidebar */}
+            {/* Desktop toggle Left Conversation Sidebar (Chỉ icon mũi tên thu / mở) */}
             <Button
               type="button"
               variant="outline"
-              size="xs"
+              size="icon-sm"
               onClick={() => setIsLeftSidebarOpen(!isLeftSidebarOpen)}
               className={cn(
-                'hidden md:inline-flex items-center gap-1.5 h-8 rounded-xl border-sky-200 text-xs font-semibold transition-colors',
+                'hidden md:inline-flex items-center justify-center h-8.5 w-8.5 rounded-xl border-sky-200 transition-colors shrink-0',
                 isLeftSidebarOpen
                   ? 'bg-sky-50/80 text-sky-700 hover:bg-sky-100'
                   : 'bg-white text-slate-600 hover:bg-sky-50 hover:text-sky-700'
               )}
-              title="Đóng/Mở danh sách hội thoại bên trái"
+              title={isLeftSidebarOpen ? 'Thu gọn lịch sử' : 'Mở rộng lịch sử chat'}
             >
-              <PanelLeft className="h-3.5 w-3.5 text-sky-600" />
-              <span className="hidden xl:inline">
-                {isLeftSidebarOpen ? 'Ẩn Lịch Sử' : 'Lịch Sử Chat'}
-              </span>
+              {isLeftSidebarOpen ? (
+                <ChevronLeft className="h-4 w-4 text-sky-600" />
+              ) : (
+                <ChevronRight className="h-4 w-4 text-sky-600" />
+              )}
             </Button>
-
-            {/* Conversation Title & Website Status */}
-            <div className="flex flex-col truncate pl-1">
-              <div className="flex items-center gap-2 truncate">
-                <h1 className="truncate text-xs md:text-sm font-extrabold text-slate-800">
-                  {activeConversation?.title || 'Trợ lý AI Aura SEO'}
-                </h1>
-                <Badge
-                  variant="outline"
-                  className="hidden sm:inline-flex text-[10px] py-0 px-2 h-4.5 border-sky-200 text-sky-700 bg-sky-50 font-bold shrink-0"
-                >
-                  AI Copilot
-                </Badge>
-              </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                <span className="flex items-center gap-1 truncate text-sky-700 font-semibold">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  {activeWebsite?.name || 'Nha Khoa Thẩm Mỹ Smile Luxury'}
-                </span>
-                <span>•</span>
-                <span>{currentMessages.length} tin nhắn</span>
-              </div>
-            </div>
           </div>
 
           {/* Right Header Control: Gom gọn Cấu hình viết bài + Chế độ Toàn diện + Trung tâm tác vụ SEO vào 1 cụm nút duy nhất */}
@@ -1234,7 +1273,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                 setRightTab('config');
                 setIsRightSidebarOpen((prev) => (rightTab === 'config' ? !prev : true));
               }}
-              className="hidden lg:inline-flex items-center gap-2 rounded-xl border border-sky-200/80 bg-sky-50/60 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-sky-300 hover:bg-sky-100/60 transition-all cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-sky-200/80 bg-sky-50/60 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-sky-300 hover:bg-sky-100/60 transition-all cursor-pointer"
               title="Bấm để mở nhanh Cấu hình viết bài & Chế độ AI"
             >
               <span className="inline-flex items-center gap-1 text-sky-800 font-bold">
@@ -1253,38 +1292,33 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
               </span>
             </button>
 
-            {/* Nút Duy Nhất Mở/Đóng Bảng Điều Khiển Đè Lên (Cấu Hình + Chế Độ + Trung Tâm Tác Vụ SEO) */}
+            {/* Nút Mở/Đóng Bảng Cấu Hình & Tác Vụ SEO (Ẩn chữ, chỉ hiển thị icon) */}
             <Button
               type="button"
               variant={isRightSidebarOpen ? 'default' : 'outline'}
-              size="xs"
+              size="icon-sm"
               onClick={() => setIsRightSidebarOpen(!isRightSidebarOpen)}
               className={cn(
-                'h-8.5 gap-1.5 rounded-xl px-3 text-xs font-bold transition-all shadow-2xs cursor-pointer',
+                'relative h-8.5 w-8.5 rounded-xl transition-all shadow-2xs cursor-pointer',
                 isRightSidebarOpen
                   ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white hover:from-sky-600 hover:to-blue-700 border-transparent'
                   : 'border-sky-200 bg-white text-sky-700 hover:bg-sky-50'
               )}
-              title="Mở Cấu hình viết bài, Chế độ AI & Trung tâm tác vụ SEO"
+              title={isRightSidebarOpen ? 'Đóng bảng cấu hình' : 'Mở cấu hình & tác vụ SEO'}
             >
               {isRightSidebarOpen ? (
-                <PanelRightClose className="h-3.5 w-3.5" />
+                <PanelRightClose className="h-4 w-4" />
               ) : (
-                <SlidersHorizontal className="h-3.5 w-3.5 text-sky-600" />
+                <SlidersHorizontal className="h-4 w-4 text-sky-600" />
               )}
-              <span>
-                {isRightSidebarOpen ? 'Đóng Bảng Cấu Hình' : 'Cấu Hình & Tác Vụ SEO'}
-              </span>
-              <span
-                className={cn(
-                  'rounded-full px-1.5 py-0.2 text-[10px] font-extrabold',
-                  isRightSidebarOpen
-                    ? 'bg-white/25 text-white'
-                    : 'bg-sky-100 text-sky-700'
-                )}
-              >
-                {activeTasks.length}
-              </span>
+              {activeTasks.length > 0 && !isRightSidebarOpen && (
+                <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-sky-600 text-[8px] font-bold text-white items-center justify-center">
+                    {activeTasks.length}
+                  </span>
+                </span>
+              )}
             </Button>
           </div>
         </header>
@@ -1669,6 +1703,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
           isLoading={isAiLoading}
           userName={user?.name || 'Bạn'}
           websiteName={activeWebsite?.name || 'Nha Khoa Thẩm Mỹ Smile Luxury'}
+          conversationId={activeConversation?.uuid || activeConversationId}
           onSelectPrompt={(prompt) => handleSendMessage(prompt, [])}
           onApproveAction={handleApproveAction}
           onRejectAction={handleRejectAction}

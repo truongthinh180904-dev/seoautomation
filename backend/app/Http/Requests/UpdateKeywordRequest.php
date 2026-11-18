@@ -49,6 +49,17 @@ class UpdateKeywordRequest extends FormRequest
                 'integer',
                 Rule::exists('campaigns', 'id')->where($tenantOrWorkspaceCondition),
             ],
+            'topic_cluster_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists('topic_clusters', 'id')->where(function ($q) use ($workspaceId) {
+                    if ($workspaceId) {
+                        $q->where('workspace_id', $workspaceId);
+                    }
+                }),
+            ],
+            'search_intent' => ['sometimes', 'nullable', 'string', Rule::in(['informational', 'navigational', 'commercial', 'transactional'])],
             'language' => ['sometimes', 'string', 'max:10'],
             'search_volume' => ['sometimes', 'integer', 'min:0'],
             'difficulty' => ['sometimes', 'integer', 'min:0', 'max:100'],

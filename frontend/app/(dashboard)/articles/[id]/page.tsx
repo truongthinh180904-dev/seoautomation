@@ -59,8 +59,8 @@ export default function ArticleDetailPage() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-2xl font-black tracking-tight text-slate-900">Xem bài viết</h1>
-            <p className="text-sm font-medium text-slate-500">Bản xem nội bộ trên dashboard</p>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-800">Xem bài viết</h1>
+            <p className="text-xs text-slate-500">Bản xem trước nội dung & thông số Onpage</p>
           </div>
         </div>
 

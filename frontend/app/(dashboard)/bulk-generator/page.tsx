@@ -21,6 +21,8 @@ import {
   Upload,
   FolderTree,
   FileSpreadsheet,
+  Calendar as CalendarIcon,
+  Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,6 +34,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import apiClient, { get, post } from '@/lib/api/client';
 import { BulkProgressMonitor, BulkBatchProgress } from '@/components/features/bulk/BulkProgressMonitor';
+import { BulkProductionCalendar, CampaignOption } from '@/components/features/bulk/BulkProductionCalendar';
+import { AutomationFlowCanvas } from '@/components/features/bulk/AutomationFlowCanvas';
 
 interface WebsiteItem {
   id: number;
@@ -86,7 +90,11 @@ export default function BulkGeneratorPage() {
   const [pastBatches, setPastBatches] = useState<BulkBatchProgress[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
-  const [activeTab, setActiveTab] = useState<'create' | 'monitor' | 'history'>('create');
+  const [activeTab, setActiveTab] = useState<'calendar' | 'flow' | 'create' | 'monitor' | 'history'>('calendar');
+
+  // Flow canvas states passed from calendar
+  const [activeFlowCampaign, setActiveFlowCampaign] = useState<string>('Chiến dịch Nha khoa Thẩm mỹ Silo 2026');
+  const [activeFlowTotal, setActiveFlowTotal] = useState<number>(12);
 
   // Parse keywords list
   const parsedKeywords = keywordsText
@@ -111,7 +119,7 @@ export default function BulkGeneratorPage() {
         }
       }
     } catch {
-      // Fallback fallback or silently catch
+      // Fallback
     } finally {
       setIsLoadingWebsites(false);
     }
@@ -151,6 +159,31 @@ export default function BulkGeneratorPage() {
     fetchWebsites();
     fetchBatchHistory();
     fetchTopicClusters();
+
+    if (typeof window !== 'undefined') {
+      const prefillRaw = sessionStorage.getItem('bulk_generator_prefill');
+      const campaignIdRaw = sessionStorage.getItem('bulk_generator_campaign_id');
+      if (prefillRaw) {
+        try {
+          const parsed = JSON.parse(prefillRaw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setKeywordsText(parsed.join('\n'));
+            if (campaignIdRaw) {
+              setBatchName(`Lô bài viết Chiến dịch #${campaignIdRaw}`);
+            } else {
+              setBatchName(`Lô bài viết chiến lược (${parsed.length} từ khóa)`);
+            }
+            setActiveTab('create');
+            toast.success(`Đã tự động nạp ${parsed.length} từ khóa từ Nghiên cứu & Chiến lược!`);
+          }
+        } catch {
+          // ignore parsing error
+        } finally {
+          sessionStorage.removeItem('bulk_generator_prefill');
+          sessionStorage.removeItem('bulk_generator_campaign_id');
+        }
+      }
+    }
   }, [fetchWebsites, fetchBatchHistory, fetchTopicClusters]);
 
   const handleSelectCluster = (clusterId: number) => {
@@ -224,93 +257,72 @@ export default function BulkGeneratorPage() {
         });
         toast.success(`Đã nhập thành công ${lines.length} từ khóa từ tệp ${file.name}`);
       } else {
-        toast.error('Không tìm thấy từ khóa hợp lệ trong tệp.');
+        toast.error('Không tìm thấy danh sách từ khóa hợp lệ trong tệp.');
       }
     };
     reader.readAsText(file);
     e.target.value = '';
   };
 
-  // Real-time polling for active batch
+  // Poll progress if activeBatch is processing
   useEffect(() => {
-    if (!activeBatch || !['pending', 'processing'].includes(activeBatch.status)) {
-      return;
-    }
+    if (!activeBatch || activeBatch.status !== 'processing') return;
 
     const interval = setInterval(async () => {
       try {
-        const res = await get<ApiResponseEnvelope<BulkBatchProgress>>(
-          `/bulk-batches/${activeBatch.uuid}/progress`
-        );
+        const res = await get<ApiResponseEnvelope<BulkBatchProgress>>(`/bulk-batches/${activeBatch.uuid}/progress`);
         if (res && res.data) {
           setActiveBatch(res.data);
           if (['completed', 'partially_failed', 'failed', 'cancelled'].includes(res.data.status)) {
-            toast.success(`Lô bài viết "${res.data.name}" đã hoàn tất!`);
             fetchBatchHistory();
           }
         }
       } catch {
-        // Silently skip poll error
+        // Silently keep polling
       }
-    }, 2500);
+    }, 4000);
 
     return () => clearInterval(interval);
   }, [activeBatch, fetchBatchHistory]);
 
-  // Refresh active batch manually
-  const handleRefreshActive = async () => {
-    if (!activeBatch) return;
-    try {
-      const res = await get<ApiResponseEnvelope<BulkBatchProgress>>(
-        `/bulk-batches/${activeBatch.uuid}/progress`
-      );
-      if (res && res.data) {
-        setActiveBatch(res.data);
-        toast.info('Đã cập nhật tiến độ mới nhất');
-      }
-    } catch {
-      toast.error('Không thể cập nhật tiến độ lô bài viết');
-    }
-  };
-
-  // Cancel batch
   const handleCancelBatch = async (uuid: string) => {
+    if (!confirm('Bạn có chắc chắn muốn hủy sản xuất các bài viết còn lại trong lô này? Tiền credit chưa dùng sẽ được hoàn trả.')) {
+      return;
+    }
+
     try {
       setIsCancelling(true);
-      const res = await post<ApiResponseEnvelope<BulkBatchProgress>>(
-        `/bulk-batches/${uuid}/cancel`,
-        { reason: 'Người dùng hủy thao tác từ Dashboard' }
-      );
+      const res = await post<ApiResponseEnvelope<BulkBatchProgress>>(`/bulk-batches/${uuid}/cancel`);
       if (res && res.data) {
         setActiveBatch(res.data);
-        toast.success('Đã hủy lô bài viết và hoàn trả credit thành công.');
+        toast.success(res.message || 'Đã hủy lô bài viết thành công. Credit dư đã được hoàn lại.');
         fetchBatchHistory();
       }
     } catch {
-      toast.error('Lỗi khi hủy lô bài viết.');
+      toast.error('Không thể hủy lô bài viết. Vui lòng thử lại.');
     } finally {
       setIsCancelling(false);
     }
   };
 
-  // Submit new bulk batch
   const handleSubmitBatch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedWebsiteId) {
-      toast.error('Vui lòng chọn Website mục tiêu');
+
+    if (keywordCount < 1) {
+      toast.error('Vui lòng nhập tối thiểu 1 từ khóa để sản xuất.');
       return;
     }
 
-    if (keywordCount === 0) {
-      toast.error('Vui lòng nhập ít nhất 1 từ khóa');
+    if (keywordCount > 100) {
+      toast.error('Mỗi đợt sản xuất tối đa 100 từ khóa để đảm bảo hiệu năng máy chủ.');
       return;
     }
 
+    setIsSubmitting(true);
     try {
-      setIsSubmitting(true);
       const payload = {
+        name: batchName.trim() || `Lô bài viết SEO (${keywordCount} từ khóa)`,
         website_id: selectedWebsiteId,
-        name: batchName.trim() || `Lô bài viết SEO - ${new Date().toLocaleDateString('vi-VN')}`,
         keywords: parsedKeywords,
         tone,
         target_word_count: targetWordCount,
@@ -340,21 +352,28 @@ export default function BulkGeneratorPage() {
     }
   };
 
+  const handleStartFlowWithCampaign = (campaign: CampaignOption, totalToProduce: number) => {
+    setActiveFlowCampaign(campaign.name);
+    setActiveFlowTotal(totalToProduce);
+    setActiveTab('flow');
+    toast.success(`Đã nạp ${campaign.name} (${totalToProduce} bài viết) vào Flow Tự Động Hóa!`);
+  };
+
   return (
-    <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="space-y-6 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-slate-100 shadow-xs">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600">
-              <Layers className="w-6 h-6" />
+            <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
+              <Layers className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                Sản Xuất Bài Viết Hàng Loạt (Bulk Content Generator)
+              <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-800">
+                Sản Xuất Bài Viết Hàng Loạt
               </h1>
-              <p className="text-sm text-slate-500 mt-0.5">
-                Tạo 10–100 bài viết chuẩn SEO cùng lúc theo lô với cơ chế giữ và tự động hoàn credit an toàn.
+              <p className="text-xs text-slate-500 mt-0.5">
+                Lên lịch theo cụm Silo, chia đều bài viết theo ngày và theo dõi luồng tự động hóa real-time.
               </p>
             </div>
           </div>
@@ -366,7 +385,7 @@ export default function BulkGeneratorPage() {
               variant="outline"
               size="sm"
               onClick={() => setActiveTab('monitor')}
-              className="flex items-center gap-1.5"
+              className="flex items-center gap-1.5 text-xs h-9 rounded-xl border-slate-200"
             >
               <Loader2 className={`w-3.5 h-3.5 ${activeBatch.status === 'processing' ? 'animate-spin text-blue-600' : ''}`} />
               Lô đang chạy ({activeBatch.progress_percent}%)
@@ -376,55 +395,77 @@ export default function BulkGeneratorPage() {
       </div>
 
       {/* Main Tabs Navigation */}
-      <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as 'create' | 'monitor' | 'history')}>
-        <TabsList className="bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
-          <TabsTrigger value="create" className="flex items-center gap-2 text-xs sm:text-sm">
-            <PlusCircle className="w-4 h-4" />
-            Tạo Lô Mới
+      <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)}>
+        <TabsList className="bg-slate-100 p-1 rounded-2xl flex flex-wrap gap-1">
+          <TabsTrigger value="calendar" className="flex items-center gap-1.5 text-xs font-medium rounded-xl">
+            <CalendarIcon className="w-3.5 h-3.5 text-blue-600" />
+            Lịch Sản Xuất Silo
           </TabsTrigger>
-          <TabsTrigger value="monitor" className="flex items-center gap-2 text-xs sm:text-sm">
-            <Clock className="w-4 h-4" />
+          <TabsTrigger value="flow" className="flex items-center gap-1.5 text-xs font-medium rounded-xl">
+            <Zap className="w-3.5 h-3.5 text-amber-500" />
+            Flow Tự Động Hóa Real-Time
+          </TabsTrigger>
+          <TabsTrigger value="create" className="flex items-center gap-1.5 text-xs font-medium rounded-xl">
+            <PlusCircle className="w-3.5 h-3.5 text-indigo-500" />
+            Sản Xuất Nhanh
+          </TabsTrigger>
+          <TabsTrigger value="monitor" className="flex items-center gap-1.5 text-xs font-medium rounded-xl">
+            <Clock className="w-3.5 h-3.5 text-sky-500" />
             Tiến Độ Realtime
             {activeBatch && activeBatch.status === 'processing' && (
-              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse ml-1" />
+              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse ml-0.5" />
             )}
           </TabsTrigger>
-          <TabsTrigger value="history" className="flex items-center gap-2 text-xs sm:text-sm">
-            <History className="w-4 h-4" />
+          <TabsTrigger value="history" className="flex items-center gap-1.5 text-xs font-medium rounded-xl">
+            <History className="w-3.5 h-3.5 text-slate-500" />
             Lịch Sử Lô ({pastBatches.length})
           </TabsTrigger>
         </TabsList>
 
-        {/* TAB 1: FORM TẠO LÔ MỚI */}
-        <TabsContent value="create" className="mt-6 space-y-6">
+        {/* TAB 1: CUỐN LỊCH SẢN XUẤT HÀNG LOẠT (SILO CADENCE CALENDAR) */}
+        <TabsContent value="calendar" className="mt-5 space-y-6">
+          <BulkProductionCalendar onStartFlowWithCampaign={handleStartFlowWithCampaign} />
+        </TabsContent>
+
+        {/* TAB 2: FLOW TỰ ĐỘNG HÓA REAL-TIME (NODE CANVAS) */}
+        <TabsContent value="flow" className="mt-5 space-y-6">
+          <AutomationFlowCanvas
+            campaignName={activeFlowCampaign}
+            totalArticles={activeFlowTotal}
+            onViewArticles={() => setActiveTab('monitor')}
+          />
+        </TabsContent>
+
+        {/* TAB 3: FORM TẠO LÔ MỚI THỦ CÔNG */}
+        <TabsContent value="create" className="mt-5 space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left 2 Cols: Form Inputs */}
             <div className="lg:col-span-2 space-y-6">
-              <Card className="border border-slate-200 dark:border-slate-800">
+              <Card className="border border-slate-100 rounded-3xl shadow-xs bg-white">
                 <CardHeader>
-                  <CardTitle className="text-lg font-bold flex items-center gap-2">
-                    <Sparkles className="w-5 h-5 text-indigo-500" />
+                  <CardTitle className="text-base font-semibold text-slate-800 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-indigo-500" />
                     Cấu Hình Lô Bài Viết
                   </CardTitle>
-                  <CardDescription>
+                  <CardDescription className="text-xs text-slate-500">
                     Nhập danh sách từ khóa và thiết lập quy chuẩn phong cách bài viết.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <form onSubmit={handleSubmitBatch} className="space-y-5">
+                  <form onSubmit={handleSubmitBatch} className="space-y-4">
                     {/* Website Selector */}
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <label className="text-xs font-medium text-slate-700 flex items-center gap-1.5">
                         <Globe className="w-3.5 h-3.5 text-blue-500" />
                         Website xuất bản
                       </label>
                       {isLoadingWebsites ? (
-                        <Skeleton className="h-10 w-full rounded-md" />
+                        <Skeleton className="h-9 w-full rounded-xl" />
                       ) : (
                         <select
                           value={selectedWebsiteId || ''}
                           onChange={(e) => setSelectedWebsiteId(Number(e.target.value))}
-                          className="w-full h-10 px-3 py-2 text-sm rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full h-9 px-3 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         >
                           {websites.map((w) => (
                             <option key={w.id} value={w.id}>
@@ -437,31 +478,31 @@ export default function BulkGeneratorPage() {
 
                     {/* Batch Name */}
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      <label className="text-xs font-medium text-slate-700">
                         Tên đợt sản xuất (Batch Name)
                       </label>
                       <Input
-                        placeholder="VD: Chiến dịch SEO Dịch vụ Tháng 11..."
+                        placeholder="VD: Chiến dịch SEO Dịch vụ Nha khoa..."
                         value={batchName}
                         onChange={(e) => setBatchName(e.target.value)}
-                        className="text-sm"
+                        className="h-9 text-xs rounded-xl"
                       />
                     </div>
 
                     {/* Keywords Textarea */}
                     <div className="space-y-2">
                       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
-                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                        <label className="text-xs font-medium text-slate-700 flex items-center gap-1">
                           <FileText className="w-3.5 h-3.5 text-indigo-500" />
                           Danh sách từ khóa SEO (Mỗi từ khóa 1 dòng)
                         </label>
                         <span className="text-xs font-medium text-slate-500">
-                          Đã nhập: <strong className="text-blue-600">{keywordCount}</strong> từ khóa
+                          Đã nhập: <strong className="text-blue-600 font-semibold">{keywordCount}</strong> từ khóa
                         </span>
                       </div>
 
-                      {/* Quick Import Tools: Topic Clusters, Excel/CSV, Sample Preset */}
-                      <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                      {/* Quick Import Tools */}
+                      <div className="flex flex-wrap items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200/80">
                         {topicClusters.length > 0 && (
                           <div className="flex items-center gap-1.5">
                             <FolderTree className="w-3.5 h-3.5 text-purple-600" />
@@ -473,7 +514,7 @@ export default function BulkGeneratorPage() {
                                 }
                               }}
                               defaultValue=""
-                              className="text-xs h-7 px-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 font-medium"
+                              className="text-xs h-7 px-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium"
                             >
                               <option value="">+ Chọn từ Cụm chủ đề ({topicClusters.length})</option>
                               {topicClusters.map((c) => (
@@ -485,7 +526,7 @@ export default function BulkGeneratorPage() {
                           </div>
                         )}
 
-                        <label className="inline-flex items-center gap-1.5 text-xs h-7 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 font-medium cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                        <label className="inline-flex items-center gap-1.5 text-xs h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium cursor-pointer hover:bg-slate-100">
                           <Upload className="w-3 h-3 text-sky-600" />
                           <span>Nhập file Excel/CSV/TXT</span>
                           <input
@@ -496,98 +537,86 @@ export default function BulkGeneratorPage() {
                           />
                         </label>
 
-                        <Button
+                        <button
                           type="button"
-                          variant="ghost"
-                          size="sm"
                           onClick={handleInsertSampleKeywords}
-                          className="h-7 text-xs px-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
+                          className="inline-flex items-center gap-1 text-xs h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-100"
                         >
-                          <FileSpreadsheet className="w-3 h-3 mr-1" />
-                          Mẫu 10 từ khóa Nha khoa
-                        </Button>
+                          <Sparkles className="w-3 h-3 text-amber-500" />
+                          <span>Tải 10 từ khóa mẫu</span>
+                        </button>
                       </div>
 
                       <Textarea
-                        rows={8}
-                        placeholder={"dịch vụ seo tổng thể 2026\ncách tối ưu h1 h4 chuẩn seo\nchiến lược entity seo cho doanh nghiệp\n..."}
+                        rows={7}
+                        placeholder="nhổ răng khôn không đau&#10;chi phí niềng răng trong suốt&#10;trồng răng implant giá bao nhiêu..."
                         value={keywordsText}
                         onChange={(e) => setKeywordsText(e.target.value)}
-                        className="font-mono text-sm leading-relaxed resize-y"
+                        className="font-mono text-xs leading-relaxed resize-none rounded-xl"
                       />
                     </div>
 
-                    {/* Options Grid */}
+                    {/* Quality & Tone Options */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                       <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                          <Sliders className="w-3.5 h-3.5 text-slate-500" />
-                          Giọng văn (Tone of Voice)
-                        </label>
+                        <label className="text-xs font-medium text-slate-700">Giọng văn bài viết (Tone of Voice)</label>
                         <select
                           value={tone}
-                          onChange={(e) => setTone(e.target.value as 'professional' | 'conversational' | 'authoritative' | 'persuasive')}
-                          className="w-full h-10 px-3 py-2 text-sm rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          onChange={(e) => setTone(e.target.value as any)}
+                          className="w-full h-9 px-3 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none"
                         >
-                          <option value="professional">Chuyên nghiệp (Professional)</option>
-                          <option value="authoritative">Chuyên gia đầu ngành (Authoritative)</option>
-                          <option value="conversational">Thân thiện, gần gũi (Conversational)</option>
-                          <option value="persuasive">Thuyết phục chuyển đổi (Persuasive)</option>
+                          <option value="professional">Chuyên nghiệp &amp; Khách quan (Chuẩn SEO)</option>
+                          <option value="conversational">Thân thiện, Gần gũi (Blog/Review)</option>
+                          <option value="authoritative">Chuyên gia Y khoa / Kỹ thuật cao</option>
+                          <option value="persuasive">Thuyết phục, Kêu gọi hành động (Bán hàng)</option>
                         </select>
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Độ dài bài viết mục tiêu
-                        </label>
+                        <label className="text-xs font-medium text-slate-700">Độ dài mục tiêu mỗi bài</label>
                         <select
                           value={targetWordCount}
                           onChange={(e) => setTargetWordCount(Number(e.target.value))}
-                          className="w-full h-10 px-3 py-2 text-sm rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full h-9 px-3 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none"
                         >
-                          <option value={1000}>Tiêu chuẩn (1,000 từ)</option>
-                          <option value={1500}>Chuyên sâu (1,500 từ)</option>
-                          <option value={2000}>Pillar Page dài (2,000 từ)</option>
+                          <option value={1200}>Khoảng 1.200 từ (Bài cơ bản)</option>
+                          <option value={1500}>Khoảng 1.500 từ (Tiêu chuẩn SEO)</option>
+                          <option value={2000}>Khoảng 2.000 từ (Chuyên sâu E-E-A-T)</option>
+                          <option value={2500}>Khoảng 2.500+ từ (Pillar Pillar Article)</option>
                         </select>
                       </div>
                     </div>
 
-                    {/* Checkboxes */}
-                    <div className="pt-2 flex flex-col sm:flex-row gap-4">
-                      <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                    <div className="flex flex-wrap items-center gap-5 pt-1 text-xs text-slate-600">
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
                         <input
                           type="checkbox"
                           checked={includeImages}
                           onChange={(e) => setIncludeImages(e.target.checked)}
-                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          className="h-4 w-4 rounded border-slate-300 text-blue-600"
                         />
-                        Tự động sinh ảnh minh họa AI theo ngữ cảnh H2
+                        <span>Tự động tạo và chèn hình ảnh WebP chuẩn SEO</span>
                       </label>
 
-                      <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
                         <input
                           type="checkbox"
                           checked={autoPublish}
                           onChange={(e) => setAutoPublish(e.target.checked)}
-                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          className="h-4 w-4 rounded border-slate-300 text-blue-600"
                         />
-                        Tự động xuất bản lên WordPress khi hoàn tất
+                        <span>Tự động xuất bản sang WordPress khi tạo xong</span>
                       </label>
                     </div>
 
-                    {/* Double-Submit Protected Submit Button */}
-                    <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+                    <div className="pt-3">
                       <Button
                         type="submit"
-                        disabled={isSubmitting || keywordCount === 0 || !selectedWebsiteId}
-                        className="w-full sm:w-auto min-w-[200px] bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center justify-center gap-2"
+                        disabled={isSubmitting || keywordCount === 0}
+                        className="w-full h-10 gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs"
                       >
-                        {isSubmitting ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Sparkles className="w-4 h-4" />
-                        )}
-                        {isSubmitting ? 'Đang khởi tạo lô...' : `Khởi tạo & Giữ ${estimatedCredits} Credits`}
+                        {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                        {isSubmitting ? 'Đang khởi tạo lô bài...' : `Bắt đầu Sản Xuất Hàng Loạt (${keywordCount} Bài)`}
                       </Button>
                     </div>
                   </form>
@@ -595,132 +624,94 @@ export default function BulkGeneratorPage() {
               </Card>
             </div>
 
-            {/* Right 1 Col: Real-time Credit Estimator & Policies */}
-            <div className="space-y-6">
-              <Card className="border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-blue-50/30 dark:from-slate-900 dark:to-blue-950/20">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm font-bold flex items-center gap-2">
+            {/* Right Column: Pricing & Credit Preview */}
+            <div className="space-y-4">
+              <Card className="border border-slate-100 rounded-3xl shadow-xs bg-white">
+                <CardHeader>
+                  <CardTitle className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
                     <Coins className="w-4 h-4 text-amber-500" />
-                    Dự Toán Phí Credit
+                    Dự Toán Chi Phí Credit
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex justify-between items-center text-sm py-1 border-b border-slate-200/60 dark:border-slate-800">
-                    <span className="text-slate-600 dark:text-slate-400">Số lượng từ khóa:</span>
-                    <span className="font-bold text-slate-900 dark:text-slate-100">{keywordCount} bài</span>
+                <CardContent className="space-y-3.5 text-xs">
+                  <div className="flex justify-between items-center py-1 border-b border-slate-100">
+                    <span className="text-slate-500">Số lượng từ khóa:</span>
+                    <span className="font-semibold text-slate-800">{keywordCount} bài</span>
                   </div>
 
-                  <div className="flex justify-between items-center text-sm py-1 border-b border-slate-200/60 dark:border-slate-800">
-                    <span className="text-slate-600 dark:text-slate-400">Đơn giá áp dụng:</span>
-                    <div className="text-right">
-                      <span className="font-bold text-blue-600 dark:text-blue-400">{unitCost} credit / bài</span>
-                      {isTierEligible ? (
-                        <p className="text-[10px] text-emerald-600 font-medium">✓ Đã áp dụng ưu đãi sỉ (≥ 10 bài)</p>
-                      ) : (
-                        <p className="text-[10px] text-slate-400">Nhập ≥ 10 bài để giảm còn 18 credit</p>
-                      )}
+                  <div className="flex justify-between items-center py-1 border-b border-slate-100">
+                    <span className="text-slate-500">Đơn giá mỗi bài:</span>
+                    <span className="font-semibold text-slate-800 font-mono">{unitCost} credits</span>
+                  </div>
+
+                  {isTierEligible && (
+                    <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-800 text-[11px] flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>Áp dụng chiết khấu lô lớn (Giảm 10% cho đợt từ 10 bài)</span>
                     </div>
+                  )}
+
+                  <div className="flex justify-between items-center pt-2">
+                    <span className="font-semibold text-slate-700">Tổng credit tạm giữ:</span>
+                    <span className="text-lg font-bold text-blue-600 font-mono">
+                      {estimatedCredits.toLocaleString()} <span className="text-xs font-normal">credits</span>
+                    </span>
                   </div>
 
-                  <div className="flex justify-between items-center text-base pt-2">
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">Tổng credit giữ trước:</span>
-                    <span className="font-extrabold text-amber-600 text-lg">{estimatedCredits} Credits</span>
-                  </div>
-
-                  {/* Safety Policy Notice */}
-                  <div className="p-3 rounded-lg bg-blue-100/60 dark:bg-blue-950/40 text-[11px] text-slate-700 dark:text-slate-300 space-y-1">
-                    <div className="flex items-center gap-1.5 font-bold text-blue-700 dark:text-blue-400">
-                      <Check className="w-3.5 h-3.5" />
-                      Cam Kết Bảo Vệ Số Dư (Zero Loss):
+                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100 text-[11px] text-slate-500 space-y-1">
+                    <div className="flex items-center gap-1 text-slate-700 font-medium">
+                      <Info className="w-3 h-3 text-blue-500" />
+                      Cơ chế hoàn tiền tự động:
                     </div>
-                    <p>• Credit chỉ được trừ thật khi từng bài viết hoàn thành thành công.</p>
-                    <p>• Nếu bất kỳ bài viết nào gặp lỗi, hệ thống tự động hoàn lại 100% credit ngay lập tức.</p>
+                    <p>Nếu có bất kỳ bài viết nào bị lỗi trong pipeline, hệ thống sẽ tự động hoàn trả 100% credit cho bài viết đó.</p>
                   </div>
-                </CardContent>
-              </Card>
-
-              {/* Tips Card */}
-              <Card className="border border-slate-200 dark:border-slate-800">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                    <Info className="w-3.5 h-3.5 text-indigo-500" />
-                    Lời khuyên tối ưu
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs text-slate-600 dark:text-slate-400 space-y-2">
-                  <p>• Gom các từ khóa có cùng Search Intent vào các Topic Cluster trước khi tạo hàng loạt.</p>
-                  <p>• Cơ chế Throttling sẽ tự động dãn cách các bài viết 2 giây để tránh chạm ngưỡng Rate Limit.</p>
-                  <p>• Bạn có thể đóng trình duyệt, hệ thống Queue Worker sẽ tiếp tục xử lý ngầm và gửi thông báo.</p>
                 </CardContent>
               </Card>
             </div>
           </div>
         </TabsContent>
 
-        {/* TAB 2: THEO DÕI TIẾN ĐỘ REALTIME */}
-        <TabsContent value="monitor" className="mt-6 space-y-6">
+        {/* TAB 4: TIẾN ĐỘ REALTIME (MONITOR) */}
+        <TabsContent value="monitor" className="mt-5 space-y-6">
           {activeBatch ? (
             <BulkProgressMonitor
               batch={activeBatch}
-              onRefresh={handleRefreshActive}
               onCancel={handleCancelBatch}
               isCancelling={isCancelling}
             />
           ) : (
-            <Card className="border border-dashed border-slate-200 dark:border-slate-800 py-12 text-center">
-              <CardContent className="space-y-3">
-                <Clock className="w-10 h-10 text-slate-300 mx-auto" />
-                <h3 className="text-base font-semibold text-slate-700 dark:text-slate-300">
-                  Chưa có lô bài viết nào được chọn
-                </h3>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Hãy khởi tạo lô mới từ tab &quot;Tạo Lô Mới&quot; hoặc chọn một lô đã có trong tab &quot;Lịch Sử Lô&quot;.
-                </p>
-                <Button size="sm" onClick={() => setActiveTab('create')} className="mt-2 text-xs">
-                  Tạo lô bài viết ngay
-                </Button>
-              </CardContent>
-            </Card>
+            <div className="p-12 text-center rounded-3xl border border-slate-100 bg-white">
+              <Clock className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+              <p className="text-sm font-semibold text-slate-700">Chưa có đợt sản xuất nào đang chạy</p>
+              <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                Chọn tab Lịch Sản Xuất hoặc Sản Xuất Nhanh để khởi động tiến trình tạo bài viết tự động.
+              </p>
+            </div>
           )}
         </TabsContent>
 
-        {/* TAB 3: LỊCH SỬ CÁC LÔ ĐÃ TẠO */}
-        <TabsContent value="history" className="mt-6 space-y-6">
-          <Card className="border border-slate-200 dark:border-slate-800">
-            <CardHeader className="pb-3">
-              <div className="flex justify-between items-center">
-                <div>
-                  <CardTitle className="text-base font-bold">Lịch Sử Các Đợt Sản Xuất Hàng Loạt</CardTitle>
-                  <CardDescription className="text-xs">Theo dõi và truy cập lại các lô bài viết đã thực hiện.</CardDescription>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={fetchBatchHistory}
-                  disabled={isLoadingHistory}
-                  className="flex items-center gap-1.5 text-xs"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingHistory ? 'animate-spin' : ''}`} />
-                  Làm mới
-                </Button>
-              </div>
+        {/* TAB 5: LỊCH SỬ LÔ BÀI VIẾT (HISTORY) */}
+        <TabsContent value="history" className="mt-5 space-y-6">
+          <Card className="border border-slate-100 rounded-3xl shadow-xs bg-white">
+            <CardHeader>
+              <CardTitle className="text-base font-semibold text-slate-800">Lịch Sử Các Đợt Sản Xuất</CardTitle>
+              <CardDescription className="text-xs text-slate-500">Xem lại các lô bài viết đã tạo và chi phí credit.</CardDescription>
             </CardHeader>
             <CardContent>
-              {/* Responsive Table (Reviewer criteria 12) */}
-              <div className="w-full overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                <table className="w-full text-left text-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
-                      <th className="p-3 font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">Tên lô bài viết</th>
-                      <th className="p-3 font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">Số lượng</th>
-                      <th className="p-3 font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">Trạng thái</th>
-                      <th className="p-3 font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">Tiến độ</th>
-                      <th className="p-3 font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">Credit quyết toán</th>
-                      <th className="p-3 font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">Thời gian</th>
-                      <th className="p-3 font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap text-right">Thao tác</th>
+                    <tr className="border-b border-slate-100 text-slate-400 font-semibold">
+                      <th className="p-3">Tên lô bài</th>
+                      <th className="p-3">Số lượng</th>
+                      <th className="p-3">Trạng thái</th>
+                      <th className="p-3">Tiến độ</th>
+                      <th className="p-3">Credit tiêu hao</th>
+                      <th className="p-3">Ngày tạo</th>
+                      <th className="p-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 bg-white dark:bg-slate-950">
+                  <tbody className="divide-y divide-slate-100">
                     {pastBatches.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="p-8 text-center text-slate-500 text-xs">
@@ -729,11 +720,11 @@ export default function BulkGeneratorPage() {
                       </tr>
                     ) : (
                       pastBatches.map((batch) => (
-                        <tr key={batch.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/40 transition-colors">
-                          <td className="p-3 font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                        <tr key={batch.id} className="hover:bg-slate-50/50 transition-colors">
+                          <td className="p-3 font-medium text-slate-800 whitespace-nowrap">
                             {batch.name}
                           </td>
-                          <td className="p-3 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                          <td className="p-3 text-xs text-slate-600 whitespace-nowrap">
                             {batch.total_items} bài
                           </td>
                           <td className="p-3 whitespace-nowrap">
@@ -756,7 +747,7 @@ export default function BulkGeneratorPage() {
                           <td className="p-3 whitespace-nowrap">
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-semibold">{batch.progress_percent || 0}%</span>
-                              <div className="w-16 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                              <div className="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
                                 <div
                                   className="h-full bg-blue-600 rounded-full"
                                   style={{ width: `${batch.progress_percent || 0}%` }}
@@ -764,7 +755,7 @@ export default function BulkGeneratorPage() {
                               </div>
                             </div>
                           </td>
-                          <td className="p-3 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                          <td className="p-3 text-xs text-slate-600 whitespace-nowrap">
                             {batch.credits_settled} credit
                           </td>
                           <td className="p-3 text-xs text-slate-500 whitespace-nowrap">

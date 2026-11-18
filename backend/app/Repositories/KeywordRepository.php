@@ -29,7 +29,23 @@ class KeywordRepository implements KeywordRepositoryInterface
     public function paginateForTenant(int $tenantId, array $filters, int $perPage = 20): LengthAwarePaginator
     {
         $query = Keyword::where('tenant_id', $tenantId)
-            ->with(['wordpressSite:id,name', 'campaign:id,name,status', 'user:id,name', 'article:id,keyword_id,status,review_notes,pipeline_status']);
+            ->with([
+                'wordpressSite:id,name',
+                'campaign:id,name,status',
+                'topicCluster:id,name,slug,status',
+                'user:id,name',
+                'article:id,keyword_id,title,slug,status,review_notes,pipeline_status,word_count,published_at',
+            ]);
+
+        if (app()->bound('current_workspace_id')) {
+            $workspaceId = app('current_workspace_id');
+            $query->where(function ($q) use ($workspaceId, $tenantId) {
+                $q->where('workspace_id', $workspaceId)
+                    ->orWhere(function ($q2) use ($tenantId) {
+                        $q2->whereNull('workspace_id')->where('tenant_id', $tenantId);
+                    });
+            });
+        }
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
@@ -41,6 +57,14 @@ class KeywordRepository implements KeywordRepositoryInterface
 
         if (! empty($filters['campaign_id'])) {
             $query->where('campaign_id', $filters['campaign_id']);
+        }
+
+        if (! empty($filters['topic_cluster_id'])) {
+            $query->where('topic_cluster_id', $filters['topic_cluster_id']);
+        }
+
+        if (! empty($filters['search_intent'])) {
+            $query->where('search_intent', $filters['search_intent']);
         }
 
         if (! empty($filters['search'])) {

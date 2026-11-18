@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect, useState, useTransition } from 'react';
+import React, { useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   Layers,
   Sparkles,
@@ -19,866 +21,801 @@ import {
   Loader2,
   ExternalLink,
   ShieldAlert,
+  Coins,
+  CalendarClock,
+  TrendingUp,
+  Globe,
+  Check,
+  PlusCircle,
+  X,
+  Crown,
+  ArrowUpRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
+import {
+  useTopicClusters,
+  useTopicClusterActions,
+  type TopicClusterItem,
+} from '@/hooks/useTopicClusters';
+import { useWebsites } from '@/hooks/useWebsites';
+import { useKeywords, useKeywordActions } from '@/hooks/useKeywords';
+import { useArticleActions } from '@/hooks/useArticles';
+import SiloTreeDiagram from '@/components/features/clusters/SiloTreeDiagram';
+import { cn } from '@/lib/utils';
 import apiClient from '@/lib/api/client';
 
-interface SupportingKeyword {
-  id: number;
-  topic_cluster_id: number | null;
-  keyword: string;
-  search_volume: number | null;
-  difficulty: number | null;
-  search_intent: string | null;
-  status: string | null;
-}
-
-interface PillarKeyword {
-  id: number;
-  keyword: string;
-  search_volume: number | null;
-  difficulty: number | null;
-  search_intent: string | null;
-  status: string | null;
-}
-
-interface PillarArticle {
-  id: number;
+function StatCard({
+  title,
+  value,
+  subtext,
+  icon: Icon,
+  iconBg,
+}: {
   title: string;
-  slug: string;
-  status: string | null;
-}
-
-interface TopicCluster {
-  id: number;
-  workspace_id: number;
-  website_id: number;
-  pillar_keyword_id: number | null;
-  pillar_article_id: number | null;
-  name: string;
-  slug: string;
-  description: string | null;
-  target_audience: string | null;
-  total_search_volume: number;
-  avg_difficulty: number;
-  status: 'planning' | 'in_progress' | 'completed';
-  created_at: string;
-  website?: {
-    id: number;
-    name: string;
-    domain: string;
-  };
-  pillar_keyword?: PillarKeyword | null;
-  pillar_article?: PillarArticle | null;
-  keywords?: SupportingKeyword[];
-}
-
-interface AiPillarKeyword {
-  keyword: string;
-  search_volume: number;
-  difficulty: number;
-  search_intent: string;
-}
-
-interface AiSupportingKeyword {
-  keyword: string;
-  search_volume: number;
-  difficulty: number;
-  search_intent: string;
-}
-
-interface AiClusterSuggestion {
-  name: string;
-  slug: string;
-  description: string;
-  target_audience: string;
-  pillar_keyword: AiPillarKeyword;
-  supporting_keywords: AiSupportingKeyword[];
-}
-
-interface WebsiteOption {
-  id: number;
-  name: string;
-  domain: string;
+  value: string | number;
+  subtext: string;
+  icon: React.ComponentType<{ className?: string }>;
+  iconBg: string;
+}) {
+  return (
+    <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-xs transition-all duration-200 hover:shadow-sm overflow-hidden">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-medium text-slate-500">{title}</p>
+        <div className={cn('p-2 rounded-xl shrink-0', iconBg)}>
+          <Icon className="w-4 h-4" />
+        </div>
+      </div>
+      <p className="mt-2 text-lg sm:text-xl font-bold text-slate-800 truncate" title={String(value)}>
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-slate-400 truncate">{subtext}</p>
+    </div>
+  );
 }
 
 export default function TopicClustersPage() {
-  const [clusters, setClusters] = useState<TopicCluster[]>([]);
-  const [websites, setWebsites] = useState<WebsiteOption[]>([]);
+  const router = useRouter();
+
+  // Queries
+  const { data: websitesList = [], isLoading: isLoadingWebsites } = useWebsites();
   const [selectedWebsiteId, setSelectedWebsiteId] = useState<number | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [viewMode, setViewMode] = useState<'cards' | 'map'>('cards');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [viewMode, setViewMode] = useState<'cards' | 'silo'>('cards');
+
+  // Set default website when loaded
+  const currentWebsiteId = selectedWebsiteId || (websitesList.length > 0 ? websitesList[0].id : null);
+
+  const { data: clusters = [], isLoading: isLoadingClusters, refetch: refetchClusters } = useTopicClusters({
+    website_id: currentWebsiteId,
+    status: statusFilter,
+    search: searchQuery,
+  });
+
+  const { createCluster, deleteCluster, removeKeyword, generateAiClusters } = useTopicClusterActions();
+  const { bulkAssign } = useKeywordActions();
+  const { generateArticle } = useArticleActions();
 
   // Dialog States
-  const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
-  const [isAiOpen, setIsAiOpen] = useState<boolean>(false);
-  const [isAssignOpen, setIsAssignOpen] = useState<boolean>(false);
-  const [activeCluster, setActiveCluster] = useState<TopicCluster | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isAiOpen, setIsAiOpen] = useState(false);
+  const [isScheduleOpen, setIsScheduleOpen] = useState(false);
+  const [activeClusterForSchedule, setActiveClusterForSchedule] = useState<TopicClusterItem | null>(null);
 
-  // Form States & Submitting
-  const [isSubmitting, startTransition] = useTransition();
+  // Form States
   const [createForm, setCreateForm] = useState({
     name: '',
     description: '',
     target_audience: '',
     status: 'planning',
   });
-  const [seedTopic, setSeedTopic] = useState<string>('');
-  const [aiSuggestions, setAiSuggestions] = useState<AiClusterSuggestion[]>([]);
-  const [isGeneratingAi, setIsGeneratingAi] = useState<boolean>(false);
-  const [assignKeywordInput, setAssignKeywordInput] = useState<string>('');
+  const [seedTopic, setSeedTopic] = useState('');
+  const [aiSuggestions, setAiSuggestions] = useState<any[]>([]);
+  const [isAdoptingIndex, setIsAdoptingIndex] = useState<number | null>(null);
 
-  // Load danh sách Websites và Clusters ban đầu
-  useEffect(() => {
-    fetchWebsites();
-  }, []);
+  // Cadence Form States
+  const [scheduleStartDate, setScheduleStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const [scheduleArticlesPerDay, setScheduleArticlesPerDay] = useState(2);
 
-  useEffect(() => {
-    if (selectedWebsiteId !== null) {
-      fetchClusters();
-    }
-  }, [selectedWebsiteId, statusFilter]);
+  // Aggregate stats
+  const totalClusters = clusters.length;
+  const totalPillars = clusters.filter((c) => c.pillar_keyword_id !== null).length;
+  const totalKeywordsInClusters = clusters.reduce((acc, c) => acc + (c.keywords?.length || 0) + (c.pillar_keyword_id ? 1 : 0), 0);
+  const totalVolume = clusters.reduce((acc, c) => acc + (c.total_search_volume || 0), 0);
+  const avgDifficulty = totalClusters > 0
+    ? Math.round(clusters.reduce((acc, c) => acc + (c.avg_difficulty || 0), 0) / totalClusters)
+    : 0;
 
-  const fetchWebsites = async () => {
-    try {
-      const res = await apiClient.get<{ success: boolean; data: WebsiteOption[] }>('/websites');
-      if (res.data?.data && res.data.data.length > 0) {
-        setWebsites(res.data.data);
-        setSelectedWebsiteId(res.data.data[0].id);
-      } else {
-        setIsLoading(false);
-      }
-    } catch {
-      // Fallback nếu api /websites không có data
-      const defaultWebsites: WebsiteOption[] = [
-        { id: 1, name: 'SEO Growth Site', domain: 'growthsite.vn' },
-      ];
-      setWebsites(defaultWebsites);
-      setSelectedWebsiteId(1);
-    }
-  };
-
-  const fetchClusters = async () => {
-    setIsLoading(true);
-    try {
-      const params: Record<string, string | number> = {};
-      if (selectedWebsiteId) {
-        params.website_id = selectedWebsiteId;
-      }
-      if (statusFilter !== 'all') {
-        params.status = statusFilter;
-      }
-      if (searchQuery.trim()) {
-        params.search = searchQuery.trim();
-      }
-
-      const res = await apiClient.get<{ success: boolean; data: TopicCluster[] }>('/topic-clusters', {
-        params,
-      });
-
-      if (res.data?.success && Array.isArray(res.data.data)) {
-        setClusters(res.data.data);
-      }
-    } catch {
-      toast.error('Không thể tải danh sách Cụm chủ đề.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // Tạo cụm chủ đề thủ công
+  // Handle Manual Cluster Creation
   const handleCreateCluster = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!createForm.name.trim()) {
       toast.error('Vui lòng nhập tên cụm chủ đề.');
       return;
     }
-    if (!selectedWebsiteId) {
-      toast.error('Vui lòng chọn website.');
+    if (!currentWebsiteId) {
+      toast.error('Vui lòng chọn hoặc tạo Website trước.');
       return;
     }
 
-    startTransition(async () => {
-      try {
-        const payload = {
-          website_id: selectedWebsiteId,
-          name: createForm.name.trim(),
-          description: createForm.description.trim() || undefined,
-          target_audience: createForm.target_audience.trim() || undefined,
-          status: createForm.status,
-        };
-
-        const res = await apiClient.post<{ success: boolean; data: TopicCluster }>('/topic-clusters', payload);
-
-        if (res.data?.success) {
-          toast.success('Tạo cụm chủ đề thành công!');
-          setIsCreateOpen(false);
-          setCreateForm({ name: '', description: '', target_audience: '', status: 'planning' });
-          fetchClusters();
-        }
-      } catch (err: unknown) {
-        const errorMsg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Lỗi khi tạo cụm chủ đề.';
-        toast.error(errorMsg);
-      }
-    });
+    try {
+      await createCluster.mutateAsync({
+        website_id: currentWebsiteId,
+        name: createForm.name.trim(),
+        description: createForm.description.trim() || undefined,
+        target_audience: createForm.target_audience.trim() || undefined,
+        status: createForm.status,
+      });
+      toast.success('Tạo cụm chủ đề thành công!');
+      setIsCreateOpen(false);
+      setCreateForm({ name: '', description: '', target_audience: '', status: 'planning' });
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Lỗi khi tạo cụm chủ đề.');
+    }
   };
 
-  // Sinh cụm chủ đề bằng AI
+  // Handle AI Cluster Generation
   const handleGenerateAi = async () => {
     if (!seedTopic.trim()) {
       toast.error('Vui lòng nhập chủ đề gốc (Seed Topic).');
       return;
     }
-    if (!selectedWebsiteId) {
-      toast.error('Vui lòng chọn website.');
+    if (!currentWebsiteId) {
+      toast.error('Vui lòng chọn Website.');
       return;
     }
 
-    setIsGeneratingAi(true);
-    setAiSuggestions([]);
-
     try {
-      const res = await apiClient.post<{
-        success: boolean;
-        data: {
-          total_clusters: number;
-          clusters: AiClusterSuggestion[];
-        };
-      }>('/topic-clusters/generate-ai', {
-        website_id: selectedWebsiteId,
+      const res = await generateAiClusters.mutateAsync({
+        website_id: currentWebsiteId,
         seed_topic: seedTopic.trim(),
       });
 
-      if (res.data?.success && res.data.data?.clusters) {
-        setAiSuggestions(res.data.data.clusters);
-        toast.success(`AI đã sinh ${res.data.data.clusters.length} gợi ý cụm chủ đề!`);
+      if (res?.clusters) {
+        setAiSuggestions(res.clusters);
+        toast.success(`AI đã kiến tạo ${res.clusters.length} Cụm chủ đề Silo hoàn chỉnh!`);
       }
     } catch (err: unknown) {
-      const errorMsg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Lỗi khi gợi ý cụm chủ đề AI.';
-      toast.error(errorMsg);
-    } finally {
-      setIsGeneratingAi(false);
+      toast.error(err instanceof Error ? err.message : 'Lỗi khi sinh cụm chủ đề AI.');
     }
   };
 
-  // Chấp nhận và lưu cụm chủ đề từ AI
-  const handleAdoptAiCluster = async (sugg: AiClusterSuggestion) => {
-    if (!selectedWebsiteId) return;
+  // Adopt AI Cluster (Save cluster, pillar, and supporting keywords completely)
+  const handleAdoptAiCluster = async (sugg: any, index: number) => {
+    if (!currentWebsiteId) return;
+    setIsAdoptingIndex(index);
 
-    startTransition(async () => {
-      try {
-        const res = await apiClient.post<{ success: boolean }>('/topic-clusters', {
-          website_id: selectedWebsiteId,
-          name: sugg.name,
-          slug: sugg.slug,
-          description: sugg.description,
-          target_audience: sugg.target_audience,
-          status: 'planning',
+    try {
+      // 1. Tạo Cluster
+      const created = await createCluster.mutateAsync({
+        website_id: currentWebsiteId,
+        name: sugg.name,
+        slug: sugg.slug,
+        description: sugg.description,
+        target_audience: sugg.target_audience,
+        status: 'planning',
+      });
+
+      // 2. Tạo Pillar Keyword và Supporting Keywords vào backend và gán trực tiếp vào cluster
+      const allKwsToSave = [];
+      if (sugg.pillar_keyword) {
+        allKwsToSave.push({
+          keyword: sugg.pillar_keyword.keyword,
+          search_volume: sugg.pillar_keyword.search_volume,
+          difficulty: sugg.pillar_keyword.difficulty,
+          search_intent: sugg.pillar_keyword.search_intent,
+          pillar_topic: sugg.name,
+          content_cluster: sugg.name,
+          topic_cluster_id: created.id,
         });
-
-        if (res.data?.success) {
-          toast.success(`Đã thêm cụm chủ đề: "${sugg.name}"`);
-          fetchClusters();
-        }
-      } catch {
-        toast.error('Không thể lưu cụm chủ đề từ AI.');
       }
-    });
+      if (Array.isArray(sugg.supporting_keywords)) {
+        sugg.supporting_keywords.forEach((sk: any) => {
+          allKwsToSave.push({
+            keyword: sk.keyword,
+            search_volume: sk.search_volume,
+            difficulty: sk.difficulty,
+            search_intent: sk.search_intent,
+            pillar_topic: sugg.name,
+            content_cluster: sugg.name,
+            topic_cluster_id: created.id,
+          });
+        });
+      }
+
+      if (allKwsToSave.length > 0) {
+        await apiClient.post('/keywords/research/save', {
+          website_id: currentWebsiteId,
+          keywords: allKwsToSave,
+        });
+      }
+
+      toast.success(`Đã thêm cụm chủ đề "${sugg.name}" kèm ${allKwsToSave.length} từ khóa Silo!`);
+      refetchClusters();
+    } catch {
+      toast.error('Không thể lưu cụm chủ đề từ AI.');
+    } finally {
+      setIsAdoptingIndex(null);
+    }
   };
 
-  // Xóa cụm chủ đề
+  // Handle Delete Cluster
   const handleDeleteCluster = async (clusterId: number, clusterName: string) => {
     if (!confirm(`Bạn có chắc muốn xóa cụm chủ đề "${clusterName}"? Các từ khóa sẽ được giữ lại.`)) {
       return;
     }
-
     try {
-      const res = await apiClient.delete<{ success: boolean }>(`/topic-clusters/${clusterId}`);
-      if (res.data?.success) {
-        toast.success('Đã xóa cụm chủ đề thành công.');
-        setClusters((prev) => prev.filter((c) => c.id !== clusterId));
-      }
+      await deleteCluster.mutateAsync(clusterId);
+      toast.success('Đã xóa cụm chủ đề thành công.');
     } catch {
       toast.error('Không thể xóa cụm chủ đề.');
     }
   };
 
-  // Gỡ từ khóa ra khỏi cụm
+  // Handle Removing Keyword from Cluster
   const handleRemoveKeyword = async (clusterId: number, keywordId: number) => {
     try {
-      const res = await apiClient.post<{ success: boolean }>(`/topic-clusters/${clusterId}/remove-keyword`, {
-        keyword_id: keywordId,
-      });
-
-      if (res.data?.success) {
-        toast.success('Đã gỡ từ khóa khỏi cụm.');
-        fetchClusters();
-      }
+      await removeKeyword.mutateAsync({ clusterId, keywordId });
+      toast.success('Đã gỡ từ khóa khỏi cụm.');
     } catch {
       toast.error('Không thể gỡ từ khóa.');
     }
   };
 
-  // Lọc danh sách cụm theo tìm kiếm client-side
-  const filteredClusters = clusters.filter((c) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      c.name.toLowerCase().includes(q) ||
-      c.slug.toLowerCase().includes(q) ||
-      (c.description && c.description.toLowerCase().includes(q))
-    );
-  });
+  // Schedule Cluster Cadence
+  const handleApplyClusterSchedule = async () => {
+    if (!activeClusterForSchedule) return;
+    const kwIds = (activeClusterForSchedule.keywords || []).map((k) => k.id);
+    if (activeClusterForSchedule.pillar_keyword_id) {
+      kwIds.unshift(activeClusterForSchedule.pillar_keyword_id);
+    }
+
+    if (kwIds.length === 0) {
+      toast.error('Cụm chủ đề chưa có từ khóa nào để lập lịch.');
+      return;
+    }
+
+    try {
+      await bulkAssign.mutateAsync({
+        ids: kwIds,
+        distribute_schedule: true,
+        articles_per_day: scheduleArticlesPerDay,
+        start_date: scheduleStartDate,
+      });
+
+      const totalDays = Math.ceil(kwIds.length / scheduleArticlesPerDay);
+      toast.success(`Đã lập lịch đăng cho ${kwIds.length} bài viết của cụm (${scheduleArticlesPerDay} bài/ngày trong ${totalDays} ngày)!`);
+      setIsScheduleOpen(false);
+      refetchClusters();
+    } catch {
+      toast.error('Không thể lập lịch đăng cho cụm.');
+    }
+  };
+
+  // Send entire cluster to Bulk Generator
+  const handleSendClusterToBulk = (cluster: TopicClusterItem) => {
+    const list: string[] = [];
+    if (cluster.pillar_keyword?.keyword) {
+      list.push(cluster.pillar_keyword.keyword);
+    }
+    if (cluster.keywords) {
+      cluster.keywords.forEach((k) => {
+        if (k.keyword && !list.includes(k.keyword)) {
+          list.push(k.keyword);
+        }
+      });
+    }
+
+    if (list.length === 0) {
+      toast.error('Cụm này chưa có từ khóa để sản xuất.');
+      return;
+    }
+
+    sessionStorage.setItem('bulk_generator_prefill', JSON.stringify(list));
+    toast.success(`Đã chuyển ${list.length} từ khóa sang module Sản xuất hàng loạt!`);
+    router.push('/bulk-generator');
+  };
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Top Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <Layers className="h-7 w-7 text-indigo-600" />
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Cụm Chủ Đề SEO (Topic Clusters)
-            </h1>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
+            <Network className="w-5 h-5 text-purple-600" />
+            Cụm chủ đề SEO (Topic Clusters & Silo)
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Mô hình cấu trúc Silo & Pillar giúp tối ưu thẩm quyền chuyên đề (Topical Authority) và leo top bền vững.
+            Mô hình hóa cấu trúc liên kết bài viết trụ cột (Pillar Page) và các bài viết vệ tinh (Supporting Articles).
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             variant="outline"
             onClick={() => setIsAiOpen(true)}
-            className="border-indigo-200 bg-indigo-50/50 text-indigo-700 hover:bg-indigo-100/70"
+            className="rounded-xl border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100 text-xs font-semibold"
           >
-            <Sparkles className="mr-2 h-4 w-4 text-indigo-600" />
-            Sinh Cụm bằng AI
+            <Sparkles className="w-3.5 h-3.5 mr-1.5" />
+            Kiến tạo Cụm AI
           </Button>
 
           <Button
             onClick={() => setIsCreateOpen(true)}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            className="rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white shadow-xs"
           >
-            <Plus className="mr-2 h-4 w-4" />
-            Tạo Cụm Mới
+            <Plus className="w-3.5 h-3.5 mr-1.5" />
+            Tạo cụm thủ công
           </Button>
         </div>
       </div>
 
-      {/* Control Bar: Website selector, Filters, View toggle */}
-      <Card className="border-slate-200 bg-white shadow-xs">
-        <CardContent className="p-4">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            {/* Website Picker & Search */}
-            <div className="flex flex-1 flex-wrap items-center gap-3">
-              <div className="min-w-[200px]">
-                <label className="text-xs font-semibold text-slate-500 mb-1 block">Chọn Website</label>
-                <select
-                  value={selectedWebsiteId || ''}
-                  onChange={(e) => setSelectedWebsiteId(Number(e.target.value))}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-xs focus:border-indigo-500 focus:outline-hidden"
-                >
-                  {websites.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({w.domain})
-                    </option>
-                  ))}
-                </select>
-              </div>
+      {/* Metric Stat Cards */}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <StatCard
+          title="Tổng Cụm chủ đề"
+          value={totalClusters}
+          subtext="Cụm nội dung Silo"
+          icon={Layers}
+          iconBg="bg-purple-50 text-purple-600"
+        />
+        <StatCard
+          title="Trang Trụ cột (Pillars)"
+          value={totalPillars}
+          subtext="Bài viết trụ cột lõi"
+          icon={Target}
+          iconBg="bg-blue-50 text-blue-600"
+        />
+        <StatCard
+          title="Bài viết Vệ tinh"
+          value={totalKeywordsInClusters}
+          subtext="Từ khóa trong các cụm"
+          icon={Network}
+          iconBg="bg-indigo-50 text-indigo-600"
+        />
+        <StatCard
+          title="Tổng Search Volume"
+          value={totalVolume.toLocaleString()}
+          subtext="Lượt tìm kiếm/tháng"
+          icon={TrendingUp}
+          iconBg="bg-emerald-50 text-emerald-600"
+        />
+        <StatCard
+          title="Độ khó TB (KD)"
+          value={`${avgDifficulty}/100`}
+          subtext="Mức độ cạnh tranh TB"
+          icon={BarChart3}
+          iconBg="bg-amber-50 text-amber-600"
+        />
+        <StatCard
+          title="Website Đang chọn"
+          value={websitesList.find((w) => w.id === currentWebsiteId)?.domain || 'Chưa chọn'}
+          subtext="Tên miền mục tiêu"
+          icon={Globe}
+          iconBg="bg-cyan-50 text-cyan-600"
+        />
+      </div>
 
-              <div className="flex-1 min-w-[220px]">
-                <label className="text-xs font-semibold text-slate-500 mb-1 block">Tìm kiếm</label>
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                  <Input
-                    placeholder="Tìm theo tên cụm, slug..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-8 text-sm h-9"
-                  />
-                </div>
-              </div>
-
-              <div className="min-w-[150px]">
-                <label className="text-xs font-semibold text-slate-500 mb-1 block">Trạng thái</label>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-xs focus:border-indigo-500 focus:outline-hidden"
-                >
-                  <option value="all">Tất cả trạng thái</option>
-                  <option value="planning">Lập kế hoạch (Planning)</option>
-                  <option value="in_progress">Đang viết (In Progress)</option>
-                  <option value="completed">Đã hoàn thành (Completed)</option>
-                </select>
-              </div>
+      {/* Website Selector & Controls Bar */}
+      <div className="rounded-3xl border border-slate-100 bg-white p-4 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+            {/* Website Picker */}
+            <div className="flex items-center gap-2 max-w-xs">
+              <Globe className="w-4 h-4 text-slate-400 shrink-0" />
+              <select
+                value={currentWebsiteId || ''}
+                onChange={(e) => setSelectedWebsiteId(Number(e.target.value))}
+                className="h-9 w-full max-w-[200px] sm:max-w-[260px] truncate rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-800 outline-none focus:bg-white"
+              >
+                {websitesList.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({w.domain})
+                  </option>
+                ))}
+              </select>
             </div>
 
-            {/* View Mode Toggle */}
-            <div className="flex items-center gap-1 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100">
-              <label className="text-xs font-semibold text-slate-500 mr-2 hidden md:inline">Chế độ xem:</label>
-              <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
-                <Button
-                  size="sm"
-                  variant={viewMode === 'cards' ? 'secondary' : 'ghost'}
-                  onClick={() => setViewMode('cards')}
-                  className="h-8 px-3 text-xs"
-                >
-                  <LayoutGrid className="mr-1.5 h-3.5 w-3.5" />
-                  Thẻ Cụm
-                </Button>
-                <Button
-                  size="sm"
-                  variant={viewMode === 'map' ? 'secondary' : 'ghost'}
-                  onClick={() => setViewMode('map')}
-                  className="h-8 px-3 text-xs"
-                >
-                  <Network className="mr-1.5 h-3.5 w-3.5" />
-                  Bản Đồ Silo
-                </Button>
-              </div>
+            {/* Status Filter */}
+            <div>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-700 outline-none focus:bg-white"
+              >
+                <option value="all">Tất cả trạng thái</option>
+                <option value="planning">Đang lập kế hoạch</option>
+                <option value="in_progress">Đang triển khai</option>
+                <option value="completed">Đã hoàn thành</option>
+              </select>
             </div>
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Main Content Area */}
-      {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[1, 2, 3].map((i) => (
-            <Card key={i} className="p-6 space-y-4">
-              <Skeleton className="h-6 w-3/4" />
-              <Skeleton className="h-4 w-full" />
-              <div className="grid grid-cols-2 gap-2 pt-2">
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
-              </div>
-              <Skeleton className="h-20 w-full" />
-            </Card>
-          ))}
+          <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+            {/* Search */}
+            <div className="relative flex-1 sm:w-60">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm cụm chủ đề..."
+                className="w-full pl-9 pr-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white outline-none"
+              />
+            </div>
+
+            {/* View Mode Switcher */}
+            <div className="flex items-center bg-slate-100 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setViewMode('cards')}
+                className={cn(
+                  'px-2.5 py-1 text-xs font-semibold rounded-lg transition-all',
+                  viewMode === 'cards' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+                )}
+                title="Dạng thẻ"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('silo')}
+                className={cn(
+                  'px-2.5 py-1 text-xs font-semibold rounded-lg transition-all',
+                  viewMode === 'silo' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+                )}
+                title="Dạng Silo phân cấp"
+              >
+                <Network className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
         </div>
-      ) : filteredClusters.length === 0 ? (
-        <Card className="border-dashed border-2 border-slate-200 bg-slate-50/50 p-12 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-50">
-            <Layers className="h-8 w-8 text-indigo-600" />
+      </div>
+
+      {/* Cluster List Container */}
+      {isLoadingClusters ? (
+        <div className="rounded-3xl border border-slate-100 bg-white p-16 text-center shadow-xs">
+          <div className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-purple-600 border-t-transparent" />
+          <p className="mt-3 text-sm font-medium text-slate-500">Đang tải các cụm chủ đề...</p>
+        </div>
+      ) : clusters.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-14 text-center shadow-xs">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-50 text-purple-600">
+            <Network className="h-7 w-7" />
           </div>
-          <h3 className="mt-4 text-lg font-semibold text-slate-900">Chưa có Cụm chủ đề nào</h3>
+          <h3 className="mt-4 text-base font-bold text-slate-800">Chưa có Cụm chủ đề nào</h3>
           <p className="mt-1 text-sm text-slate-500 max-w-md mx-auto">
-            Xây dựng các cụm chủ đề giúp các công cụ tìm kiếm hiểu sâu về chuyên môn website của bạn.
+            Cụm chủ đề (Topic Cluster) là nền tảng SEO hiện đại giúp website thống trị thứ hạng bằng cấu trúc Silo nội bộ vững chắc.
           </p>
-          <div className="mt-6 flex justify-center gap-3">
+          <div className="mt-5 flex items-center justify-center gap-3">
+            <Button
+              onClick={() => setIsAiOpen(true)}
+              className="rounded-xl bg-purple-600 hover:bg-purple-700 text-xs font-semibold text-white shadow-xs"
+            >
+              <Sparkles className="w-3.5 h-3.5 mr-1.5" />
+              Kiến tạo Cụm chủ đề bằng AI
+            </Button>
             <Button
               variant="outline"
-              onClick={() => setIsAiOpen(true)}
-              className="border-indigo-200 text-indigo-700 bg-white"
-            >
-              <Sparkles className="mr-2 h-4 w-4 text-indigo-600" />
-              Sinh Gợi Ý Bằng AI
-            </Button>
-            <Button
               onClick={() => setIsCreateOpen(true)}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+              className="rounded-xl border-slate-200 text-xs font-semibold hover:bg-slate-50"
             >
-              <Plus className="mr-2 h-4 w-4" />
-              Tạo Cụm Đầu Tiên
+              <Plus className="w-3.5 h-3.5 mr-1.5" />
+              Tạo thủ công
             </Button>
           </div>
-        </Card>
+        </div>
       ) : viewMode === 'cards' ? (
-        /* Card Mode View */
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredClusters.map((cluster) => {
-            const keywords = cluster.keywords || [];
-            const totalKeywords = keywords.length;
-            const completedKeywords = keywords.filter((k) => k.status === 'completed').length;
-            const progress = totalKeywords > 0 ? Math.round((completedKeywords / totalKeywords) * 100) : 0;
+        /* Cards View */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {clusters.map((cluster) => {
+            const completedCount = (cluster.keywords || []).filter(
+              (k) => k.status === 'completed'
+            ).length;
+            const totalCount = (cluster.keywords?.length || 0) + (cluster.pillar_keyword_id ? 1 : 0);
+            const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
             return (
-              <Card key={cluster.id} className="border-slate-200 hover:shadow-md transition-shadow flex flex-col justify-between">
+              <div
+                key={cluster.id}
+                className="rounded-3xl border border-slate-100 bg-white p-5 shadow-xs transition-all hover:shadow-sm flex flex-col justify-between"
+              >
                 <div>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <Badge
-                          variant="outline"
-                          className={`mb-2 text-xs font-semibold ${
-                            cluster.status === 'completed'
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                              : cluster.status === 'in_progress'
-                              ? 'border-amber-200 bg-amber-50 text-amber-700'
-                              : 'border-slate-200 bg-slate-100 text-slate-700'
-                          }`}
+                  {/* Top Bar */}
+                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 bg-purple-50 px-2 py-0.5 rounded-full">
+                          Silo Cluster
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-400 capitalize">
+                          {cluster.status}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-bold text-slate-900 mt-1">{cluster.name}</h3>
+                      {cluster.description && (
+                        <p className="text-xs text-slate-500 mt-1 line-clamp-2">{cluster.description}</p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCluster(cluster.id, cluster.name)}
+                      className="text-slate-300 hover:text-rose-500 transition-colors p-1"
+                      title="Xóa cụm"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Progress & Metrics */}
+                  <div className="mt-3.5 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span className="text-slate-500">Tiến độ xuất bản bài</span>
+                      <span className="text-purple-700">{progressPercent}% ({completedCount}/{totalCount})</span>
+                    </div>
+                    <Progress value={progressPercent} className="h-1.5 bg-slate-100" />
+                  </div>
+
+                  {/* Pillar Keyword Box */}
+                  <div className="mt-4 p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wide flex items-center gap-1">
+                        <Target className="w-3 h-3 text-blue-600" />
+                        Trang Trụ Cột (Pillar Page)
+                      </span>
+                      {cluster.pillar_keyword?.search_volume && (
+                        <span className="text-[11px] font-bold text-blue-800">
+                          {cluster.pillar_keyword.search_volume.toLocaleString()} vol
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-bold text-slate-900 mt-1">
+                      {cluster.pillar_keyword?.keyword || 'Chưa gán từ khóa trụ cột'}
+                    </p>
+                  </div>
+
+                  {/* Supporting Keywords */}
+                  <div className="mt-4">
+                    <div className="flex items-center justify-between text-xs font-semibold text-slate-600 mb-2">
+                      <span>Bài viết vệ tinh ({cluster.keywords?.length || 0})</span>
+                      <span className="text-[11px] text-slate-400 font-normal">
+                        Tổng vol: {cluster.total_search_volume.toLocaleString()}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                      {(cluster.keywords || []).map((kw) => (
+                        <div
+                          key={kw.id}
+                          className="flex items-center justify-between text-xs p-2 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 transition-colors group"
                         >
-                          {cluster.status === 'completed'
-                            ? 'Hoàn thành'
-                            : cluster.status === 'in_progress'
-                            ? 'Đang triển khai'
-                            : 'Lập kế hoạch'}
-                        </Badge>
-                        <CardTitle className="text-lg font-bold text-slate-900 line-clamp-1">
-                          {cluster.name}
-                        </CardTitle>
-                        <CardDescription className="text-xs text-slate-500 font-mono mt-0.5">
-                          /{cluster.slug}
-                        </CardDescription>
-                      </div>
-
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDeleteCluster(cluster.id, cluster.name)}
-                        className="h-8 w-8 p-0 text-slate-400 hover:text-rose-600"
-                        title="Xóa cụm chủ đề"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-
-                    {cluster.description && (
-                      <p className="mt-2 text-xs text-slate-600 line-clamp-2">
-                        {cluster.description}
-                      </p>
-                    )}
-                  </CardHeader>
-
-                  <CardContent className="space-y-4">
-                    {/* Metrics Banner */}
-                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5 text-center border border-slate-100">
-                      <div>
-                        <span className="text-[11px] font-medium text-slate-400 block">Tổng Search Volume</span>
-                        <span className="text-sm font-bold text-slate-800">
-                          {Number(cluster.total_search_volume).toLocaleString()}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] font-medium text-slate-400 block">Độ Khó TB (KD)</span>
-                        <span className="text-sm font-bold text-indigo-600">
-                          {Number(cluster.avg_difficulty).toFixed(1)}%
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Pillar Section */}
-                    <div className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-3">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 flex items-center gap-1 mb-1">
-                        <Target className="h-3.5 w-3.5" />
-                        Trụ cột (Pillar Target)
-                      </span>
-                      {cluster.pillar_keyword ? (
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-slate-800 line-clamp-1">
-                            {cluster.pillar_keyword.keyword}
-                          </span>
-                          <span className="text-slate-500 whitespace-nowrap ml-2">
-                            Vol: {cluster.pillar_keyword.search_volume?.toLocaleString() ?? 0}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-xs italic text-slate-400">Chưa gán từ khóa trụ cột</span>
-                      )}
-                    </div>
-
-                    {/* Completion Progress */}
-                    <div>
-                      <div className="flex justify-between text-xs text-slate-600 mb-1">
-                        <span>Tiến độ bài viết</span>
-                        <span className="font-semibold">{completedKeywords}/{totalKeywords} ({progress}%)</span>
-                      </div>
-                      <Progress value={progress} className="h-1.5" />
-                    </div>
-
-                    {/* Supporting Keywords List */}
-                    <div>
-                      <span className="text-xs font-semibold text-slate-700 block mb-2">
-                        Từ khóa vệ tinh ({totalKeywords}):
-                      </span>
-
-                      {totalKeywords === 0 ? (
-                        <p className="text-xs text-slate-400 italic">Chưa có từ khóa vệ tinh nào.</p>
-                      ) : (
-                        <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
-                          {keywords.map((kw) => (
-                            <div
-                              key={kw.id}
-                              className="flex items-center justify-between rounded bg-slate-50 px-2.5 py-1.5 text-xs border border-slate-100 group"
+                          <div className="flex items-center gap-2 truncate pr-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
+                            <span className="font-medium text-slate-800 truncate">{kw.keyword}</span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[11px] font-mono text-slate-400">
+                              {kw.search_volume ? `${kw.search_volume.toLocaleString()} vol` : '-'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveKeyword(cluster.id, kw.id)}
+                              className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-500 transition-opacity p-0.5"
+                              title="Gỡ khỏi cụm"
                             >
-                              <span className="text-slate-800 line-clamp-1">{kw.keyword}</span>
-                              <div className="flex items-center gap-2">
-                                {kw.search_intent && (
-                                  <Badge variant="outline" className="text-[10px] py-0 px-1 font-mono">
-                                    {kw.search_intent}
-                                  </Badge>
-                                )}
-                                <button
-                                  onClick={() => handleRemoveKeyword(cluster.id, kw.id)}
-                                  className="text-slate-300 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                                  title="Gỡ khỏi cụm"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </button>
-                              </div>
-                            </div>
-                          ))}
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
                         </div>
+                      ))}
+
+                      {(!cluster.keywords || cluster.keywords.length === 0) && (
+                        <p className="text-xs text-slate-400 italic py-2 text-center">Chưa có bài viết vệ tinh</p>
                       )}
                     </div>
-                  </CardContent>
+                  </div>
                 </div>
-              </Card>
+
+                {/* Card Actions */}
+                <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setActiveClusterForSchedule(cluster);
+                      setIsScheduleOpen(true);
+                    }}
+                    className="h-8 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 rounded-xl"
+                  >
+                    <CalendarClock className="w-3.5 h-3.5 mr-1" />
+                    Lập lịch đăng
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    onClick={() => handleSendClusterToBulk(cluster)}
+                    className="h-8 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white rounded-xl shadow-xs"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 mr-1" />
+                    Sản xuất bài cụm
+                  </Button>
+                </div>
+              </div>
             );
           })}
         </div>
       ) : (
-        /* Mindmap Visual Hierarchy View */
-        <div className="space-y-6">
-          {filteredClusters.map((cluster) => {
-            const keywords = cluster.keywords || [];
-
-            return (
-              <Card key={cluster.id} className="border-slate-200 bg-white p-6 shadow-xs">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 font-bold">
-                      <Network className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-bold text-slate-900">{cluster.name}</h3>
-                      <p className="text-xs text-slate-500">Mô hình liên kết cụm Silo ngữ nghĩa</p>
-                    </div>
-                  </div>
-                  <Badge variant="outline" className="capitalize text-xs font-semibold">
-                    {cluster.status}
-                  </Badge>
-                </div>
-
-                <div className="mt-6 flex flex-col items-center justify-center">
-                  {/* Pillar Node (Center) */}
-                  <div className="rounded-xl border-2 border-indigo-600 bg-indigo-50 p-4 text-center shadow-sm max-w-sm w-full">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 block mb-1">
-                      PILLAR PAGE
-                    </span>
-                    <h4 className="text-sm font-bold text-slate-900">
-                      {cluster.pillar_keyword ? cluster.pillar_keyword.keyword : cluster.name}
-                    </h4>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Volume: {Number(cluster.total_search_volume).toLocaleString()} | KD: {Number(cluster.avg_difficulty).toFixed(0)}%
-                    </p>
-                  </div>
-
-                  {/* Connect Line */}
-                  <div className="h-8 w-0.5 bg-indigo-200 my-1" />
-
-                  {/* Supporting Cluster Sub-nodes */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 w-full">
-                    {keywords.map((kw) => (
-                      <div
-                        key={kw.id}
-                        className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center shadow-xs hover:border-indigo-300 transition-colors"
-                      >
-                        <span className="text-[10px] font-medium text-slate-400 block mb-1">
-                          Supporting Article
-                        </span>
-                        <p className="text-xs font-semibold text-slate-800 line-clamp-1">{kw.keyword}</p>
-                        <div className="mt-2 flex items-center justify-center gap-2">
-                          <span className="text-[11px] text-slate-500">
-                            Vol: {kw.search_volume?.toLocaleString() ?? 0}
-                          </span>
-                          <span className="text-[11px] text-indigo-600 font-medium">
-                            KD: {kw.difficulty ?? 0}%
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-
-                    {keywords.length === 0 && (
-                      <div className="col-span-full text-center py-4 text-xs italic text-slate-400">
-                        Chưa có bài viết vệ tinh nào được gán vào cụm này.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+        /* Visual Silo Architecture View (Sơ đồ Cây Phân Nhánh Tương Tác) */
+        <SiloTreeDiagram
+          clusters={clusters}
+          onGenerateArticle={(id) => generateArticle.mutate(id)}
+          onSendToBulk={(cluster) => handleSendClusterToBulk(cluster)}
+          onScheduleCluster={(cluster) => {
+            setActiveClusterForSchedule(cluster);
+            setIsScheduleOpen(true);
+          }}
+          isGeneratingArticle={generateArticle.isPending}
+        />
       )}
 
-      {/* Modal: Tạo Cụm Chủ Đề Mới */}
+      {/* Dialog: Tạo Cụm thủ công */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-md rounded-3xl">
           <DialogHeader>
-            <DialogTitle>Tạo Cụm Chủ Đề Mới</DialogTitle>
-            <DialogDescription>
-              Tạo cấu trúc cụm chủ đề cho website để lên kế hoạch bài viết chiến lược.
+            <DialogTitle className="text-base font-bold">Tạo Cụm chủ đề mới</DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Khởi tạo cụm nội dung Silo cho website đã chọn.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreateCluster} className="space-y-4 py-2">
+          <form onSubmit={handleCreateCluster} className="space-y-3.5 mt-2">
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Tên Cụm Chủ Đề <span className="text-rose-500">*</span>
+              <label className="text-xs font-semibold text-slate-700">
+                Tên cụm chủ đề <span className="text-rose-500">*</span>
               </label>
               <Input
-                placeholder="VD: Cẩm nang SEO cho người mới bắt đầu"
                 value={createForm.name}
                 onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
-                required
+                placeholder="VD: Cụm Bọc Răng Sứ Thẩm Mỹ"
+                className="mt-1 rounded-xl text-xs"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Mô tả mục tiêu cụm
-              </label>
+              <label className="text-xs font-semibold text-slate-700">Mô tả mục tiêu cụm</label>
               <Input
-                placeholder="VD: Nhóm bài viết bao phủ kiến thức SEO Onpage từ cơ bản đến nâng cao"
                 value={createForm.description}
                 onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
+                placeholder="VD: Bao phủ mọi tìm kiếm từ chi phí, quy trình đến địa chỉ uy tín"
+                className="mt-1 rounded-xl text-xs"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Đối tượng độc giả mục tiêu
-              </label>
+              <label className="text-xs font-semibold text-slate-700">Đối tượng mục tiêu</label>
               <Input
-                placeholder="VD: Marketers, Chủ shop online, Lập trình viên"
                 value={createForm.target_audience}
                 onChange={(e) => setCreateForm({ ...createForm, target_audience: e.target.value })}
+                placeholder="VD: Khách hàng 25-45 tuổi tìm hiểu làm răng thẩm mỹ"
+                className="mt-1 rounded-xl text-xs"
               />
             </div>
 
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Trạng thái</label>
-              <select
-                value={createForm.status}
-                onChange={(e) => setCreateForm({ ...createForm, status: e.target.value })}
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-xs focus:border-indigo-500 focus:outline-hidden"
-              >
-                <option value="planning">Lập kế hoạch (Planning)</option>
-                <option value="in_progress">Đang triển khai (In Progress)</option>
-                <option value="completed">Đã hoàn thành (Completed)</option>
-              </select>
-            </div>
-
-            <DialogFooter className="pt-2">
-              <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>
+            <DialogFooter className="mt-4 pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)} className="rounded-xl text-xs">
                 Hủy
               </Button>
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white"
-              >
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Tạo Cụm
+              <Button type="submit" disabled={createCluster.isPending} className="rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white">
+                {createCluster.isPending ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : null}
+                Lưu Cụm chủ đề
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Modal: Sinh Cụm Bằng AI */}
+      {/* Dialog: Kiến tạo Cụm chủ đề bằng AI (AI Topic Cluster Architect) */}
       <Dialog open={isAiOpen} onOpenChange={setIsAiOpen}>
-        <DialogContent className="sm:max-w-[700px] max-h-[85vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl rounded-3xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-indigo-600" />
-              Sinh Cụm Chủ Đề Bằng AI
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-purple-600" />
+              Kiến tạo Cụm chủ đề Silo bằng AI
             </DialogTitle>
-            <DialogDescription>
-              Nhập chủ đề cốt lõi, AI sẽ tự động phân tích và kiến trúc 3-4 Topic Clusters chuẩn SEO Silo.
+            <DialogDescription className="text-xs text-slate-500">
+              Nhập chủ đề lõi (Seed Topic), AI sẽ tự động phân tích và kiến trúc 3-4 Cụm Silo hoàn chỉnh kèm Pillar & Supporting Keywords.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
             <div className="flex gap-2">
               <Input
-                placeholder="Nhập chủ đề gốc, ví dụ: 'Dịch vụ kế toán', 'Chăm sóc da mụn'..."
                 value={seedTopic}
                 onChange={(e) => setSeedTopic(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleGenerateAi()}
+                placeholder="VD: bọc răng sứ, nha khoa thẩm mỹ, niềng răng invisalign..."
+                className="rounded-2xl text-xs"
+                disabled={generateAiClusters.isPending}
               />
               <Button
                 onClick={handleGenerateAi}
-                disabled={isGeneratingAi || !seedTopic.trim()}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white whitespace-nowrap"
+                disabled={generateAiClusters.isPending || !seedTopic.trim()}
+                className="rounded-2xl bg-purple-600 hover:bg-purple-700 text-xs font-semibold text-white shadow-xs shrink-0"
               >
-                {isGeneratingAi ? (
+                {generateAiClusters.isPending ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Đang phân tích...
+                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                    AI Đang kiến trúc...
                   </>
                 ) : (
                   <>
-                    <Sparkles className="mr-2 h-4 w-4" />
-                    Sinh Cụm
+                    <Sparkles className="w-3.5 h-3.5 mr-1.5" />
+                    Tạo cấu trúc Silo
                   </>
                 )}
               </Button>
             </div>
 
-            {/* AI Results Preview */}
+            {/* AI Generated Suggestions */}
             {aiSuggestions.length > 0 && (
               <div className="space-y-3 pt-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Gợi ý từ AI ({aiSuggestions.length} cụm):
-                </h4>
+                <p className="text-xs font-bold text-slate-800">
+                  AI đã thiết kế {aiSuggestions.length} Cụm chủ đề Silo sẵn sàng nạp:
+                </p>
 
                 <div className="space-y-3">
                   {aiSuggestions.map((sugg, idx) => (
                     <div
                       key={idx}
-                      className="rounded-lg border border-indigo-100 bg-indigo-50/30 p-4 space-y-2 hover:border-indigo-200 transition-colors"
+                      className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:shadow-xs transition-all flex flex-col justify-between"
                     >
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h5 className="text-sm font-bold text-slate-900">{sugg.name}</h5>
-                          <p className="text-xs text-slate-600 mt-0.5">{sugg.description}</p>
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-sm font-bold text-slate-900">{sugg.name}</h4>
+                          <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
+                            Silo #{idx + 1}
+                          </span>
                         </div>
+                        <p className="text-xs text-slate-500 mt-1">{sugg.description}</p>
+
+                        <div className="mt-2.5 p-2 rounded-xl bg-blue-50/80 border border-blue-100 flex items-center justify-between text-xs">
+                          <span className="font-bold text-blue-900">Pillar: {sugg.pillar_keyword?.keyword}</span>
+                          <span className="text-[11px] font-mono text-blue-700">
+                            {sugg.pillar_keyword?.search_volume?.toLocaleString()} vol
+                          </span>
+                        </div>
+
+                        <div className="mt-2">
+                          <span className="text-[11px] font-semibold text-slate-600">Từ khóa vệ tinh:</span>
+                          <div className="flex flex-wrap gap-1.5 mt-1">
+                            {(sugg.supporting_keywords || []).map((sk: any, skIdx: number) => (
+                              <span key={skIdx} className="text-[11px] bg-white border border-slate-200 px-2 py-0.5 rounded-lg text-slate-700">
+                                {sk.keyword}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-3.5 pt-2 border-t border-slate-100 flex justify-end">
                         <Button
                           size="sm"
-                          onClick={() => handleAdoptAiCluster(sugg)}
-                          disabled={isSubmitting}
-                          className="h-8 bg-indigo-600 hover:bg-indigo-700 text-white text-xs ml-3 whitespace-nowrap"
+                          onClick={() => handleAdoptAiCluster(sugg, idx)}
+                          disabled={isAdoptingIndex === idx}
+                          className="rounded-xl bg-purple-600 hover:bg-purple-700 text-xs font-semibold text-white shadow-xs"
                         >
-                          <FolderPlus className="mr-1 h-3.5 w-3.5" />
-                          Thêm Cụm Này
+                          {isAdoptingIndex === idx ? (
+                            <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                          ) : (
+                            <Check className="w-3.5 h-3.5 mr-1.5" />
+                          )}
+                          Lưu Cụm Silo này vào hệ thống
                         </Button>
-                      </div>
-
-                      <div className="text-xs text-slate-700 pt-1">
-                        <span className="font-semibold text-indigo-700">Pillar: </span>
-                        {sugg.pillar_keyword.keyword} (Vol: {sugg.pillar_keyword.search_volume.toLocaleString()})
-                      </div>
-
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {sugg.supporting_keywords.map((sk, kIdx) => (
-                          <span
-                            key={kIdx}
-                            className="inline-flex items-center rounded bg-white px-2 py-0.5 text-[11px] text-slate-700 border border-slate-200"
-                          >
-                            {sk.keyword}
-                          </span>
-                        ))}
                       </div>
                     </div>
                   ))}
@@ -888,8 +825,85 @@ export default function TopicClustersPage() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAiOpen(false)}>
+            <Button variant="outline" size="sm" onClick={() => setIsAiOpen(false)} className="rounded-xl text-xs">
               Đóng
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Lập lịch đăng bài cho Cụm chủ đề */}
+      <Dialog open={isScheduleOpen} onOpenChange={setIsScheduleOpen}>
+        <DialogContent className="sm:max-w-md rounded-3xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <CalendarClock className="w-4 h-4 text-emerald-600" />
+              Lập lịch đăng bài cho Cụm chủ đề
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Phân bổ thời gian đăng theo ngày cho cụm &quot;{activeClusterForSchedule?.name}&quot;.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Ngày bắt đầu đăng bài</label>
+              <Input
+                type="date"
+                value={scheduleStartDate}
+                onChange={(e) => setScheduleStartDate(e.target.value)}
+                className="mt-1 rounded-xl text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Số bài đăng mỗi ngày</label>
+              <select
+                value={scheduleArticlesPerDay}
+                onChange={(e) => setScheduleArticlesPerDay(Number(e.target.value))}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium outline-none"
+              >
+                <option value={1}>1 bài / ngày</option>
+                <option value={2}>2 bài / ngày (Khuyên dùng cho cụm vừa)</option>
+                <option value={3}>3 bài / ngày</option>
+                <option value={5}>5 bài / ngày</option>
+              </select>
+            </div>
+
+            {activeClusterForSchedule && (
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 text-xs text-slate-600 space-y-1">
+                <div className="flex justify-between font-medium">
+                  <span>Số bài trong cụm:</span>
+                  <span className="font-bold text-slate-900">
+                    {(activeClusterForSchedule.keywords?.length || 0) + (activeClusterForSchedule.pillar_keyword_id ? 1 : 0)} bài
+                  </span>
+                </div>
+                <div className="flex justify-between font-medium">
+                  <span>Thời gian hoàn tất dự kiến:</span>
+                  <span className="font-bold text-emerald-600">
+                    {Math.ceil(
+                      ((activeClusterForSchedule.keywords?.length || 0) + (activeClusterForSchedule.pillar_keyword_id ? 1 : 0)) /
+                        scheduleArticlesPerDay
+                    )}{' '}
+                    ngày
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setIsScheduleOpen(false)} className="rounded-xl text-xs">
+              Hủy
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleApplyClusterSchedule}
+              disabled={bulkAssign.isPending || !scheduleStartDate}
+              className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs text-white font-semibold"
+            >
+              {bulkAssign.isPending ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : null}
+              Xác nhận lập lịch
             </Button>
           </DialogFooter>
         </DialogContent>

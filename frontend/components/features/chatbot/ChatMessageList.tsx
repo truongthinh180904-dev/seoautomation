@@ -12,6 +12,7 @@ interface ChatMessageListProps {
   isLoading?: boolean;
   userName?: string;
   websiteName?: string;
+  conversationId?: string;
   onSelectPrompt?: (prompt: string) => void;
   onApproveAction?: (actionId?: string) => void;
   onRejectAction?: (actionId?: string) => void;
@@ -23,6 +24,7 @@ export function ChatMessageList({
   isLoading = false,
   userName = 'Bạn',
   websiteName,
+  conversationId,
   onSelectPrompt,
   onApproveAction,
   onRejectAction,
@@ -31,25 +33,58 @@ export function ChatMessageList({
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const isNearBottomRef = useRef(true);
+  const prevConvIdRef = useRef<string | undefined>(conversationId);
+  const prevMessagesCountRef = useRef(messages.length);
 
-  // Auto-scroll on new messages or loading state change
+  // Cuộn TỨC THÌ xuống tin nhắn mới nhất khi chuyển cuộc trò chuyện hoặc mở tab (chuẩn ChatGPT/Gemini, không chạy trượt từ trên xuống)
   useEffect(() => {
-    if (!showScrollBottom) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (containerRef.current) {
+      containerRef.current.scrollTop = containerRef.current.scrollHeight;
+      isNearBottomRef.current = true;
+      setShowScrollBottom(false);
     }
-  }, [messages, isLoading, showScrollBottom]);
+    prevConvIdRef.current = conversationId;
+    prevMessagesCountRef.current = messages.length;
+  }, [conversationId]);
+
+  // Tự động ghim đáy mượt mà khi có tin nhắn mới hoặc bot đang phản hồi
+  useEffect(() => {
+    // Nếu vừa đổi cuộc hội thoại thì effect trên đã xử lý ghim đáy tức thì
+    if (prevConvIdRef.current !== conversationId) {
+      return;
+    }
+
+    if (containerRef.current) {
+      // Nếu người dùng đang ở đáy thì bám theo nội dung mới, không làm gián đoạn nếu họ đang cuộn lên đọc lịch sử
+      if (isNearBottomRef.current) {
+        containerRef.current.scrollTo({
+          top: containerRef.current.scrollHeight,
+          behavior: prevMessagesCountRef.current !== messages.length ? 'smooth' : 'auto',
+        });
+      }
+    }
+    prevMessagesCountRef.current = messages.length;
+  }, [messages, isLoading, conversationId]);
 
   // Handle user scroll to toggle the "Scroll to Bottom" floating button
   const handleScroll = () => {
     if (!containerRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
-    const isScrolledUp = scrollHeight - scrollTop - clientHeight > 150;
+    const isScrolledUp = scrollHeight - scrollTop - clientHeight > 100;
+    isNearBottomRef.current = !isScrolledUp;
     setShowScrollBottom(isScrolledUp);
   };
 
   const scrollToBottom = () => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    setShowScrollBottom(false);
+    if (containerRef.current) {
+      containerRef.current.scrollTo({
+        top: containerRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
+      isNearBottomRef.current = true;
+      setShowScrollBottom(false);
+    }
   };
 
   return (
@@ -57,13 +92,13 @@ export function ChatMessageList({
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="h-full overflow-y-auto px-4 py-4 md:px-6 md:py-6 space-y-4 scroll-smooth"
+        className="h-full overflow-y-auto px-4 py-4 md:px-6 md:py-6 space-y-4"
       >
         {/* Empty State / Welcome Screen */}
         {messages.length === 0 ? (
           <div className="flex min-h-[70vh] flex-col items-center justify-center text-center max-w-2xl mx-auto px-4 py-8">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-lg ring-4 ring-sky-100">
-              <Sparkles className="h-8 w-8 animate-pulse" />
+            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white p-2 shadow-lg ring-4 ring-sky-100 border border-sky-200 overflow-hidden">
+              <img src="/logo.png" alt="Aura Logo" className="h-full w-full object-contain" />
             </div>
 
             <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
@@ -151,24 +186,39 @@ export function ChatMessageList({
               />
             ))}
 
-            {/* Typing / Loading indicator */}
+            {/* Typing / Loading indicator with Skeleton Blocks */}
             {isLoading && (
               <div className="flex w-full gap-3 py-3 items-start animate-in fade-in-50 duration-300">
+                {/* AI Avatar with user's logo */}
                 <div className="shrink-0 pt-0.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full border border-purple-200 bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-500 text-white shadow-xs">
-                    <Sparkles className="h-4 w-4 animate-spin" />
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full border border-sky-200 bg-white shadow-xs overflow-hidden">
+                    <img src="/logo.png" alt="Aura Logo" className="h-full w-full object-contain p-0.5" />
                   </div>
                 </div>
-                <div className="rounded-2xl rounded-tl-xs border border-border bg-card px-4 py-3 shadow-2xs">
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      Aura đang xử lý
+
+                {/* Skeleton Loading Blocks Card */}
+                <div className="w-full max-w-lg rounded-2xl rounded-tl-xs border border-sky-100 bg-white p-4 shadow-xs space-y-3">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="relative flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-sky-500" />
                     </span>
-                    <span className="flex gap-1">
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-purple-600 [animation-delay:-0.3s]" />
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-indigo-600 [animation-delay:-0.15s]" />
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-600" />
+                    <span className="font-semibold text-slate-700">
+                      Aura đang suy nghĩ & phân tích SEO...
                     </span>
+                  </div>
+
+                  {/* Shimmering Skeleton Lines */}
+                  <div className="space-y-2 pt-0.5">
+                    <div className="h-3 w-4/5 rounded-md bg-slate-200/80 animate-pulse" />
+                    <div className="h-3 w-full rounded-md bg-slate-200/80 animate-pulse [animation-delay:150ms]" />
+                    <div className="h-3 w-3/5 rounded-md bg-slate-200/80 animate-pulse [animation-delay:300ms]" />
+                  </div>
+
+                  {/* Micro Skeleton Badges */}
+                  <div className="flex items-center gap-2 pt-1 border-t border-slate-100">
+                    <div className="h-5 w-24 rounded-md bg-slate-100 animate-pulse" />
+                    <div className="h-5 w-32 rounded-md bg-slate-100 animate-pulse [animation-delay:200ms]" />
                   </div>
                 </div>
               </div>

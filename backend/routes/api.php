@@ -138,6 +138,7 @@ Route::prefix('v1')->group(function () {
             Route::post('campaigns/{id}/start', [CampaignController::class, 'start']);
             Route::post('campaigns/{id}/pause', [CampaignController::class, 'pause']);
             Route::post('campaigns/{id}/resume', [CampaignController::class, 'resume']);
+            Route::post('campaigns/{id}/schedule-keywords', [CampaignController::class, 'scheduleKeywords']);
             Route::apiResource('campaigns', CampaignController::class);
 
             // Media assets — campaign image pipeline
@@ -152,12 +153,14 @@ Route::prefix('v1')->group(function () {
             Route::post('notifications/{id}/read', [NotificationController::class, 'markRead']);
 
             // Keywords
+            Route::get('keywords/stats', [KeywordController::class, 'stats']);
             Route::get('keywords/research', [KeywordResearchController::class, 'research']);
             Route::post('keywords/research', [KeywordResearchController::class, 'research']);
             Route::post('keywords/cluster', [KeywordResearchController::class, 'cluster']);
             Route::post('keywords/research/save', [KeywordResearchController::class, 'saveToCampaign']);
             Route::post('keywords/import/preview', [KeywordController::class, 'importPreview']);
             Route::post('keywords/import', [KeywordController::class, 'import']);
+            Route::post('keywords/bulk-assign', [KeywordController::class, 'bulkAssign']);
             Route::post('keywords/bulk-destroy', [KeywordController::class, 'bulkDestroy']);
             Route::apiResource('keywords', KeywordController::class);
 

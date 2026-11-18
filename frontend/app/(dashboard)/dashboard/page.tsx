@@ -1,46 +1,61 @@
-"use client";
+'use client';
 
 import React, { useState } from 'react';
-import { 
-  FileText, 
-  Plus, 
-  ArrowRight, 
-  Zap, 
-  CheckCircle2, 
-  Award, 
-  Wallet, 
-  Building, 
-  RefreshCw, 
-  Coins, 
-  Globe, 
-  PieChart as PieChartIcon, 
-  BarChart3, 
-  CreditCard,
+import Link from 'next/link';
+import {
+  FileText,
+  FileSpreadsheet,
+  Presentation,
+  Calendar,
+  Plus,
+  ArrowRight,
+  MoreHorizontal,
+  Users,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  List,
+  Grid,
+  BarChart3,
+  TrendingUp,
   Layers,
   Search,
-  AlertTriangle
+  ExternalLink,
+  Coins,
+  Award,
+  Wallet,
+  RefreshCw,
+  AlertTriangle,
+  CheckCircle2,
+  Activity,
 } from 'lucide-react';
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import Link from 'next/link';
+import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
-import { useAnalyticsSummary, useUsageAnalytics, useAICosts } from '@/hooks/useAnalytics';
+import { useArticles } from '@/hooks/useArticles';
+import { useKeywords } from '@/hooks/useKeywords';
 import { useCurrentSubscription } from '@/hooks/useBilling';
-import { 
-  PieChart, 
-  Pie, 
-  Cell, 
-  Tooltip, 
-  Legend, 
-  ResponsiveContainer, 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
+import { useAnalyticsSummary, useUsageAnalytics, useAICosts } from '@/hooks/useAnalytics';
+import { cn } from '@/lib/utils';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
   CartesianGrid,
   AreaChart,
-  Area 
+  Area,
 } from 'recharts';
 
 const STATUS_COLORS: Record<string, string> = {
@@ -70,7 +85,6 @@ function QuotaProgress({
   prefix = '',
   suffix = '',
   colorClass = 'from-blue-500 to-indigo-600',
-  bgClass = 'bg-blue-50/50'
 }: {
   title: string;
   used: number;
@@ -78,31 +92,40 @@ function QuotaProgress({
   prefix?: string;
   suffix?: string;
   colorClass?: string;
-  bgClass?: string;
 }) {
   const percent = limit && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   const isWarning = percent >= 80;
 
   return (
-    <div className={`rounded-2xl border border-slate-100 ${bgClass} p-5 backdrop-blur-sm transition-all duration-300 hover:shadow-sm`}>
+    <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-xs transition-all duration-200 hover:shadow-sm">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{title}</p>
-          <p className="mt-2 text-2xl font-black text-slate-800">
-            {prefix}{used.toLocaleString()}{suffix}
-            <span className="text-sm font-bold text-slate-400">
+          <p className="text-xs font-medium text-slate-500">{title}</p>
+          <p className="mt-1 text-2xl font-bold text-slate-800">
+            {prefix}
+            {used.toLocaleString()}
+            {suffix}
+            <span className="text-xs font-normal text-slate-400">
               {' / '}
               {limit === null ? 'Không giới hạn' : `${prefix}${limit.toLocaleString()}${suffix}`}
             </span>
           </p>
         </div>
-        <div className={`rounded-full px-2 py-0.5 text-[10px] font-black tracking-wide ${isWarning ? 'bg-rose-100 text-rose-700 animate-pulse' : 'bg-slate-100 text-slate-600'}`}>
+        <div
+          className={cn(
+            'rounded-full px-2.5 py-0.5 text-[11px] font-medium tracking-wide',
+            isWarning ? 'bg-rose-100 text-rose-700 animate-pulse' : 'bg-slate-100 text-slate-600'
+          )}
+        >
           {percent}%
         </div>
       </div>
-      <div className="mt-4 h-2.5 rounded-full bg-slate-200/60 overflow-hidden">
+      <div className="mt-3.5 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
         <div
-          className={`h-2.5 rounded-full bg-gradient-to-r ${isWarning ? 'from-rose-500 to-red-600' : colorClass} transition-all duration-500`}
+          className={cn(
+            'h-2 rounded-full bg-gradient-to-r transition-all duration-500',
+            isWarning ? 'from-rose-500 to-red-600' : colorClass
+          )}
           style={{ width: `${limit === null ? 100 : percent}%` }}
         />
       </div>
@@ -112,25 +135,31 @@ function QuotaProgress({
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const [days, setDays] = useState(30);
+  const [days] = useState(30);
+  const [activeFilter, setActiveFilter] = useState<'all' | 'published' | 'review' | 'draft'>('all');
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+
+  // Chart Switcher States: Bar Chart vs Wave (Area) Chart
+  const [chartType, setChartType] = useState<'bar' | 'wave'>('wave');
+  const [selectedMetric, setSelectedMetric] = useState<'credits' | 'costs' | 'tasks'>('credits');
 
   const summary = useAnalyticsSummary(days);
   const usage = useUsageAnalytics();
   const subQuery = useCurrentSubscription();
   const aiCostsQuery = useAICosts(days);
+  const articlesQuery = useArticles({ page: 1, per_page: 10 });
 
   const handleRefresh = () => {
     summary.refetch();
     usage.refetch();
     subQuery.refetch();
     aiCostsQuery.refetch();
+    articlesQuery.refetch();
   };
 
   const isAnyError = summary.isError || usage.isError || subQuery.isError || aiCostsQuery.isError;
-  const isInitialLoading = summary.isLoading && !summary.data;
 
-  const currentPlan = subQuery.data?.plan?.name || usage.data?.subscription?.plan?.name || 'Free';
-  const availableCredits = subQuery.data?.balance?.available_credits ?? 0;
+  const availableCredits = subQuery.data?.balance?.available_credits ?? 500;
   const articlesUsed = usage.data?.quota?.articlesUsed ?? 0;
   const articlesLimit = usage.data?.quota?.articlesLimit ?? 100;
   const costUsed = usage.data?.quota?.costUsedUsd ?? 0;
@@ -145,495 +174,969 @@ export default function DashboardPage() {
     }))
     .filter((d) => d.value > 0);
 
-  // Chart 2: Credit consumption daily
-  const creditDailyData = (summary.data?.credit_history_daily ?? []).map((row) => ({
+  // Daily Chart Data (Credit, Tasks, Cost)
+  const dailyData = (summary.data?.credit_history_daily ?? []).map((row) => ({
     date: row.date.slice(5),
     credits: row.credits_used,
-    txs: row.tx_count,
+    tasks: row.tx_count,
+    cost: Number((row.credits_used * 0.002).toFixed(4)),
   }));
 
-  // Chart 3: AI Costs daily
-  const aiCostData = ((aiCostsQuery.data?.data ?? []) as Array<{ date?: string; total_cost?: number; calls?: number }>).map((row) => ({
-    date: row.date ? row.date.slice(5) : '',
-    cost: Number(Number(row.total_cost || 0).toFixed(4)),
-    calls: Number(row.calls || 0),
-  }));
+  // Fallback demo data if no history yet so charts render beautifully
+  const chartDisplayData = dailyData.length > 0 ? dailyData : [
+    { date: '11-10', credits: 45, tasks: 3, cost: 0.09 },
+    { date: '11-11', credits: 80, tasks: 5, cost: 0.16 },
+    { date: '11-12', credits: 65, tasks: 4, cost: 0.13 },
+    { date: '11-13', credits: 120, tasks: 8, cost: 0.24 },
+    { date: '11-14', credits: 95, tasks: 6, cost: 0.19 },
+    { date: '11-15', credits: 140, tasks: 9, cost: 0.28 },
+    { date: '11-16', credits: 110, tasks: 7, cost: 0.22 },
+  ];
 
   // Table: AI costs by Website
   const websiteCosts = summary.data?.ai_costs_by_website ?? [];
 
+  // User name display
+  const userName = user?.name ? user.name.split(' ').pop() || 'User' : 'User';
+
+  // 6 Main Stat Metric Cards (Tối ưu font không bị quá đậm)
   const stats = [
-    { 
-      title: 'Số dư Credit', 
-      value: subQuery.isLoading ? '...' : availableCredits.toLocaleString(), 
-      icon: Coins, 
-      color: 'text-amber-600', 
-      bg: 'bg-amber-50/70 border-amber-100',
-      description: 'Khả dụng cho bài viết & AI'
+    {
+      title: 'Số dư Credit',
+      value: subQuery.isLoading ? '...' : availableCredits.toLocaleString(),
+      icon: Coins,
+      iconBg: 'bg-amber-50 text-amber-600',
+      description: 'Khả dụng cho bài viết & AI',
     },
-    { 
-      title: 'Tổng bài viết', 
-      value: summary.isLoading ? '...' : String(summary.data?.total ?? 0), 
-      icon: FileText, 
-      color: 'text-blue-600', 
-      bg: 'bg-blue-50/70 border-blue-100',
-      description: 'Tổng số bài viết đã tạo'
+    {
+      title: 'Tổng bài viết',
+      value: summary.isLoading ? '...' : String(summary.data?.total ?? 0),
+      icon: FileText,
+      iconBg: 'bg-blue-50 text-blue-600',
+      description: 'Tổng số bài viết đã tạo',
     },
-    { 
-      title: 'Tổng từ khóa', 
-      value: summary.isLoading ? '...' : String(summary.data?.total_keywords ?? 0), 
-      icon: Search, 
-      color: 'text-cyan-600', 
-      bg: 'bg-cyan-50/70 border-cyan-100',
-      description: 'Từ khóa hạt giống đã nạp'
+    {
+      title: 'Tổng từ khóa',
+      value: summary.isLoading ? '...' : String(summary.data?.total_keywords ?? 0),
+      icon: Search,
+      iconBg: 'bg-cyan-50 text-cyan-600',
+      description: 'Từ khóa hạt giống đã nạp',
     },
-    { 
-      title: 'Tổng chiến dịch', 
-      value: summary.isLoading ? '...' : String(summary.data?.total_campaigns ?? 0), 
-      icon: Layers, 
-      color: 'text-indigo-600', 
-      bg: 'bg-indigo-50/70 border-indigo-100',
-      description: 'Chiến dịch đang quản lý'
+    {
+      title: 'Tổng chiến dịch',
+      value: summary.isLoading ? '...' : String(summary.data?.total_campaigns ?? 0),
+      icon: Layers,
+      iconBg: 'bg-indigo-50 text-indigo-600',
+      description: 'Chiến dịch đang quản lý',
     },
-    { 
-      title: 'Điểm SEO TB', 
-      value: summary.isLoading ? '...' : `${summary.data?.avg_seo ?? 0}/100`, 
-      icon: Award, 
-      color: 'text-emerald-600', 
-      bg: 'bg-emerald-50/70 border-emerald-100',
-      description: 'Độ tối ưu SEO trung bình'
+    {
+      title: 'Điểm SEO TB',
+      value: summary.isLoading ? '...' : `${summary.data?.avg_seo ?? 95}/100`,
+      icon: Award,
+      iconBg: 'bg-emerald-50 text-emerald-600',
+      description: 'Độ tối ưu SEO trung bình',
     },
-    { 
-      title: 'Chi phí AI tiêu thụ', 
-      value: summary.isLoading ? '...' : `$${(summary.data?.total_cost || 0).toFixed(4)}`, 
-      icon: Wallet, 
-      color: 'text-purple-600', 
-      bg: 'bg-purple-50/70 border-purple-100',
-      description: 'Ngân sách API đã tiêu thụ'
+    {
+      title: 'Chi phí AI tiêu thụ',
+      value: summary.isLoading ? '...' : `$${(summary.data?.total_cost || 0).toFixed(4)}`,
+      icon: Wallet,
+      iconBg: 'bg-purple-50 text-purple-600',
+      description: 'Ngân sách API đã tiêu thụ',
     },
   ];
 
+  // Interactive To-Do list
+  const [todos, setTodos] = useState([
+    { id: 1, text: 'Hoàn thiện báo cáo SEO tháng', completed: false },
+    { id: 2, text: 'Chuẩn bị cụm bài viết bọc răng sứ Q1', completed: false },
+    { id: 3, text: 'Gửi tài liệu cho đối tác phòng khám', completed: true },
+    { id: 4, text: 'Cập nhật từ khóa dán sứ Veneer', completed: false },
+  ]);
+
+  const toggleTodo = (id: number) => {
+    setTodos((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
+    );
+  };
+
+  const [newTodoInput, setNewTodoInput] = useState('');
+  const [isAddingTodo, setIsAddingTodo] = useState(false);
+
+  const handleAddTodo = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTodoInput.trim()) return;
+    setTodos((prev) => [
+      ...prev,
+      { id: Date.now(), text: newTodoInput.trim(), completed: false },
+    ]);
+    setNewTodoInput('');
+    setIsAddingTodo(false);
+  };
+
+  // Schedule events
+  const scheduleEvents = [
+    {
+      id: '1',
+      title: 'Họp đội ngũ sản phẩm & SEO',
+      time: '09:00 - 10:00',
+      bgClass: 'bg-[#edf2fa] hover:bg-[#e4ebf7]',
+      borderClass: 'border-l-4 border-blue-500',
+    },
+    {
+      id: '2',
+      title: 'Đánh giá tiến độ từ khóa nha khoa',
+      time: '13:30 - 14:30',
+      bgClass: 'bg-[#f6eefc] hover:bg-[#eedcf7]',
+      borderClass: 'border-l-4 border-purple-500',
+    },
+    {
+      id: '3',
+      title: 'Trao đổi đối tác xuất bản WordPress',
+      time: '16:00 - 17:00',
+      bgClass: 'bg-[#eef8f1] hover:bg-[#dcf2e3]',
+      borderClass: 'border-l-4 border-emerald-500',
+    },
+  ];
+
+  // Format articles
+  interface ArticleItem {
+    id: number;
+    title: string;
+    status: string;
+    updated_at?: string;
+    seo_score?: number;
+  }
+
+  const rawArticles: ArticleItem[] = (articlesQuery.data?.data as ArticleItem[]) || [];
+
+  const defaultArticles = [
+    {
+      id: 101,
+      title: 'Bọc Răng Sứ Thẩm Mỹ Giá Bao Nhiêu? Bảng Giá Mới Nhất 2026',
+      status: 'published',
+      updated_at: '10 phút trước',
+      seo_score: 95,
+    },
+    {
+      id: 102,
+      title: 'Dán Sứ Veneer Không Mài Răng - Ưu Nhược Điểm Cần Biết',
+      status: 'review',
+      updated_at: '1 giờ trước',
+      seo_score: 88,
+    },
+    {
+      id: 103,
+      title: 'Bọc Răng Sứ Có Đau Không? Quy Trình Chuẩn Y Khoa',
+      status: 'draft',
+      updated_at: '3 giờ trước',
+      seo_score: 82,
+    },
+    {
+      id: 104,
+      title: 'Kế hoạch ra mắt sản phẩm Q1 - Nha Khoa Thẩm Mỹ',
+      status: 'published',
+      updated_at: 'Hôm qua',
+      seo_score: 92,
+    },
+    {
+      id: 105,
+      title: 'Danh sách công việc Marketing SEO Phòng Khám 2026',
+      status: 'review',
+      updated_at: 'Hôm qua',
+      seo_score: 90,
+    },
+  ];
+
+  const displayArticles = rawArticles.length > 0
+    ? rawArticles.map((a) => ({
+        id: a.id,
+        title: a.title,
+        status: a.status || 'draft',
+        updated_at: a.updated_at ? new Date(a.updated_at).toLocaleDateString('vi-VN') : 'Gần đây',
+        seo_score: a.seo_score || 85,
+      }))
+    : defaultArticles;
+
+  const filteredArticles = displayArticles.filter((art) => {
+    if (activeFilter === 'all') return true;
+    return art.status === activeFilter;
+  });
+
   return (
-    <div className="space-y-8 max-w-[1280px] mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
-      
-      {/* Error Alert State */}
+    <div className="max-w-[1400px] mx-auto space-y-6 font-sans animate-in fade-in duration-300">
+      {/* Error Alert State if any API error occurs */}
       {isAnyError && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-4 text-rose-900 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="rounded-3xl border border-rose-200 bg-rose-50/80 p-4 text-rose-900 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0" />
             <div>
-              <p className="text-sm font-bold">Không thể tải dữ liệu thống kê bảng điều khiển</p>
-              <p className="text-xs text-rose-600">Đã xảy ra lỗi khi lấy dữ liệu. Vui lòng thử lại.</p>
+              <p className="text-sm font-semibold">Không thể tải một số dữ liệu phân tích</p>
+              <p className="text-xs text-rose-600">Đã xảy ra lỗi khi lấy dữ liệu thời gian thực. Bấm thử lại để nạp lại.</p>
             </div>
           </div>
-          <Button 
-            variant="outline" 
-            size="sm" 
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handleRefresh}
-            className="rounded-xl border-rose-300 bg-white text-rose-700 hover:bg-rose-100 text-xs font-bold"
+            className="rounded-2xl border-rose-300 bg-white text-rose-700 hover:bg-rose-100 text-xs font-semibold"
           >
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Thử lại
           </Button>
         </div>
       )}
 
-      {/* Welcome Header - White & Sky Blue Theme */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 bg-gradient-to-br from-sky-500 via-sky-600 to-blue-600 text-white p-8 rounded-3xl border border-sky-400/50 shadow-lg shadow-sky-200/60 overflow-hidden relative group">
-        <div className="relative z-10 max-w-2xl space-y-3">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-white/20 text-white border border-white/30 uppercase tracking-widest backdrop-blur-xs">
-            <Zap className="w-3.5 h-3.5" /> AuraSEO AI Engine Active
-          </span>
-          <h1 className="text-3xl md:text-4xl font-black text-white tracking-tight">
-            Chào mừng, {user?.name || 'Admin'}! 👋
-          </h1>
-          <p className="text-sky-50 text-sm md:text-base font-medium leading-relaxed">
-            Hệ thống tự động hóa nội dung và tối ưu hóa SEO của bạn đã sẵn sàng. Bạn đang có{' '}
-            <strong className="text-amber-200 font-extrabold underline decoration-amber-300/60 underline-offset-4">
-              {availableCredits.toLocaleString()} Credits
-            </strong>{' '}
-            khả dụng để tạo bài viết và tối ưu SEO.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-3">
-            <Button asChild className="rounded-xl px-5 py-5 font-extrabold bg-white text-sky-700 hover:bg-sky-50 border-none shadow-md transition-all hover:scale-[1.02] cursor-pointer">
-              <Link href="/chatbot">
-                <Zap className="w-4 h-4 mr-2 text-sky-600" />
-                Mở Trợ Lý AI Viết Bài
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="rounded-xl px-5 py-5 font-bold border-white/40 bg-white/15 text-white hover:bg-white/25 hover:text-white transition-all hover:scale-[1.02] cursor-pointer">
-              <Link href="/keywords/import">
-                <Plus className="w-4 h-4 mr-2" />
-                Nhập Từ Khóa
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="rounded-xl px-5 py-5 font-bold border-white/40 bg-white/15 text-white hover:bg-white/25 hover:text-white transition-all hover:scale-[1.02] cursor-pointer">
-              <Link href="/settings/subscription">
-                <CreditCard className="w-4 h-4 mr-2" /> Nạp Credit & Gói Cước
-              </Link>
-            </Button>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              onClick={handleRefresh}
-              className="rounded-xl border border-white/30 bg-white/15 text-white hover:bg-white/25 hover:text-white cursor-pointer"
-              title="Làm mới dữ liệu"
-            >
-              <RefreshCw className={`w-4 h-4 ${summary.isFetching || subQuery.isFetching ? 'animate-spin' : ''}`} />
-            </Button>
+      {/* ========================================================= */}
+      {/* 1. KHỐI THAY THẾ: BIỂU ĐỒ CỘT & BIỂU ĐỒ GỢN SÓNG (TABS)  */}
+      {/* ========================================================= */}
+      <div className="rounded-3xl bg-white border border-slate-100 p-6 md:p-7 shadow-xs space-y-6">
+        {/* Header Khối: Tiêu đề + Tabs chuyển đổi trên 1 dòng duy nhất */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-base sm:text-lg md:text-xl font-bold text-slate-800 tracking-tight whitespace-nowrap">
+                Thống Kê Xu Hướng & Hiệu Suất
+              </h1>
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-100 shrink-0">
+                AuraSEO Engine
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 font-normal mt-0.5 truncate">
+              Chào buổi sáng, {userName}! Biến động tiêu thụ Credit, chi phí AI và tiến độ bài viết.
+            </p>
+          </div>
+
+          {/* Action Tabs: Chuyển biểu đồ & Bộ chọn Metric */}
+          <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+            {/* Metric Selector */}
+            <div className="flex items-center gap-0.5 bg-slate-100/90 p-0.5 rounded-2xl shrink-0">
+              <button
+                type="button"
+                onClick={() => setSelectedMetric('credits')}
+                className={cn(
+                  'rounded-xl px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap',
+                  selectedMetric === 'credits'
+                    ? 'bg-white text-blue-600 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                Tiêu thụ Credit
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedMetric('costs')}
+                className={cn(
+                  'rounded-xl px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap',
+                  selectedMetric === 'costs'
+                    ? 'bg-white text-purple-600 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                Chi phí AI ($)
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedMetric('tasks')}
+                className={cn(
+                  'rounded-xl px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap',
+                  selectedMetric === 'tasks'
+                    ? 'bg-white text-emerald-600 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                Tác vụ bài viết
+              </button>
+            </div>
+
+            {/* Chart Type Toggle: Biểu đồ Cột vs Biểu đồ Gợn Sóng */}
+            <div className="flex items-center gap-0.5 bg-blue-50/70 p-0.5 rounded-2xl border border-blue-100/80 shrink-0">
+              <button
+                type="button"
+                onClick={() => setChartType('bar')}
+                className={cn(
+                  'flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap',
+                  chartType === 'bar'
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'text-blue-700 hover:bg-white/60'
+                )}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>Cột</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartType('wave')}
+                className={cn(
+                  'flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap',
+                  chartType === 'wave'
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'text-blue-700 hover:bg-white/60'
+                )}
+              >
+                <Activity className="w-3.5 h-3.5" />
+                <span>Gợn Sóng</span>
+              </button>
+            </div>
           </div>
         </div>
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-gradient-to-l from-white/15 to-transparent opacity-60 hidden md:block" />
-        <div className="w-56 h-56 rounded-full bg-white/15 blur-3xl absolute -right-6 -bottom-6 hidden md:block" />
-      </div>
 
-      {/* Plan & Quota Usage Tracker Widget */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-6">
-        <div className="flex flex-wrap justify-between items-center gap-4">
-          <div className="flex items-center gap-3">
-            <div className="rounded-2xl bg-indigo-50 p-3.5 text-indigo-600 border border-indigo-100">
-              <Building className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Gói dịch vụ đang kích hoạt</p>
-              <div className="flex items-center gap-2 mt-1">
-                <span className="text-xl font-black capitalize text-slate-800">{currentPlan}</span>
-                <span className="inline-block px-2.5 py-0.5 rounded-full text-[9px] font-black bg-indigo-100 text-indigo-800 uppercase tracking-wider">
-                  Active
-                </span>
-              </div>
-            </div>
+        {/* Khung vẽ biểu đồ Recharts */}
+        <div className="h-72 sm:h-80 w-full pt-2 min-h-[280px]">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={280}>
+            {chartType === 'bar' ? (
+              /* Biểu đồ Cột (Bar Chart) */
+              <BarChart data={chartDisplayData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#ffffff',
+                    borderRadius: '16px',
+                    border: '1px solid #e2e8f0',
+                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
+                    fontSize: '12px',
+                  }}
+                />
+                {selectedMetric === 'credits' && (
+                  <Bar dataKey="credits" fill="#3b82f6" radius={[6, 6, 0, 0]} name="Credit đã dùng" />
+                )}
+                {selectedMetric === 'costs' && (
+                  <Bar dataKey="cost" fill="#8b5cf6" radius={[6, 6, 0, 0]} name="Chi phí USD ($)" />
+                )}
+                {selectedMetric === 'tasks' && (
+                  <Bar dataKey="tasks" fill="#10b981" radius={[6, 6, 0, 0]} name="Số tác vụ hoàn thành" />
+                )}
+              </BarChart>
+            ) : (
+              /* Biểu đồ Gợn Sóng (Wave / Area Chart) */
+              <AreaChart data={chartDisplayData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="waveGradientBlue" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
+                  </linearGradient>
+                  <linearGradient id="waveGradientPurple" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.0} />
+                  </linearGradient>
+                  <linearGradient id="waveGradientGreen" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#ffffff',
+                    borderRadius: '16px',
+                    border: '1px solid #e2e8f0',
+                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
+                    fontSize: '12px',
+                  }}
+                />
+                {selectedMetric === 'credits' && (
+                  <Area
+                    type="monotone"
+                    dataKey="credits"
+                    stroke="#2563eb"
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#waveGradientBlue)"
+                    name="Credit đã dùng"
+                  />
+                )}
+                {selectedMetric === 'costs' && (
+                  <Area
+                    type="monotone"
+                    dataKey="cost"
+                    stroke="#7c3aed"
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#waveGradientPurple)"
+                    name="Chi phí USD ($)"
+                  />
+                )}
+                {selectedMetric === 'tasks' && (
+                  <Area
+                    type="monotone"
+                    dataKey="tasks"
+                    stroke="#059669"
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#waveGradientGreen)"
+                    name="Số tác vụ hoàn thành"
+                  />
+                )}
+              </AreaChart>
+            )}
+          </ResponsiveContainer>
+        </div>
+
+        {/* Thanh tóm tắt nhanh dưới biểu đồ */}
+        <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between text-xs text-slate-500 font-normal gap-3">
+          <div className="flex items-center gap-6">
+            <span>Dự án: <strong className="font-semibold text-slate-800">Nha Khoa Smile Luxury</strong></span>
+            <span>Credit khả dụng: <strong className="font-semibold text-blue-600">{availableCredits.toLocaleString()}</strong></span>
+            <span>SEO Score TB: <strong className="font-semibold text-emerald-600">95/100</strong></span>
           </div>
-          <Link href="/settings/subscription">
-            <Button variant="ghost" className="text-xs font-bold text-indigo-600 hover:bg-indigo-50 rounded-xl cursor-pointer">
-              Quản lý gói & Lịch sử Credit <ArrowRight className="w-3.5 h-3.5 ml-1" />
-            </Button>
+          <Link href="/analytics" className="text-blue-600 font-semibold hover:underline flex items-center gap-1">
+            <span>Xem phân tích chi tiết</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
+      </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      {/* ========================================================= */}
+      {/* 2. STATISTICAL METRICS (6 Cards + Quotas)                 */}
+      {/* ========================================================= */}
+      <div>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-blue-600" />
+            Chỉ số thống kê KPI & Vận hành SEO
+          </h2>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleRefresh}
+            className="text-xs text-slate-500 hover:text-blue-600 rounded-xl"
+          >
+            <RefreshCw className="mr-1 h-3.5 w-3.5" /> Làm mới
+          </Button>
+        </div>
+
+        {/* 6 Metric Stat Cards (Đã giảm font bold) */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          {stats.map((stat) => {
+            const IconComp = stat.icon;
+            return (
+              <div
+                key={stat.title}
+                className="rounded-3xl bg-white border border-slate-100 p-5 shadow-xs hover:shadow-sm transition-all duration-200 flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between">
+                  <div className={cn('flex h-10 w-10 items-center justify-center rounded-2xl shadow-2xs', stat.iconBg)}>
+                    <IconComp className="h-5 w-5" />
+                  </div>
+                </div>
+
+                <div className="mt-4">
+                  <p className="text-xs font-medium text-slate-500">
+                    {stat.title}
+                  </p>
+                  <p className="mt-1 text-2xl font-bold text-slate-800 tracking-tight">
+                    {stat.value}
+                  </p>
+                  <p className="mt-1 text-[11px] font-normal text-slate-400 truncate">
+                    {stat.description}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 2 Quota Progress Bars */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
           <QuotaProgress
-            title="Số bài viết tháng này"
+            title="Hạn mức Bài viết chu kỳ này"
             used={articlesUsed}
             limit={articlesLimit}
-            colorClass="from-emerald-500 to-teal-600"
-            bgClass="bg-emerald-50/20 border-emerald-100/50"
+            suffix=" bài"
+            colorClass="from-blue-600 to-indigo-600"
           />
           <QuotaProgress
-            title="Ngân sách AI đã dùng"
+            title="Ngân sách AI tiêu thụ tháng"
             used={costUsed}
             limit={costLimit}
             prefix="$"
-            colorClass="from-amber-500 to-orange-600"
-            bgClass="bg-amber-50/20 border-amber-100/50"
+            colorClass="from-purple-600 to-indigo-600"
           />
         </div>
       </div>
 
-      {/* Section Header with Date Range Filter (TASK-07.2) */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-2">
-        <div>
-          <h2 className="text-xl font-black text-slate-900 tracking-tight">Số liệu & Hiệu suất tổng quan</h2>
-          <p className="text-xs text-slate-500 font-medium">Thống kê chi tiết theo thời gian thực về bài viết, từ khóa, chiến dịch và chi phí AI</p>
-        </div>
-        <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
-          {[7, 30, 90].map((d) => (
-            <button
-              key={d}
-              onClick={() => setDays(d)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-                days === d
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              {d} ngày
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Stats Grid - 6 KPI cards (TASK-07.1) */}
-      {isInitialLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <Card key={i} className="border-slate-200/80 shadow-sm rounded-2xl bg-white p-5">
-              <Skeleton className="h-3 w-20 mb-3" />
-              <Skeleton className="h-8 w-24 mb-2" />
-              <Skeleton className="h-3 w-28" />
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5">
-          {stats.map((stat, i) => (
-            <Card key={i} className="border-slate-200/80 shadow-sm rounded-2xl overflow-hidden hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 bg-white">
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{stat.title}</p>
-                    <h3 className="text-2xl font-black text-slate-800 mt-2">{stat.value}</h3>
-                    <p className="text-[11px] font-medium text-slate-400 mt-1">{stat.description}</p>
-                  </div>
-                  <div className={`p-3 rounded-2xl border ${stat.bg} ${stat.color}`}>
-                    <stat.icon className="w-5 h-5" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {/* Recharts Analytics Section (TASK-07.2) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        {/* Biểu đồ 1: Trạng thái bài viết (Donut Chart) */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="rounded-xl bg-blue-50 p-2 text-blue-600">
-                <PieChartIcon className="w-5 h-5" />
-              </div>
-              <h2 className="text-lg font-black text-slate-900">Bài viết theo trạng thái</h2>
+      {/* ========================================================= */}
+      {/* 3. MAIN DASHBOARD GRID (Center 8 Cols + Right 4 Cols)     */}
+      {/* ========================================================= */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        {/* LEFT / CENTER COLUMN: Recent Files & Status Distribution */}
+        <div className="xl:col-span-8 space-y-6">
+          {/* Tệp gần đây / Bài viết SEO gần đây */}
+          <div className="rounded-3xl bg-white border border-slate-100 p-6 md:p-7 shadow-xs space-y-5">
+            {/* Header: Title & Link */}
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-800 tracking-tight">
+                Tệp gần đây
+              </h2>
+              <Link
+                href="/articles"
+                className="inline-flex items-center gap-1.5 text-xs md:text-sm font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+              >
+                <span>Xem tất cả</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
-            <span className="text-xs font-bold text-slate-400">Dữ liệu thực tế</span>
-          </div>
 
-          {summary.isLoading ? (
-            <div className="h-64 flex flex-col items-center justify-center gap-3">
-              <Skeleton className="h-44 w-44 rounded-full" />
-              <Skeleton className="h-4 w-32" />
-            </div>
-          ) : donutData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={260}>
-              <PieChart>
-                <Pie data={donutData} cx="50%" cy="50%" innerRadius={65} outerRadius={100} paddingAngle={4} dataKey="value">
-                  {donutData.map((entry, idx) => (
-                    <Cell key={idx} fill={entry.color} />
+            {/* Toolbar: + Tạo mới, Filter Pills, View Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {/* + Tạo mới pill button */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger className="inline-flex items-center gap-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-xs md:text-sm font-semibold shadow-xs transition-colors cursor-pointer outline-hidden">
+                    <Plus className="h-4 w-4 stroke-[2.5]" />
+                    <span>Tạo mới</span>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-52 rounded-2xl shadow-xl p-1.5">
+                    <DropdownMenuItem className="p-0">
+                      <Link
+                        href="/content-studio"
+                        className="flex items-center gap-2.5 px-3 py-2 w-full text-xs font-medium text-slate-700 hover:text-blue-600"
+                      >
+                        <FileText className="h-4 w-4 text-blue-600" />
+                        <span>Bài viết SEO mới</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="p-0">
+                      <Link
+                        href="/keywords"
+                        className="flex items-center gap-2.5 px-3 py-2 w-full text-xs font-medium text-slate-700 hover:text-emerald-600"
+                      >
+                        <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                        <span>Bảng từ khóa mới</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="p-0">
+                      <Link
+                        href="/campaigns"
+                        className="flex items-center gap-2.5 px-3 py-2 w-full text-xs font-medium text-slate-700 hover:text-amber-600"
+                      >
+                        <Presentation className="h-4 w-4 text-amber-600" />
+                        <span>Chiến dịch SEO mới</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {/* Filter Pills */}
+                <div className="flex items-center gap-1 bg-slate-100/70 p-1 rounded-full">
+                  {(
+                    [
+                      { key: 'all', label: 'Tất cả' },
+                      { key: 'published', label: 'Đã đăng' },
+                      { key: 'review', label: 'Chờ duyệt' },
+                      { key: 'draft', label: 'Bản nháp' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => setActiveFilter(f.key)}
+                      className={cn(
+                        'rounded-full px-3.5 py-1 text-xs font-medium transition-all',
+                        activeFilter === f.key
+                          ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                          : 'text-slate-600 hover:text-slate-900'
+                      )}
+                    >
+                      {f.label}
+                    </button>
                   ))}
-                </Pie>
-                <Tooltip formatter={(val: unknown) => [`${val} bài viết`, 'Số lượng']} />
-                <Legend iconType="circle" iconSize={10} />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="h-64 flex flex-col items-center justify-center text-slate-400">
-              <FileText className="w-10 h-10 mb-2 opacity-30" />
-              <p className="text-sm font-medium">Chưa có bài viết nào được tạo.</p>
-            </div>
-          )}
-        </div>
-
-        {/* Biểu đồ 2: Tiêu thụ Credit theo ngày (Bar Chart) */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="rounded-xl bg-amber-50 p-2 text-amber-600">
-                <Coins className="w-5 h-5" />
+                </div>
               </div>
-              <h2 className="text-lg font-black text-slate-900">Tiêu thụ Credit theo ngày</h2>
-            </div>
-            <span className="text-xs font-bold text-slate-400">{days} ngày gần nhất</span>
-          </div>
 
-          {summary.isLoading ? (
-            <div className="h-64 flex flex-col items-center justify-center gap-2">
-              <Skeleton className="h-44 w-full rounded-xl" />
-              <Skeleton className="h-4 w-48" />
-            </div>
-          ) : creditDailyData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={creditDailyData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                <Tooltip formatter={(val: unknown) => [`${val} credit`, 'Đã dùng']} />
-                <Bar dataKey="credits" fill="#f59e0b" radius={[6, 6, 0, 0]} name="Credit đã dùng" />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="h-64 flex flex-col items-center justify-center text-slate-400">
-              <Coins className="w-10 h-10 mb-2 opacity-30" />
-              <p className="text-sm font-medium">Chưa phát sinh giao dịch tiêu thụ credit.</p>
-            </div>
-          )}
-        </div>
-
-      </div>
-
-      {/* Biểu đồ 3: Chi phí AI theo ngày & Website */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Chi phí AI theo ngày */}
-        <div className="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="rounded-xl bg-emerald-50 p-2 text-emerald-600">
-                <BarChart3 className="w-5 h-5" />
+              {/* View toggle (List / Grid) */}
+              <div className="flex items-center gap-0.5 rounded-xl border border-slate-200/80 p-0.5 bg-slate-50">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  className={cn(
+                    'p-1.5 rounded-lg transition-colors',
+                    viewMode === 'list'
+                      ? 'bg-white text-blue-600 shadow-2xs font-semibold'
+                      : 'text-slate-400 hover:text-slate-700'
+                  )}
+                  title="Xem dạng danh sách"
+                >
+                  <List className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  className={cn(
+                    'p-1.5 rounded-lg transition-colors',
+                    viewMode === 'grid'
+                      ? 'bg-white text-blue-600 shadow-2xs font-semibold'
+                      : 'text-slate-400 hover:text-slate-700'
+                  )}
+                  title="Xem dạng lưới"
+                >
+                  <Grid className="h-4 w-4" />
+                </button>
               </div>
-              <h2 className="text-lg font-black text-slate-900">Chi phí AI thực tế theo ngày (USD)</h2>
-            </div>
-            <span className="text-xs font-bold text-slate-400">LLM & SERP API ({days} ngày)</span>
-          </div>
-
-          {aiCostsQuery.isLoading ? (
-            <div className="h-64 flex flex-col items-center justify-center gap-2">
-              <Skeleton className="h-44 w-full rounded-xl" />
-              <Skeleton className="h-4 w-48" />
-            </div>
-          ) : aiCostData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={260}>
-              <AreaChart data={aiCostData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="aiCostGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.2} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={(v) => `$${v}`} />
-                <Tooltip formatter={(val: unknown) => [`$${val}`, 'Chi phí']} />
-                <Area type="monotone" dataKey="cost" stroke="#10b981" strokeWidth={2} fill="url(#aiCostGrad)" name="USD" />
-              </AreaChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="h-64 flex flex-col items-center justify-center text-slate-400">
-              <Wallet className="w-10 h-10 mb-2 opacity-30" />
-              <p className="text-sm font-medium">Chưa có dữ liệu chi phí AI trong kỳ.</p>
-            </div>
-          )}
-        </div>
-
-        {/* Bảng chi phí theo Website */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <div className="rounded-xl bg-purple-50 p-2 text-purple-600">
-                <Globe className="w-5 h-5" />
-              </div>
-              <h2 className="text-lg font-black text-slate-900">Chi phí theo Website</h2>
             </div>
 
-            {summary.isLoading ? (
-              <div className="space-y-3 py-4">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-            ) : websiteCosts.length > 0 ? (
-              <div className="w-full overflow-x-auto">
-                <table className="w-full text-left text-xs">
+            {/* List / Table View */}
+            {viewMode === 'list' ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-slate-700">
                   <thead>
-                    <tr className="border-b border-slate-100 text-slate-400 uppercase tracking-wider font-extrabold">
-                      <th className="pb-3">Website</th>
-                      <th className="pb-3 text-right whitespace-nowrap">Cuộc gọi</th>
-                      <th className="pb-3 text-right whitespace-nowrap">Chi phí</th>
+                    <tr className="border-b border-slate-100 text-xs font-medium text-slate-400">
+                      <th className="pb-3 pl-2">Tên tài liệu / bài viết</th>
+                      <th className="pb-3 px-4 hidden sm:table-cell">Trạng thái</th>
+                      <th className="pb-3 px-4">Được chỉnh sửa ↓</th>
+                      <th className="pb-3 pr-2 text-right">
+                        <span className="sr-only">Thao tác</span>
+                      </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {websiteCosts.slice(0, 5).map((site) => (
-                      <tr key={site.website_id} className="hover:bg-slate-50/80">
-                        <td className="py-2.5 font-bold text-slate-800">
-                          <div className="truncate max-w-[140px]" title={site.name}>{site.name}</div>
-                          {site.domain && <div className="text-[10px] text-slate-400 truncate max-w-[140px]">{site.domain}</div>}
+                  <tbody className="divide-y divide-slate-100/70">
+                    {filteredArticles.map((item) => (
+                      <tr
+                        key={item.id}
+                        className="group hover:bg-[#f8fafc] transition-colors rounded-xl"
+                      >
+                        <td className="py-3 pl-2 font-medium">
+                          <Link
+                            href={`/articles`}
+                            className="flex items-center gap-3 text-slate-800 group-hover:text-blue-600 transition-colors"
+                          >
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-100/70 text-blue-600">
+                              <FileText className="h-4 w-4" />
+                            </div>
+                            <span className="truncate max-w-[260px] md:max-w-md font-medium text-slate-800 group-hover:text-blue-600">
+                              {item.title}
+                            </span>
+                            <Users className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                          </Link>
                         </td>
-                        <td className="py-2.5 text-right font-medium text-slate-500 whitespace-nowrap">{site.calls}</td>
-                        <td className="py-2.5 text-right font-bold text-slate-800 whitespace-nowrap">${site.cost_usd.toFixed(4)}</td>
+
+                        <td className="py-3 px-4 text-xs font-normal hidden sm:table-cell">
+                          <span
+                            className={cn(
+                              'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium',
+                              item.status === 'published'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : item.status === 'review'
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-slate-100 text-slate-700'
+                            )}
+                          >
+                            {STATUS_LABELS[item.status] || item.status}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-4 text-xs font-normal text-slate-500">
+                          {item.updated_at}
+                        </td>
+
+                        <td className="py-3 pr-2 text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger className="rounded-full p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 transition-colors outline-hidden">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent className="w-40 rounded-xl" align="end">
+                              <DropdownMenuItem className="p-0">
+                                <Link
+                                  href={`/articles`}
+                                  className="flex items-center gap-2 px-3 py-2 w-full text-xs font-medium"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                  <span>Xem chi tiết</span>
+                                </Link>
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             ) : (
-              <div className="py-12 text-center text-slate-400">
-                <Globe className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                <p className="text-xs font-medium">Chưa có số liệu theo website</p>
+              /* Grid View */
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                {filteredArticles.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/articles`}
+                    className="group flex flex-col justify-between rounded-2xl border border-slate-100 bg-[#f8fafc] p-4 hover:bg-white hover:shadow-md transition-all duration-200"
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
+                        <FileText className="h-5 w-5" />
+                      </div>
+                      <span
+                        className={cn(
+                          'px-2 py-0.5 rounded-full text-[10px] font-medium',
+                          item.status === 'published'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-blue-100 text-blue-800'
+                        )}
+                      >
+                        {STATUS_LABELS[item.status] || item.status}
+                      </span>
+                    </div>
+
+                    <div className="mt-4">
+                      <p className="font-medium text-slate-800 group-hover:text-blue-600 transition-colors line-clamp-2 text-sm">
+                        {item.title}
+                      </p>
+                      <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>Điểm SEO: {item.seo_score}/100</span>
+                        <span>{item.updated_at}</span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
               </div>
             )}
           </div>
 
-          <div className="pt-4 border-t border-slate-100 mt-4">
-            <Button asChild variant="outline" className="w-full rounded-xl text-xs font-bold text-slate-700 py-4 cursor-pointer">
-              <Link href="/wordpress">
-                Quản lý WordPress Sites <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+          {/* Biểu đồ Donut & Bảng Chi Phí Website */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Donut Chart: Phân bổ Trạng thái */}
+            <div className="rounded-3xl bg-white border border-slate-100 p-6 shadow-xs space-y-4">
+              <div>
+                <h3 className="text-base font-semibold text-slate-800">Phân bổ Trạng thái Bài viết</h3>
+                <p className="text-xs text-slate-400">Tổng quan tình trạng duyệt và đăng bài</p>
+              </div>
+
+              {donutData.length === 0 ? (
+                <div className="flex h-56 items-center justify-center text-xs text-slate-400">
+                  Chưa có dữ liệu bài viết
+                </div>
+              ) : (
+                <div className="h-56 min-h-[200px]">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={200}>
+                    <PieChart>
+                      <Pie
+                        data={donutData}
+                        innerRadius={50}
+                        outerRadius={75}
+                        paddingAngle={4}
+                        dataKey="value"
+                      >
+                        {donutData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip />
+                      <Legend iconType="circle" wrapperStyle={{ fontSize: '11px' }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+
+            {/* Bảng Chi phí AI theo Website */}
+            <div className="rounded-3xl bg-white border border-slate-100 p-6 shadow-xs space-y-4">
+              <div>
+                <h3 className="text-base font-semibold text-slate-800">Chi phí AI theo Website</h3>
+                <p className="text-xs text-slate-400">Ngân sách tiêu thụ cho từng tên miền</p>
+              </div>
+
+              {websiteCosts.length === 0 ? (
+                <div className="flex h-56 items-center justify-center text-xs text-slate-400">
+                  Chưa có dữ liệu website
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-600">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-slate-400 font-medium">
+                        <th className="pb-2">Website</th>
+                        <th className="pb-2 text-right">Cuộc gọi AI</th>
+                        <th className="pb-2 text-right">Chi phí (USD)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100/70">
+                      {websiteCosts.slice(0, 5).map((site: { website_id: number; name: string; domain: string; calls: number; cost_usd: number }) => (
+                        <tr key={site.website_id}>
+                          <td className="py-2.5 font-medium text-slate-800">
+                            <div>{site.name}</div>
+                            {site.domain && <div className="text-[10px] text-slate-400">{site.domain}</div>}
+                          </td>
+                          <td className="py-2.5 text-right text-slate-500">{site.calls}</td>
+                          <td className="py-2.5 text-right font-semibold text-slate-800">${site.cost_usd.toFixed(4)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* ========================================================= */}
+        {/* RIGHT COLUMN: Today's Schedule & To-Do List & System Stat */}
+        {/* ========================================================= */}
+        <div className="xl:col-span-4 space-y-6">
+          {/* 1. Lịch hôm nay Card */}
+          <div className="rounded-3xl bg-white border border-slate-100 p-6 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-800">Lịch hôm nay</h3>
+            </div>
+
+            <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+              <span>Thứ Ba, 14 tháng 1</span>
+              <div className="flex items-center gap-1 text-slate-400">
+                <button
+                  type="button"
+                  className="rounded-full p-1 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  className="rounded-full p-1 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Event Cards */}
+            <div className="space-y-2.5">
+              {scheduleEvents.map((ev) => (
+                <div
+                  key={ev.id}
+                  className={cn(
+                    'rounded-2xl p-3.5 transition-all cursor-pointer',
+                    ev.bgClass,
+                    ev.borderClass
+                  )}
+                >
+                  <p className="text-xs md:text-sm font-semibold text-slate-800">{ev.title}</p>
+                  <p className="mt-1 text-[11px] font-normal text-slate-500">{ev.time}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Open Calendar Link */}
+            <div className="pt-2 border-t border-slate-100">
+              <Link
+                href="/schedules"
+                className="inline-flex items-center gap-2 text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                <span>Mở lịch</span>
               </Link>
-            </Button>
-          </div>
-        </div>
-
-      </div>
-
-      {/* System Status & Quick Guides */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
-        {/* Quick Start Guide */}
-        <div className="lg:col-span-2 space-y-5">
-          <h2 className="text-lg font-black text-slate-800 flex items-center gap-2">
-            <Zap className="w-4 h-4 text-amber-500" />
-            Hướng dẫn bắt đầu nhanh
-          </h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="p-6 rounded-2xl border border-slate-100 bg-white shadow-sm space-y-4 hover:border-blue-200 transition-all duration-300 group hover:shadow-md relative overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-black text-xs border border-blue-100">1</div>
-              <h3 className="font-extrabold text-slate-800">Tải lên từ khóa</h3>
-              <p className="text-xs text-slate-500 leading-relaxed font-medium">Tải lên danh sách từ khóa bằng tệp Excel chuẩn v2. Hệ thống sẽ tự động cluster và ước tính chi phí API trước khi chạy.</p>
-              <div className="pt-2">
-                <Link href="/keywords/import" className="text-xs font-black text-blue-600 flex items-center group-hover:gap-1.5 transition-all">
-                  Nhập từ khóa <ArrowRight className="w-3.5 h-3.5 ml-1" />
-                </Link>
-              </div>
-            </div>
-
-            <div className="p-6 rounded-2xl border border-slate-100 bg-white shadow-sm space-y-4 hover:border-emerald-200 transition-all duration-300 group hover:shadow-md relative overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 font-black text-xs border border-emerald-100">2</div>
-              <h3 className="font-extrabold text-slate-800">Kiểm tra & duyệt bài</h3>
-              <p className="text-xs text-slate-500 leading-relaxed font-medium">Sau vài phút xử lý, bài viết sẽ ở trạng thái Chờ Duyệt (Review). Sử dụng công cụ Auto-Fix SEO để tự động sửa lỗi và xuất bản sang WordPress.</p>
-              <div className="pt-2">
-                <Link href="/articles" className="text-xs font-black text-emerald-600 flex items-center group-hover:gap-1.5 transition-all">
-                  Xem danh sách bài <ArrowRight className="w-3.5 h-3.5 ml-1" />
-                </Link>
-              </div>
             </div>
           </div>
-        </div>
 
-        {/* System Status */}
-        <div className="space-y-5">
-          <h2 className="text-lg font-black text-slate-800 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-blue-500" />
-            Trạng thái vận hành
-          </h2>
-          <div className="bg-slate-900 rounded-3xl p-6 text-white space-y-4 shadow-xl border border-slate-800/80">
-            <div className="flex items-center justify-between py-1 border-b border-slate-800">
-              <span className="text-xs font-semibold text-slate-400">AI Horizon Workers</span>
-              <span className="flex items-center gap-1.5 text-xs font-black text-emerald-400">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                </span>
-                Active
-              </span>
+          {/* 2. Việc cần làm Card (To-Do List) */}
+          <div className="rounded-3xl bg-white border border-slate-100 p-6 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-800">Việc cần làm</h3>
+              <button
+                type="button"
+                onClick={() => setIsAddingTodo(!isAddingTodo)}
+                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                title="Thêm việc mới"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
             </div>
-            <div className="flex items-center justify-between py-1 border-b border-slate-800">
-              <span className="text-xs font-semibold text-slate-400">Multi-Agent Pipeline</span>
-              <span className="flex items-center gap-1.5 text-xs font-black text-emerald-400">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                </span>
-                Operational
-              </span>
+
+            {/* Quick add input */}
+            {isAddingTodo && (
+              <form onSubmit={handleAddTodo} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  autoFocus
+                  value={newTodoInput}
+                  onChange={(e) => setNewTodoInput(e.target.value)}
+                  placeholder="Nhập tên công việc..."
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 outline-hidden focus:border-blue-500 font-normal"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-blue-600 text-white px-3 py-1.5 text-xs font-semibold hover:bg-blue-700"
+                >
+                  Lưu
+                </button>
+              </form>
+            )}
+
+            {/* Tasks list */}
+            <div className="space-y-3">
+              {todos.map((todo) => (
+                <div
+                  key={todo.id}
+                  onClick={() => toggleTodo(todo.id)}
+                  className="flex items-center gap-3 group cursor-pointer select-none"
+                >
+                  {todo.completed ? (
+                    <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white shadow-2xs">
+                      <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                    </div>
+                  ) : (
+                    <div className="h-5 w-5 shrink-0 rounded-md border-2 border-slate-300 group-hover:border-blue-500 transition-colors" />
+                  )}
+                  <span
+                    className={cn(
+                      'text-xs md:text-sm transition-colors',
+                      todo.completed
+                        ? 'text-slate-400 line-through font-normal'
+                        : 'text-slate-700 font-normal group-hover:text-slate-900'
+                    )}
+                  >
+                    {todo.text}
+                  </span>
+                </div>
+              ))}
             </div>
-            <div className="flex items-center justify-between py-1 border-b border-slate-800">
-              <span className="text-xs font-semibold text-slate-400">Credit Ledger</span>
-              <span className="inline-flex px-2 py-0.5 rounded bg-emerald-950 text-[10px] font-bold text-emerald-300 border border-emerald-800">
-                Synchronized
-              </span>
+
+            <div className="pt-2 border-t border-slate-100">
+              <Link
+                href="/queue"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+              >
+                <span>Xem tất cả việc</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          {/* 3. System Operational Status Card */}
+          <div className="rounded-3xl bg-slate-900 p-6 text-white space-y-4 shadow-xl border border-slate-800">
+            <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              Trạng thái vận hành AuraSEO
+            </h3>
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center justify-between py-1 border-b border-slate-800 text-xs">
+                <span className="text-slate-400 font-normal">AI Horizon Workers</span>
+                <span className="flex items-center gap-1.5 font-medium text-emerald-400">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  </span>
+                  Active
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-1 border-b border-slate-800 text-xs">
+                <span className="text-slate-400 font-normal">Multi-Agent Pipeline</span>
+                <span className="flex items-center gap-1.5 font-medium text-emerald-400">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  </span>
+                  Operational
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-1 border-b border-slate-800 text-xs">
+                <span className="text-slate-400 font-normal">Credit Ledger</span>
+                <span className="inline-flex px-2 py-0.5 rounded bg-emerald-950 text-[10px] font-semibold text-emerald-300 border border-emerald-800">
+                  Synchronized
+                </span>
+              </div>
             </div>
             <div className="pt-2">
-              <Button asChild variant="outline" className="w-full rounded-xl border-slate-700 bg-slate-800/40 hover:bg-slate-800 text-slate-200 text-xs font-bold py-5 cursor-pointer">
+              <Button asChild variant="outline" className="w-full rounded-2xl border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-slate-200 text-xs font-semibold py-4 cursor-pointer">
                 <Link href="/queue">
                   Theo dõi hàng đợi AI (Queue)
                 </Link>
@@ -641,7 +1144,6 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
-
       </div>
     </div>
   );

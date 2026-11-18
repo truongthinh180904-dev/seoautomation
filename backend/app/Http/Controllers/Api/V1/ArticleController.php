@@ -307,12 +307,26 @@ class ArticleController extends Controller
         $workspaceId = $workspace?->id ?: $request->user()->default_workspace_id;
 
         if (! empty($validated['keyword_id'])) {
-            $keyword = $this->keywords->findByIdForTenant((int) $validated['keyword_id'], $tenantId);
+            $keyword = \App\Models\Keyword::where('id', (int) $validated['keyword_id'])
+                ->where(function ($q) use ($workspaceId, $tenantId, $currentWorkspace) {
+                    if ($currentWorkspace) {
+                        $q->where('workspace_id', $currentWorkspace->id);
+                    } elseif ($workspaceId) {
+                        $q->where('workspace_id', $workspaceId);
+                    }
+                    if ($tenantId) {
+                        $q->orWhere('tenant_id', $tenantId);
+                    }
+                })
+                ->first();
+
             if (! $keyword) {
-                abort(404);
+                $keyword = $this->keywords->findByIdForTenant((int) $validated['keyword_id'], $tenantId ?? 1)
+                    ?: \App\Models\Keyword::find((int) $validated['keyword_id']);
             }
-            if ($currentWorkspace && $keyword->workspace_id && $keyword->workspace_id !== $currentWorkspace->id) {
-                abort(404);
+
+            if (! $keyword) {
+                abort(404, 'Từ khóa không tồn tại.');
             }
             $workspaceId = $keyword->workspace_id ?: $workspaceId;
         } else {

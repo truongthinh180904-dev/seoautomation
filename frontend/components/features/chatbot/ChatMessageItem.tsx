@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   Bot,
   User,
@@ -130,6 +130,10 @@ function renderInlineMarkdown(
             alt={alt}
             className="max-h-64 rounded-lg object-cover"
             loading="lazy"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).src =
+                'https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=1200&q=80';
+            }}
           />
         </span>
       );
@@ -308,13 +312,26 @@ const ARTICLE_HTML_CLASSES =
 
 function ArticleHtmlBlock({ html, onImageClick }: { html: string; onImageClick?: (url: string) => void }) {
   const [safeHtml, setSafeHtml] = useState('');
+  const containerRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     setSafeHtml(sanitizeArticleHtml(html));
   }, [html]);
 
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const imgs = containerRef.current.querySelectorAll('img');
+    imgs.forEach((img) => {
+      img.onerror = () => {
+        img.src = 'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=1200&q=80';
+      };
+    });
+  }, [safeHtml]);
+
   return (
     <div className="overflow-x-auto">
       <div
+        ref={containerRef}
         className={ARTICLE_HTML_CLASSES}
         onClick={(e) => {
           const target = e.target as HTMLElement;
@@ -453,6 +470,10 @@ function RichContentRenderer({
               alt={alt}
               className="w-full max-h-[420px] object-cover transition-transform duration-300 group-hover/article-img:scale-[1.02]"
               loading="lazy"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src =
+                  'https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=1200&q=80';
+              }}
             />
             <div className="absolute inset-0 bg-slate-900/30 opacity-0 group-hover/article-img:opacity-100 transition-opacity flex items-center justify-center">
               <span className="bg-slate-900/80 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 backdrop-blur-xs shadow-md">
@@ -613,12 +634,9 @@ export function ChatMessageItem({
             </AvatarFallback>
           </Avatar>
         ) : isAssistant ? (
-          <Avatar className="h-8 w-8 border border-sky-200 bg-white shadow-2xs overflow-hidden">
-            <AvatarImage src="/logo.png" alt="Aura Logo" className="object-contain p-0.5" />
-            <AvatarFallback className="bg-gradient-to-tr from-sky-500 to-blue-600 text-white">
-              <Sparkles className="h-4 w-4" />
-            </AvatarFallback>
-          </Avatar>
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sky-200 bg-white shadow-2xs overflow-hidden">
+            <img src="/logo.png" alt="Aura Logo" className="h-full w-full object-contain p-0.5" />
+          </div>
         ) : (
           <Avatar className="h-8 w-8 border bg-muted text-muted-foreground">
             <AvatarFallback className="text-xs">

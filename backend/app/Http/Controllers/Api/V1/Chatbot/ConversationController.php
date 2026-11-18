@@ -266,6 +266,12 @@ class ConversationController extends Controller
      */
     public function sendMessage(SendMessageRequest $request, string $uuid): JsonResponse
     {
+        @set_time_limit(300);
+        @ini_set('max_execution_time', '300');
+        if (function_exists('ignore_user_abort')) {
+            @ignore_user_abort(true);
+        }
+
         $workspace = $this->resolveWorkspace($request);
         $conversation = $this->conversationService->getConversation($workspace->id, $uuid);
 
@@ -360,6 +366,12 @@ class ConversationController extends Controller
      */
     public function interact(Request $request, string $uuid): JsonResponse
     {
+        @set_time_limit(300);
+        @ini_set('max_execution_time', '300');
+        if (function_exists('ignore_user_abort')) {
+            @ignore_user_abort(true);
+        }
+
         $workspace = $this->resolveWorkspace($request);
         $user = $request->user();
 
@@ -1576,7 +1588,7 @@ PROMPT;
     /**
      * Hàm gọi trực tiếp Gemini API với timeout và kiểm tra an toàn.
      */
-    protected function callGeminiApi(string $model, string $promptText, string $apiKey, bool $asJson = false, int $timeout = 40): ?string
+    protected function callGeminiApi(string $model, string $promptText, string $apiKey, bool $asJson = false, int $timeout = 90): ?string
     {
         try {
             $url = 'https://generativelanguage.googleapis.com/v1beta/models/'.$model.':generateContent?key='.$apiKey;

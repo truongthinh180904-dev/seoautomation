@@ -1,22 +1,32 @@
 'use client';
 
+import React, { useState } from 'react';
 import {
   Menu,
+  Search,
+  HelpCircle,
+  Settings,
+  Bell,
+  LayoutGrid,
   UserCircle,
   Shield,
   CreditCard,
   LogOut,
+  FileText,
+  Key,
+  Layers,
   Sparkles,
   BotMessageSquare,
-  FileText,
   BarChart3,
+  TrendingUp,
+  Globe,
   PanelLeftOpen,
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
 import { Sidebar } from '../Sidebar';
 import { useAuth } from '@/hooks/useAuth';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,7 +37,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuthStore } from '@/stores/authStore';
-import { cn } from '@/lib/utils';
 
 interface HeaderProps {
   isSidebarCollapsed?: boolean;
@@ -36,8 +45,9 @@ interface HeaderProps {
 
 export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderProps) {
   const { logout, isLoggingOut } = useAuth();
-  const pathname = usePathname();
   const user = useAuthStore((state) => state.user);
+  const router = useRouter();
+  const [searchQuery, setSearchQuery] = useState('');
 
   const isSuperAdmin =
     user?.role === 'super_admin' ||
@@ -52,28 +62,40 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
       .substring(0, 2);
   };
 
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      router.push(`/articles?search=${encodeURIComponent(searchQuery.trim())}`);
+    }
+  };
+
+  // 9-dot app grid shortcuts
+  const appShortcuts = [
+    { title: 'Bài viết SEO', href: '/articles', icon: FileText, color: 'text-blue-600 bg-blue-50' },
+    { title: 'Từ khóa', href: '/keywords', icon: Key, color: 'text-emerald-600 bg-emerald-50' },
+    { title: 'Trợ lý AI', href: '/chatbot', icon: BotMessageSquare, color: 'text-purple-600 bg-purple-50' },
+    { title: 'Sản xuất loạt', href: '/bulk-generator', icon: Layers, color: 'text-amber-600 bg-amber-50' },
+    { title: 'Thứ hạng', href: '/rank-tracker', icon: TrendingUp, color: 'text-rose-600 bg-rose-50' },
+    { title: 'Phân tích', href: '/analytics', icon: BarChart3, color: 'text-cyan-600 bg-cyan-50' },
+    { title: 'WordPress', href: '/wordpress', icon: Globe, color: 'text-blue-700 bg-blue-50' },
+    { title: 'Ví Credit', href: '/settings/subscription', icon: CreditCard, color: 'text-indigo-600 bg-indigo-50' },
+    { title: 'Cài đặt', href: '/settings', icon: Settings, color: 'text-slate-600 bg-slate-100' },
+  ];
+
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-sky-100 bg-white/90 backdrop-blur-md px-4 md:px-6 shadow-2xs">
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between bg-white/95 backdrop-blur-md px-4 md:px-6 border-b border-slate-100 shadow-2xs font-sans">
+      {/* Left: Mobile trigger & Desktop Expand button */}
       <div className="flex items-center gap-3">
         {/* Mobile Hamburger */}
         <div className="flex items-center md:hidden">
           <Sheet>
-            <SheetTrigger className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-sky-200 bg-sky-50/60 text-sky-700 hover:bg-sky-100 md:hidden cursor-pointer">
+            <SheetTrigger className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer">
               <Menu className="h-5 w-5" />
-              <span className="sr-only">Mở menu điều hướng</span>
+              <span className="sr-only">Mở menu</span>
             </SheetTrigger>
-            <SheetContent side="left" className="w-68 p-0 border-r-sky-100 bg-white">
+            <SheetContent side="left" className="w-68 p-0 border-r-slate-200 bg-white">
               <SheetTitle className="sr-only">Menu Điều Hướng</SheetTitle>
-              <div className="flex h-16 items-center gap-2.5 border-b border-sky-100 px-5 bg-sky-50/50">
-                <div className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl border border-sky-200 bg-white shadow-2xs">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/logo.png" alt="AuraSEO Logo" className="h-full w-full object-contain p-0.5" />
-                </div>
-                <span className="text-base font-black tracking-tight text-slate-800">
-                  Aura<span className="text-sky-600">SEO</span>
-                </span>
-              </div>
-              <div className="p-3 overflow-y-auto max-h-[calc(100vh-4rem)]">
+              <div className="h-full overflow-y-auto">
                 <Sidebar />
               </div>
             </SheetContent>
@@ -85,95 +107,110 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="hidden md:inline-flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-100 transition-colors"
-            title="Mở lại menu chức năng bên trái"
+            className="hidden md:inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors"
+            title="Mở menu Workspace"
           >
-            <PanelLeftOpen className="h-4 w-4" />
-            <span>Mở Menu Chức Năng</span>
+            <PanelLeftOpen className="h-4 w-4 text-blue-600" />
+            <span>Workspace</span>
           </button>
         )}
-
-        {/* Quick Left Breadcrumb / Functional Switcher */}
-        <div className="hidden lg:flex items-center gap-1.5 rounded-xl bg-sky-50/70 p-1 border border-sky-100">
-          <Link
-            href="/chatbot"
-            className={cn(
-              'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
-              pathname.startsWith('/chatbot')
-                ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-2xs'
-                : 'text-slate-600 hover:text-sky-700 hover:bg-white/80'
-            )}
-          >
-            <BotMessageSquare className="h-3.5 w-3.5" />
-            <span>Trợ lý AI Aura</span>
-          </Link>
-          <Link
-            href="/articles"
-            className={cn(
-              'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
-              pathname.startsWith('/articles') || pathname.startsWith('/content-studio')
-                ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-2xs'
-                : 'text-slate-600 hover:text-sky-700 hover:bg-white/80'
-            )}
-          >
-            <FileText className="h-3.5 w-3.5" />
-            <span>Bài viết SEO</span>
-          </Link>
-          <Link
-            href="/analytics"
-            className={cn(
-              'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all',
-              pathname.startsWith('/analytics') || pathname.startsWith('/rank-tracker')
-                ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-2xs'
-                : 'text-slate-600 hover:text-sky-700 hover:bg-white/80'
-            )}
-          >
-            <BarChart3 className="h-3.5 w-3.5" />
-            <span>Phân tích & Thứ hạng</span>
-          </Link>
-        </div>
       </div>
 
-      {/* Right Functional Actions */}
-      <div className="flex items-center justify-end gap-2.5">
-        {isSuperAdmin && (
-          <Link
-            href="/admin"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-sky-700 bg-sky-50 border border-sky-200 rounded-xl hover:bg-sky-100 transition-colors"
-          >
-            <Shield className="w-3.5 h-3.5 text-sky-600" />
-            <span>Admin Portal</span>
-          </Link>
-        )}
+      {/* Center: Search Bar matching Google Workspace Style */}
+      <div className="flex-1 max-w-2xl px-2 md:px-6">
+        <form onSubmit={handleSearchSubmit} className="relative w-full">
+          <div className="relative flex items-center">
+            <Search className="absolute left-4 h-4 w-4 text-slate-400 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm kiếm tệp, email, sự kiện..."
+              className="w-full h-11 pl-11 pr-4 rounded-full bg-[#edf2fa] hover:bg-[#e4ebf7] focus:bg-white focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 border border-transparent text-sm text-slate-800 placeholder:text-slate-500 transition-all outline-hidden shadow-2xs"
+            />
+          </div>
+        </form>
+      </div>
 
+      {/* Right Action Icons matching reference screenshot */}
+      <div className="flex items-center gap-1 sm:gap-2">
+        {/* Help Icon */}
         <Link
-          href="/settings/subscription"
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-sky-800 bg-gradient-to-r from-sky-50 to-blue-50 border border-sky-200/80 rounded-xl hover:from-sky-100 hover:to-blue-100 transition-colors"
+          href="/chatbot"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+          title="Trợ giúp & Hỗ trợ"
         >
-          <CreditCard className="w-3.5 h-3.5 text-sky-600" />
-          <span>Gói cước & Credit</span>
+          <HelpCircle className="h-5 w-5" />
         </Link>
 
+        {/* Settings Icon */}
+        <Link
+          href="/settings"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+          title="Cài đặt hệ thống"
+        >
+          <Settings className="h-5 w-5" />
+        </Link>
+
+        {/* Notifications Icon with Badge */}
+        <Link
+          href="/notifications"
+          className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+          title="Thông báo"
+        >
+          <Bell className="h-5 w-5" />
+          <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-blue-600 ring-2 ring-white" />
+        </Link>
+
+        {/* 9-dot Grid / Google-style App Launcher */}
         <DropdownMenu>
-          <DropdownMenuTrigger className="relative flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50/50 p-1 pr-2.5 outline-none hover:bg-sky-100/60 focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer transition-colors">
-            <Avatar className="h-7 w-7 border border-sky-300">
-              <AvatarImage src={user?.avatar_url || ''} alt={user?.name || 'User'} />
-              <AvatarFallback className="bg-sky-600 text-white text-xs font-bold">
-                {user?.name ? getInitials(user.name) : <UserCircle className="h-4 w-4" />}
+          <DropdownMenuTrigger className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors outline-hidden cursor-pointer">
+            <LayoutGrid className="h-5 w-5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-72 p-3 rounded-2xl border-slate-200 shadow-xl" align="end">
+            <DropdownMenuLabel className="text-xs font-bold text-slate-500 uppercase tracking-wider px-2 pb-2">
+              Ứng dụng & Công cụ SEO
+            </DropdownMenuLabel>
+            <div className="grid grid-cols-3 gap-2">
+              {appShortcuts.map((app) => {
+                const Icon = app.icon;
+                return (
+                  <Link
+                    key={app.title}
+                    href={app.href}
+                    className="flex flex-col items-center justify-center p-2.5 rounded-xl hover:bg-slate-100 transition-all text-center group"
+                  >
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl mb-1.5 ${app.color} transition-transform group-hover:scale-110 shadow-2xs`}>
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <span className="text-[11px] font-semibold text-slate-700 leading-tight">
+                      {app.title}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* User Profile Avatar Dropdown */}
+        <DropdownMenu>
+          <DropdownMenuTrigger className="ml-1 outline-hidden cursor-pointer group">
+            <Avatar className="h-9 w-9 ring-2 ring-transparent group-hover:ring-blue-400/40 transition-all shadow-2xs">
+              <AvatarImage src={user?.avatar_url || ''} alt={user?.name || 'Mai'} />
+              <AvatarFallback className="bg-gradient-to-tr from-blue-600 to-indigo-600 text-white text-xs font-bold">
+                {user?.name ? getInitials(user.name) : 'M'}
               </AvatarFallback>
             </Avatar>
-            <span className="hidden md:inline text-xs font-bold text-slate-700 max-w-[120px] truncate">
-              {user?.name || 'Tài khoản'}
-            </span>
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-56 border-sky-100" align="end">
-            <DropdownMenuLabel className="font-normal">
+          <DropdownMenuContent className="w-60 rounded-2xl border-slate-200 shadow-xl" align="end">
+            <DropdownMenuLabel className="font-normal p-3">
               <div className="flex flex-col space-y-1">
-                <p className="text-sm font-bold leading-none text-slate-800">
-                  {user?.name || 'User'}
+                <p className="text-sm font-bold text-slate-900 leading-none">
+                  {user?.name || 'Mai (Nha Khoa Smile)'}
                 </p>
-                <p className="text-xs leading-none text-slate-500">
-                  {user?.email || 'user@example.com'}
+                <p className="text-xs text-slate-500 leading-none mt-1">
+                  {user?.email || 'admin@example.com'}
                 </p>
               </div>
             </DropdownMenuLabel>
@@ -181,17 +218,17 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
             <DropdownMenuItem className="p-0">
               <Link
                 href="/settings/subscription"
-                className="flex items-center gap-2 px-2 py-1.5 w-full cursor-pointer text-xs font-medium"
+                className="flex items-center gap-2.5 px-3 py-2 w-full cursor-pointer text-xs font-medium text-slate-700 hover:text-blue-600"
               >
-                <CreditCard className="w-4 h-4 text-sky-600" />
-                <span>Gói dịch vụ & Ví Credit</span>
+                <CreditCard className="w-4 h-4 text-blue-600" />
+                <span>Ví Credit & Gói cước</span>
               </Link>
             </DropdownMenuItem>
             {isSuperAdmin && (
               <DropdownMenuItem className="p-0">
                 <Link
                   href="/admin"
-                  className="flex items-center gap-2 px-2 py-1.5 w-full text-sky-700 cursor-pointer text-xs font-semibold"
+                  className="flex items-center gap-2.5 px-3 py-2 w-full text-blue-700 cursor-pointer text-xs font-bold"
                 >
                   <Shield className="w-4 h-4" />
                   <span>Trang Quản trị Admin</span>
@@ -202,7 +239,7 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
             <DropdownMenuItem
               onClick={() => logout()}
               disabled={isLoggingOut}
-              className="text-rose-600 cursor-pointer focus:text-rose-600 flex items-center gap-2 text-xs font-semibold"
+              className="text-rose-600 cursor-pointer focus:text-rose-600 flex items-center gap-2.5 px-3 py-2 text-xs font-semibold"
             >
               <LogOut className="w-4 h-4" />
               <span>Đăng xuất</span>

@@ -222,7 +222,7 @@ export function ChatInputBox({
         {/* Hint footer */}
         <div className="flex items-center justify-between border-t border-border/40 bg-muted/15 px-3 py-1 text-[11px] text-muted-foreground">
           <div className="flex items-center gap-1.5">
-            <Sparkles className="h-3 w-3 text-purple-600" />
+            <Sparkles className="h-3 w-3 text-sky-600" />
             <span>Aura AI SEO Copilot • Tích hợp 10 Tools SEO Phase 1 & 2</span>
           </div>
           <span className="hidden sm:inline">Nhấn Enter để gửi, Shift + Enter để xuống dòng</span>

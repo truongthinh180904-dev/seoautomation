@@ -21,11 +21,21 @@ class KeywordResource extends JsonResource
             'status' => $this->status?->value,
             'scheduled_at' => $this->scheduled_at,
             'processed_at' => $this->processed_at,
+            'campaign_id' => $this->campaign_id,
             'campaign' => $this->whenLoaded('campaign', function () {
                 return $this->campaign ? [
                     'id' => $this->campaign->id,
                     'name' => $this->campaign->name,
                     'status' => $this->campaign->status?->value,
+                ] : null;
+            }),
+            'topic_cluster_id' => $this->topic_cluster_id,
+            'topic_cluster' => $this->whenLoaded('topicCluster', function () {
+                return $this->topicCluster ? [
+                    'id' => $this->topicCluster->id,
+                    'name' => $this->topicCluster->name,
+                    'slug' => $this->topicCluster->slug,
+                    'status' => $this->topicCluster->status,
                 ] : null;
             }),
             'pillar_topic' => $this->pillar_topic,
@@ -52,9 +62,13 @@ class KeywordResource extends JsonResource
             'article_id' => $this->whenLoaded('article', fn () => $this->article?->id),
             'article' => $this->whenLoaded('article', fn () => $this->article ? [
                 'id' => $this->article->id,
+                'title' => $this->article->title,
+                'slug' => $this->article->slug,
                 'status' => $this->article->status?->value,
                 'review_notes' => $this->article->review_notes,
                 'pipeline_status' => $this->article->pipeline_status,
+                'word_count' => $this->article->word_count,
+                'published_at' => $this->article->published_at,
             ] : null),
             'created_at' => $this->created_at,
         ];

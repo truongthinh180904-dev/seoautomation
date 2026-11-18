@@ -26,22 +26,22 @@ function ArticlesPageContent() {
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-3xl border border-slate-100 shadow-xs">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Bài viết AI</h1>
-          <p className="text-slate-500 mt-1">Theo dõi tiến độ, chi phí và chất lượng SEO đa ngành</p>
+          <h1 className="text-xl md:text-2xl font-semibold text-slate-800 tracking-tight">Kho Bài Viết AI</h1>
+          <p className="text-slate-500 text-xs sm:text-sm mt-0.5">Theo dõi tiến độ, chi phí và chất lượng SEO đa ngành</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => setIsGenerateModalOpen(true)}
-            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-medium transition-all shadow-sm active:scale-95 cursor-pointer"
+            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Tạo Bài Viết Chuyên Sâu
           </button>
           <Link href="/keywords">
-            <button className="flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-4 py-2.5 rounded-xl font-medium transition-all shadow-sm active:scale-95 cursor-pointer">
+            <button className="flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all shadow-2xs active:scale-95 cursor-pointer">
               <Sparkles className="w-4 h-4 text-blue-600" />
               Từ Keywords
             </button>

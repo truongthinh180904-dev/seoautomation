@@ -4,7 +4,8 @@ import type { NextRequest } from 'next/server';
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const isPublicRoute = pathname.startsWith('/login') || 
+  const isPublicRoute = pathname === '/' ||
+                        pathname.startsWith('/login') || 
                         pathname.startsWith('/register') || 
                         pathname.startsWith('/forgot-password') ||
                         pathname.startsWith('/reset-password') ||

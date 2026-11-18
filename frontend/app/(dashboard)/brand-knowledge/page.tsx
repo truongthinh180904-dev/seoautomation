@@ -594,20 +594,20 @@ export default function BrandKnowledgePage() {
   return (
     <div className="container mx-auto space-y-6 p-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between bg-white p-5 rounded-3xl border border-slate-100 shadow-xs">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="rounded-lg bg-primary/10 p-2 text-primary">
-              <BookOpen className="h-6 w-6" />
+          <div className="flex items-center gap-2.5">
+            <div className="rounded-xl bg-blue-50 p-2 text-blue-600">
+              <BookOpen className="h-5 w-5" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">Business Profile &amp; Brand Knowledge</h1>
+            <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-800">Hồ Sơ Doanh Nghiệp &amp; Brand Knowledge</h1>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-xs text-slate-500">
             Khai báo hồ sơ doanh nghiệp, chứng thực chuyên môn E-E-A-T, định hướng thương hiệu và Industry Profile đa ngành cho AI Content Engine.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={openCreateDialog} className="gap-2">
+          <Button onClick={openCreateDialog} className="gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs">
             <Plus className="h-4 w-4" />
             Thêm Hồ sơ Doanh nghiệp
           </Button>
