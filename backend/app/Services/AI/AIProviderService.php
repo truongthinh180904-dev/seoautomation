@@ -47,7 +47,17 @@ class AIProviderService
     {
         $lastException = null;
 
-        foreach ($this->providerChain as $providerEnum) {
+        // Resolve task-based hybrid routing (e.g. OpenAI for Writing, Gemini Flash for Utility)
+        $route = app(WorkspaceAIConfigService::class)->resolveTaskRoute(
+            $request->agentType,
+            $request->workspaceId,
+            $request->qualityTier
+        );
+
+        $orderedChain = $this->mergeProviderChain($route['providers'] ?? [], $this->providerChain);
+        $modelByProvider = $route['model_by_provider'] ?? [];
+
+        foreach ($orderedChain as $providerEnum) {
             $providerKey = $providerEnum->value;
 
             if (! isset($this->providers[$providerKey])) {
@@ -56,7 +66,7 @@ class AIProviderService
 
             $provider = $this->providers[$providerKey];
 
-            if (! $provider->isAvailable()) {
+            if (! $this->isProviderAvailableForWorkspace($provider, $providerKey, $request->workspaceId)) {
                 continue;
             }
 
@@ -68,8 +78,26 @@ class AIProviderService
                 continue;
             }
 
+            $effectiveRequest = $request;
+            if (! empty($modelByProvider[$providerKey])) {
+                $effectiveRequest = new AIRequestDTO(
+                    systemPrompt: $request->systemPrompt,
+                    userPrompt: $request->userPrompt,
+                    model: $modelByProvider[$providerKey],
+                    agentType: $request->agentType,
+                    tenantId: $request->tenantId,
+                    maxTokens: $request->maxTokens,
+                    temperature: $request->temperature,
+                    articleId: $request->articleId,
+                    keywordId: $request->keywordId,
+                    promptVersion: $request->promptVersion,
+                    workspaceId: $request->workspaceId,
+                    qualityTier: $request->qualityTier,
+                );
+            }
+
             try {
-                $response = $provider->complete($request);
+                $response = $provider->complete($effectiveRequest);
 
                 // Record successful call in Redis for rate tracking
                 $this->incrementProviderUsage($providerKey);
@@ -80,8 +108,8 @@ class AIProviderService
                     $response->completionTokens
                 );
 
-                $this->logRequest($request, $response, 'success', $costUsd);
-                $this->logUsage($request, $response, 'success', $costUsd);
+                $this->logRequest($effectiveRequest, $response, 'success', $costUsd);
+                $this->logUsage($effectiveRequest, $response, 'success', $costUsd);
 
                 return $response;
 
@@ -89,14 +117,14 @@ class AIProviderService
                 $lastException = $e;
                 // Mark provider as rate-limited in Redis for the window duration
                 $this->markProviderRateLimitedInRedis($providerKey);
-                $this->logError($request, $providerEnum, 'rate_limited', $e->getMessage());
-                $this->logUsageError($request, $providerEnum, 'rate_limited', $e->getMessage());
+                $this->logError($effectiveRequest, $providerEnum, 'rate_limited', $e->getMessage());
+                $this->logUsageError($effectiveRequest, $providerEnum, 'rate_limited', $e->getMessage());
 
                 continue;
             } catch (ProviderException $e) {
                 $lastException = $e;
-                $this->logError($request, $providerEnum, 'failed', $e->getMessage());
-                $this->logUsageError($request, $providerEnum, 'failed', $e->getMessage());
+                $this->logError($effectiveRequest, $providerEnum, 'failed', $e->getMessage());
+                $this->logUsageError($effectiveRequest, $providerEnum, 'failed', $e->getMessage());
 
                 continue;
             }
@@ -107,6 +135,41 @@ class AIProviderService
         $this->alertAdmin($request, $errorMsg, $lastException);
 
         throw new AllProvidersFailedException($errorMsg);
+    }
+
+    /**
+     * Merge task-preferred providers ahead of the global fallback chain without duplicates.
+     *
+     * @param  AIProvider[]  $preferred
+     * @param  AIProvider[]  $fallback
+     * @return AIProvider[]
+     */
+    protected function mergeProviderChain(array $preferred, array $fallback): array
+    {
+        $merged = [];
+        foreach (array_merge($preferred, $fallback) as $providerEnum) {
+            if ($providerEnum instanceof AIProvider && ! in_array($providerEnum, $merged, true)) {
+                $merged[] = $providerEnum;
+            }
+        }
+
+        return $merged ?: $fallback;
+    }
+
+    protected function isProviderAvailableForWorkspace(AIProviderInterface $provider, string $providerKey, ?int $workspaceId): bool
+    {
+        if ($provider->isAvailable()) {
+            return true;
+        }
+
+        if ($workspaceId) {
+            $workspaceKey = app(WorkspaceAIConfigService::class)->resolveApiKey($providerKey, $workspaceId);
+            if ($workspaceKey !== '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected function buildProviderChain(): array
@@ -205,7 +268,7 @@ class AIProviderService
                 data: [
                     'article_id' => $request->articleId,
                     'keyword_id' => $request->keywordId,
-                    'agent_type' => $request->agentType->value,
+                    'agent_type' => $request->agentType?->value ?? 'general',
                 ]
             );
         } catch (\Throwable $e) {
@@ -219,7 +282,7 @@ class AIProviderService
             'tenant_id' => $request->tenantId,
             'article_id' => $request->articleId,
             'keyword_id' => $request->keywordId,
-            'agent_type' => $request->agentType->value,
+            'agent_type' => $request->agentType?->value ?? 'general',
             'provider' => $response->provider->value,
             'model' => $response->model,
             'prompt_version' => $request->promptVersion,
@@ -240,7 +303,7 @@ class AIProviderService
             'tenant_id' => $request->tenantId,
             'article_id' => $request->articleId,
             'keyword_id' => $request->keywordId,
-            'agent_type' => $request->agentType->value,
+            'agent_type' => $request->agentType?->value ?? 'general',
             'provider' => $provider->value,
             'model' => $request->model,
             'prompt_version' => $request->promptVersion,
@@ -266,7 +329,7 @@ class AIProviderService
             'workspace_id' => $request->workspaceId,
             'article_id' => $request->articleId,
             'keyword_id' => $request->keywordId,
-            'job_type' => $request->agentType->value,
+            'job_type' => $request->agentType?->value ?? 'general',
             'provider' => $response->provider->value,
             'model' => $response->model,
             'prompt_tokens' => $response->promptTokens,
@@ -289,7 +352,7 @@ class AIProviderService
             'workspace_id' => $request->workspaceId,
             'article_id' => $request->articleId,
             'keyword_id' => $request->keywordId,
-            'job_type' => $request->agentType->value,
+            'job_type' => $request->agentType?->value ?? 'general',
             'provider' => $provider->value,
             'model' => $request->model,
             'status' => $status,

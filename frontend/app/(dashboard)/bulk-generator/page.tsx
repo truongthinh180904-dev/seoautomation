@@ -23,6 +23,7 @@ import {
   FileSpreadsheet,
   Calendar as CalendarIcon,
   Zap,
+  Send,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,6 +33,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 import apiClient, { get, post } from '@/lib/api/client';
 import { BulkProgressMonitor, BulkBatchProgress } from '@/components/features/bulk/BulkProgressMonitor';
 import { BulkProductionCalendar, CampaignOption } from '@/components/features/bulk/BulkProductionCalendar';
@@ -80,10 +82,15 @@ export default function BulkGeneratorPage() {
   const [batchName, setBatchName] = useState('');
   const [keywordsText, setKeywordsText] = useState('');
   const [tone, setTone] = useState<'professional' | 'conversational' | 'authoritative' | 'persuasive'>('professional');
-  const [targetWordCount, setTargetWordCount] = useState<number>(1500);
+  const [lengthTierOption, setLengthTierOption] = useState<'auto' | 'short' | 'standard' | 'comprehensive' | 'pillar' | 'custom'>('auto');
+  const [customWordCount, setCustomWordCount] = useState<number>(1500);
+  const [targetWordCount, setTargetWordCount] = useState<number>(1400);
   const [includeImages, setIncludeImages] = useState<boolean>(true);
+  const [autoInternalLinks, setAutoInternalLinks] = useState<boolean>(true);
+  const [publishMode, setPublishMode] = useState<'publish' | 'scheduled' | 'draft'>('scheduled');
   const [autoPublish, setAutoPublish] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRealProducing, setIsRealProducing] = useState(false);
 
   // Monitor & History State
   const [activeBatch, setActiveBatch] = useState<BulkBatchProgress | null>(null);
@@ -94,6 +101,7 @@ export default function BulkGeneratorPage() {
 
   // Flow canvas states passed from calendar
   const [activeFlowCampaign, setActiveFlowCampaign] = useState<string>('Chiến dịch Nha khoa Thẩm mỹ Silo 2026');
+  const [activeFlowCampaignId, setActiveFlowCampaignId] = useState<number | null>(null);
   const [activeFlowTotal, setActiveFlowTotal] = useState<number>(12);
 
   // Parse keywords list
@@ -320,14 +328,30 @@ export default function BulkGeneratorPage() {
 
     setIsSubmitting(true);
     try {
+      const computedWordCount =
+        lengthTierOption === 'auto'
+          ? 1400
+          : lengthTierOption === 'short'
+          ? 1000
+          : lengthTierOption === 'standard'
+          ? 1500
+          : lengthTierOption === 'comprehensive'
+          ? 2200
+          : lengthTierOption === 'pillar'
+          ? 3000
+          : customWordCount || 1500;
+
       const payload = {
         name: batchName.trim() || `Lô bài viết SEO (${keywordCount} từ khóa)`,
         website_id: selectedWebsiteId,
         keywords: parsedKeywords,
         tone,
-        target_word_count: targetWordCount,
+        target_word_count: computedWordCount,
+        length_tier: lengthTierOption,
         include_images: includeImages,
-        auto_publish: autoPublish,
+        auto_publish: publishMode === 'publish',
+        auto_internal_links: autoInternalLinks,
+        publish_mode: publishMode,
       };
 
       const res = await post<ApiResponseEnvelope<BulkBatchProgress>>('/bulk-batches', payload);
@@ -352,8 +376,88 @@ export default function BulkGeneratorPage() {
     }
   };
 
+  const handleStartRealProduction = async () => {
+    // Nếu activeBatch đang xử lý
+    if (activeBatch && activeBatch.status === 'processing') {
+      toast.info('Lô bài viết hiện tại đang được sản xuất ngầm!');
+      return;
+    }
+
+    if (activeFlowCampaignId) {
+      setIsRealProducing(true);
+      try {
+        await post<ApiResponseEnvelope<any>>(`/campaigns/${activeFlowCampaignId}/start`);
+        toast.success(`⚡ Đã kích hoạt sản xuất thực tế cho chiến dịch #${activeFlowCampaignId}!`);
+        fetchBatchHistory();
+      } catch (err: any) {
+        toast.error(err?.message || 'Không thể kích hoạt chiến dịch.');
+      } finally {
+        setIsRealProducing(false);
+      }
+      return;
+    }
+
+    let keywordsToProduce = parsedKeywords;
+    if (keywordsToProduce.length === 0) {
+      keywordsToProduce = [
+        'bọc răng sứ thẩm mỹ giá bao nhiêu',
+        'trồng răng implant toàn hàm all on 4',
+        'chi phí niềng răng trong suốt invisalign',
+        'dán sứ veneer không mài răng uy tín',
+        'cấy ghép răng implant có đau không',
+        'tẩy trắng răng bằng laser công nghệ cao',
+        'nhổ răng khôn số 8 không đau giá rẻ',
+        'chữa tủy răng công nghệ vi phẫu',
+        'viêm nha chu triệu chứng và cách điều trị',
+        'bảng giá dịch vụ nha khoa tổng quát 2026',
+      ];
+    }
+
+    setIsRealProducing(true);
+    try {
+      const computedWordCount =
+        lengthTierOption === 'auto'
+          ? 1400
+          : lengthTierOption === 'short'
+          ? 1000
+          : lengthTierOption === 'standard'
+          ? 1500
+          : lengthTierOption === 'comprehensive'
+          ? 2200
+          : lengthTierOption === 'pillar'
+          ? 3000
+          : customWordCount || 1500;
+
+      const payload = {
+        name: batchName.trim() || `Sản xuất thực tế - ${keywordsToProduce.length} Bài Silo`,
+        website_id: selectedWebsiteId || (websites[0]?.id ?? 1),
+        keywords: keywordsToProduce,
+        tone,
+        target_word_count: computedWordCount,
+        length_tier: lengthTierOption,
+        include_images: includeImages,
+        auto_publish: publishMode === 'publish',
+        auto_internal_links: autoInternalLinks,
+        publish_mode: publishMode,
+      };
+
+      const res = await post<ApiResponseEnvelope<BulkBatchProgress>>('/bulk-batches', payload);
+      if (res && res.data) {
+        setActiveBatch(res.data);
+        setActiveFlowTotal(keywordsToProduce.length);
+        toast.success(`⚡ Bắt đầu sản xuất thực tế ${keywordsToProduce.length} bài viết vào cơ sở dữ liệu!`);
+        fetchBatchHistory();
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Có lỗi xảy ra khi khởi tạo sản xuất thực tế.');
+    } finally {
+      setIsRealProducing(false);
+    }
+  };
+
   const handleStartFlowWithCampaign = (campaign: CampaignOption, totalToProduce: number) => {
     setActiveFlowCampaign(campaign.name);
+    setActiveFlowCampaignId(campaign.id);
     setActiveFlowTotal(totalToProduce);
     setActiveTab('flow');
     toast.success(`Đã nạp ${campaign.name} (${totalToProduce} bài viết) vào Flow Tự Động Hóa!`);
@@ -431,8 +535,12 @@ export default function BulkGeneratorPage() {
         <TabsContent value="flow" className="mt-5 space-y-6">
           <AutomationFlowCanvas
             campaignName={activeFlowCampaign}
+            campaignId={activeFlowCampaignId}
             totalArticles={activeFlowTotal}
             onViewArticles={() => setActiveTab('monitor')}
+            onStartRealProduction={handleStartRealProduction}
+            isRealProducing={isRealProducing}
+            activeBatchUuid={activeBatch?.status === 'processing' ? activeBatch.uuid : null}
           />
         </TabsContent>
 
@@ -501,51 +609,40 @@ export default function BulkGeneratorPage() {
                         </span>
                       </div>
 
-                      {/* Quick Import Tools */}
-                      <div className="flex flex-wrap items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200/80">
-                        {topicClusters.length > 0 && (
-                          <div className="flex items-center gap-1.5">
-                            <FolderTree className="w-3.5 h-3.5 text-purple-600" />
-                            <select
-                              onChange={(e) => {
-                                if (e.target.value) {
-                                  handleSelectCluster(Number(e.target.value));
-                                  e.target.value = '';
-                                }
-                              }}
-                              defaultValue=""
-                              className="text-xs h-7 px-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium"
-                            >
-                              <option value="">+ Chọn từ Cụm chủ đề ({topicClusters.length})</option>
-                              {topicClusters.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.topic} ({(c.keywords?.length ?? 0) + (c.pillar_keyword ? 1 : 0)} từ khóa)
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        )}
+                        {/* Quick Import Tools */}
+                        <div className="flex flex-wrap items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                          {topicClusters.length > 0 && (
+                            <div className="flex items-center gap-1.5">
+                              <FolderTree className="w-3.5 h-3.5 text-purple-600" />
+                              <select
+                                onChange={(e) => {
+                                  if (e.target.value) {
+                                    handleSelectCluster(Number(e.target.value));
+                                    e.target.value = '';
+                                  }
+                                }}
+                                defaultValue=""
+                                className="text-xs h-7 px-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium"
+                              >
+                                <option value="">+ Chọn từ Cụm chủ đề ({topicClusters.length})</option>
+                                {topicClusters.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.topic} ({(c.keywords?.length ?? 0) + (c.pillar_keyword ? 1 : 0)} từ khóa)
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
 
-                        <label className="inline-flex items-center gap-1.5 text-xs h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium cursor-pointer hover:bg-slate-100">
-                          <Upload className="w-3 h-3 text-sky-600" />
-                          <span>Nhập file Excel/CSV/TXT</span>
-                          <input
-                            type="file"
-                            accept=".csv,.txt"
-                            onChange={handleFileUpload}
-                            className="hidden"
-                          />
-                        </label>
-
-                        <button
-                          type="button"
-                          onClick={handleInsertSampleKeywords}
-                          className="inline-flex items-center gap-1 text-xs h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-100"
-                        >
-                          <Sparkles className="w-3 h-3 text-amber-500" />
-                          <span>Tải 10 từ khóa mẫu</span>
-                        </button>
-                      </div>
+                          <button
+                            type="button"
+                            onClick={handleInsertSampleKeywords}
+                            className="inline-flex items-center gap-1 text-xs h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-100 cursor-pointer"
+                          >
+                            <Sparkles className="w-3 h-3 text-amber-500" />
+                            <span>Tải 10 từ khóa mẫu</span>
+                          </button>
+                        </div>
 
                       <Textarea
                         rows={7}
@@ -573,40 +670,123 @@ export default function BulkGeneratorPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-slate-700">Độ dài mục tiêu mỗi bài</label>
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-semibold text-slate-700">
+                            Cấu hình độ dài bài viết &amp; Token
+                          </label>
+                          <span className="text-[10px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-100">
+                            {lengthTierOption === 'auto' ? 'Tiết kiệm 40% Token' : 'Độ dài tùy chọn'}
+                          </span>
+                        </div>
                         <select
-                          value={targetWordCount}
-                          onChange={(e) => setTargetWordCount(Number(e.target.value))}
-                          className="w-full h-9 px-3 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none"
+                          value={lengthTierOption}
+                          onChange={(e) => setLengthTierOption(e.target.value as any)}
+                          className="w-full h-9 px-3 text-xs rounded-xl border border-slate-200 bg-white font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         >
-                          <option value={1200}>Khoảng 1.200 từ (Bài cơ bản)</option>
-                          <option value={1500}>Khoảng 1.500 từ (Tiêu chuẩn SEO)</option>
-                          <option value={2000}>Khoảng 2.000 từ (Chuyên sâu E-E-A-T)</option>
-                          <option value={2500}>Khoảng 2.500+ từ (Pillar Pillar Article)</option>
+                          <option value="auto">🎯 Mặc định (Khuyên dùng): Tối ưu SEO &amp; Tiết kiệm chi phí nhất (AI tự tính ~1.200 - 1.600 từ, tiết kiệm 40% Token)</option>
+                          <option value="short">📄 Ngắn gọn - Súc tích (800 - 1.200 từ)</option>
+                          <option value="standard">📑 Tiêu chuẩn SEO (1.200 - 1.800 từ)</option>
+                          <option value="comprehensive">📚 Chuyên sâu E-E-A-T (1.800 - 2.500 từ)</option>
+                          <option value="pillar">🏛️ Pillar Page Trụ cột (2.500 - 3.500+ từ)</option>
+                          <option value="custom">⚙️ Tùy chỉnh số từ tối đa</option>
                         </select>
+
+                        {lengthTierOption === 'custom' && (
+                          <div className="pt-1.5 flex items-center gap-2">
+                            <span className="text-xs text-slate-500 font-medium whitespace-nowrap">Nhập số từ tối đa:</span>
+                            <Input
+                              type="number"
+                              min={300}
+                              max={10000}
+                              value={customWordCount}
+                              onChange={(e) => setCustomWordCount(Number(e.target.value))}
+                              placeholder="VD: 1600"
+                              className="h-8 text-xs rounded-lg w-32"
+                            />
+                            <span className="text-xs text-slate-400">từ</span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-5 pt-1 text-xs text-slate-600">
-                      <label className="flex items-center gap-2 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={includeImages}
-                          onChange={(e) => setIncludeImages(e.target.checked)}
-                          className="h-4 w-4 rounded border-slate-300 text-blue-600"
-                        />
-                        <span>Tự động tạo và chèn hình ảnh WebP chuẩn SEO</span>
-                      </label>
+                    {/* Bật sẵn Dệt liên kết nội bộ chuẩn SEO Silo & Tạo ảnh WebP */}
+                    <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                      <div className="flex flex-col gap-2 text-xs text-slate-700">
+                        <label className="flex items-center gap-2.5 cursor-pointer select-none rounded-xl border border-blue-100 bg-blue-50/40 p-2.5 hover:bg-blue-50/70 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={autoInternalLinks}
+                            onChange={(e) => setAutoInternalLinks(e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          />
+                          <span className="font-semibold text-slate-800">
+                            🔗 Tự động dệt liên kết nội bộ chuẩn SEO Silo (Internal Link Weaver giữa bài Pillar và Cluster)
+                          </span>
+                        </label>
 
-                      <label className="flex items-center gap-2 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={autoPublish}
-                          onChange={(e) => setAutoPublish(e.target.checked)}
-                          className="h-4 w-4 rounded border-slate-300 text-blue-600"
-                        />
-                        <span>Tự động xuất bản sang WordPress khi tạo xong</span>
+                        <label className="flex items-center gap-2.5 cursor-pointer select-none rounded-xl border border-slate-200/80 bg-white p-2.5 hover:bg-slate-50 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={includeImages}
+                            onChange={(e) => setIncludeImages(e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          />
+                          <span className="font-medium text-slate-700">
+                            🖼️ Tự động tạo và chèn hình ảnh WebP chuẩn SEO (Thẻ ALT, Caption &amp; tỉ lệ 16:9)
+                          </span>
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Tùy chọn xuất bản linh hoạt (3 Chế độ) */}
+                    <div className="space-y-2 pt-2 border-t border-slate-100">
+                      <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                        <Send className="w-3.5 h-3.5 text-blue-600" />
+                        Chế độ xuất bản bài viết sang WordPress
                       </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPublishMode('publish')}
+                          className={cn(
+                            'flex flex-col items-start p-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                            publishMode === 'publish'
+                              ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950 ring-2 ring-emerald-200'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                          )}
+                        >
+                          <span className="text-xs font-bold flex items-center gap-1">🚀 Đăng ngay</span>
+                          <span className="text-[10px] text-slate-500 mt-0.5">Xuất bản lên WordPress ngay khi viết xong</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setPublishMode('scheduled')}
+                          className={cn(
+                            'flex flex-col items-start p-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                            publishMode === 'scheduled'
+                              ? 'border-purple-300 bg-purple-50/70 text-purple-950 ring-2 ring-purple-200'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                          )}
+                        >
+                          <span className="text-xs font-bold flex items-center gap-1">⏰ Tự động lên lịch</span>
+                          <span className="text-[10px] text-slate-500 mt-0.5">Giãn cách 2 bài/ngày khung 8h &amp; 14h</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setPublishMode('draft')}
+                          className={cn(
+                            'flex flex-col items-start p-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                            publishMode === 'draft'
+                              ? 'border-blue-300 bg-blue-50/70 text-blue-950 ring-2 ring-blue-200'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                          )}
+                        >
+                          <span className="text-xs font-bold flex items-center gap-1">💾 Lưu bản nháp</span>
+                          <span className="text-[10px] text-slate-500 mt-0.5">Rà soát thủ công trước khi xuất bản</span>
+                        </button>
+                      </div>
                     </div>
 
                     <div className="pt-3">

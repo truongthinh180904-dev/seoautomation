@@ -228,6 +228,8 @@ Route::prefix('v1')->group(function () {
             // Brand Knowledge Base & Business Profile
             Route::get('brand-knowledge/industries', [BrandKnowledgeController::class, 'industries']);
             Route::post('brand-knowledge/detect-industry', [BrandKnowledgeController::class, 'detectIndustry']);
+            Route::post('brand-knowledge/scan-website', [BrandKnowledgeController::class, 'scanWebsite']);
+            Route::post('brand-knowledge/extract-style', [BrandKnowledgeController::class, 'extractStyle']);
             Route::get('brand-knowledge', [BrandKnowledgeController::class, 'index']);
             Route::post('brand-knowledge', [BrandKnowledgeController::class, 'store']);
             Route::post('brand-knowledge/inject-context', [BrandKnowledgeController::class, 'injectContext']);
@@ -290,6 +292,7 @@ Route::prefix('v1')->group(function () {
             Route::post('articles/{id}/images', [ArticleController::class, 'generateImages']);
             Route::post('articles/{id}/generate-images', [ArticleController::class, 'generateImages']);
             Route::post('articles/{id}/approve-publish', [ArticleController::class, 'approveAndPublish']);
+            Route::post('articles/{id}/schedule', [ArticleController::class, 'schedulePublish']);
 
             // AI Content Refresh & Optimization (Phase 3.7)
             Route::prefix('articles/{id}')->group(function () {
@@ -363,6 +366,8 @@ Route::prefix('v1')->group(function () {
             Route::put('websites/{id}/automation-rules', [SeoAutomationController::class, 'updateRules']);
             Route::get('settings/automation-schedules', [SeoAutomationController::class, 'indexSchedules']);
             Route::put('settings/automation-schedules', [SeoAutomationController::class, 'updateSchedules']);
+            Route::get('settings/ai-providers', [\App\Http\Controllers\Api\V1\Settings\AIProviderSettingsController::class, 'show']);
+            Route::put('settings/ai-providers', [\App\Http\Controllers\Api\V1\Settings\AIProviderSettingsController::class, 'update']);
 
             // AI Prompts
             Route::apiResource('ai-prompts', AIPromptController::class);

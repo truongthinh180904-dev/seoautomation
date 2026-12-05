@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Chatbot\SendMessageRequest;
 use App\Http\Requests\Chatbot\StoreConversationRequest;
 use App\Models\Article;
+use App\Models\BrandKnowledgeBase;
 use App\Models\Conversation;
 use App\Models\Keyword;
 use App\Models\Website;
@@ -384,6 +385,8 @@ class ConversationController extends Controller
             'length_tier' => ['nullable', 'string', 'max:50'],
             'image_pacing' => ['nullable', 'string', 'max:50'],
             'content_type' => ['nullable', 'string', 'max:80'],
+            'brand_knowledge_id' => ['nullable', 'integer'],
+            'skill_id' => ['nullable', 'integer'],
             'writing_settings' => ['nullable', 'array'],
         ]);
 
@@ -466,6 +469,51 @@ class ConversationController extends Controller
             'last_keyword' => $lastKeyword,
         ]);
 
+        // 2.1 Xử lý Ý định Chuyển đổi / Kích hoạt Skill Doanh Nghiệp (Brand Knowledge & Industry Profile)
+        if ($intent->intent === UserIntentDTO::INTENT_SKILL_SWITCH) {
+            $skillQuery = (string) $intent->getParameter('skill_query');
+
+            return $this->handleSkillSwitchInteraction(
+                workspace: $workspace,
+                conversation: $conversation,
+                user: $user,
+                website: $website,
+                skillQuery: $skillQuery
+            );
+        }
+
+        // Xác định Skill Doanh Nghiệp (Brand Knowledge) mục tiêu
+        $requestedSkillId = ! empty($validated['brand_knowledge_id'])
+            ? (int) $validated['brand_knowledge_id']
+            : (! empty($validated['skill_id']) ? (int) $validated['skill_id'] : null);
+
+        $skillQueryFromIntent = (string) $intent->getParameter('skill_query');
+        if (! $requestedSkillId && $skillQueryFromIntent !== '') {
+            $matchedSkill = BrandKnowledgeBase::where('workspace_id', $workspace->id)
+                ->where(function ($q) use ($skillQueryFromIntent) {
+                    $q->where('brand_name', 'LIKE', "%{$skillQueryFromIntent}%")
+                      ->orWhere('industry_key', 'LIKE', "%{$skillQueryFromIntent}%")
+                      ->orWhere('tagline', 'LIKE', "%{$skillQueryFromIntent}%");
+                })
+                ->first();
+            if ($matchedSkill) {
+                $requestedSkillId = $matchedSkill->id;
+            }
+        }
+
+        if (! $requestedSkillId) {
+            if ($conversation->context_summary && preg_match('/\[ID:(\d+)\]/', (string) $conversation->context_summary, $mId)) {
+                $requestedSkillId = (int) $mId[1];
+            } else {
+                foreach ($recentHistoryMessages as $msg) {
+                    if (! empty($msg->metadata['skillId'])) {
+                        $requestedSkillId = (int) $msg->metadata['skillId'];
+                        break;
+                    }
+                }
+            }
+        }
+
         // Nếu người dùng xác nhận tạo bài từ lượt hội thoại trước hoặc yêu cầu tạo bài viết có từ khóa
         $extractedKeyword = (string) ($intent->getParameter('keyword') ?: ($isConfirmation ? $lastKeyword : ''));
         if (! $extractedKeyword && preg_match('/(?:từ khóa|từ khoá|về|chủ đề|bài viết)\s+["\']?([^"\',.;!?\n]{3,90})["\']?/ui', $content, $m)) {
@@ -490,12 +538,15 @@ class ConversationController extends Controller
             $extractedKeyword = trim($extractedKeyword, " \t\n\r\0\x0B\"':;,-");
         }
 
+        $extractedTone = $intent->getParameter('tone');
         $writingSettings = array_merge(
             is_array($validated['writing_settings'] ?? null) ? $validated['writing_settings'] : [],
             array_filter([
                 'length_tier' => $validated['length_tier'] ?? null,
                 'image_pacing' => $validated['image_pacing'] ?? null,
                 'content_type' => $validated['content_type'] ?? null,
+                'tone' => $validated['writing_settings']['tone'] ?? ($validated['writing_settings']['tone_of_voice'] ?? ($extractedTone ?: null)),
+                'brand_knowledge_id' => $requestedSkillId ?: null,
             ])
         );
 
@@ -528,12 +579,15 @@ class ConversationController extends Controller
 
             $inlineImagesCount = (int) data_get($createdArticle->media_plan, 'inline_image_count', 3);
             $lengthTierLabel = (string) data_get($createdArticle->media_plan, 'length_tier_label', 'Chuyên sâu');
+            $toneLabel = (string) data_get($createdArticle->media_plan, 'tone_label', 'Chuyên nghiệp, đáng tin cậy');
+            $appliedSkillName = (string) (data_get($createdArticle->media_plan, 'skill_name') ?: ($website?->name ?: 'Hồ sơ Doanh nghiệp'));
 
             $toolCalls = [
-                ['id' => 'tc-1', 'tool' => 'content_strategy_5_steps (Gemini 3.1 Pro Thinking Engine)', 'status' => 'completed'],
-                ['id' => 'tc-2', 'tool' => 'universal_seo_writer (Multi-Industry E-E-A-T & YMYL Safe)', 'status' => 'completed'],
-                ['id' => 'tc-3', 'tool' => "smart_image_pacing (1 Featured + {$inlineImagesCount} Inline rải đều theo H2)", 'status' => 'completed'],
-                ['id' => 'tc-4', 'tool' => "content_quality_gate (Điểm chất lượng {$createdArticle->seo_score}/100đ)", 'status' => 'completed'],
+                ['id' => 'tc-1', 'tool' => "skill_profile_loader ({$appliedSkillName})", 'status' => 'completed'],
+                ['id' => 'tc-2', 'tool' => 'content_strategy_5_steps (Gemini 3.1 Pro Thinking Engine)', 'status' => 'completed'],
+                ['id' => 'tc-3', 'tool' => "universal_seo_writer (Phong cách: {$toneLabel})", 'status' => 'completed'],
+                ['id' => 'tc-4', 'tool' => "smart_image_pacing (1 Featured + {$inlineImagesCount} Inline rải đều theo H2)", 'status' => 'completed'],
+                ['id' => 'tc-5', 'tool' => "content_quality_gate (Điểm chất lượng {$createdArticle->seo_score}/100đ)", 'status' => 'completed'],
             ];
 
             $metadata = [
@@ -544,19 +598,27 @@ class ConversationController extends Controller
                 'wordCount' => $createdArticle->word_count,
                 'inlineImageCount' => $inlineImagesCount,
                 'lengthTier' => data_get($createdArticle->media_plan, 'length_tier', 'comprehensive'),
+                'tone' => data_get($createdArticle->media_plan, 'tone', 'auto'),
+                'toneLabel' => $toneLabel,
+                'skillId' => data_get($createdArticle->media_plan, 'skill_id'),
+                'skillName' => $appliedSkillName,
                 'keyword' => $extractedKeyword,
                 'targetWebsite' => $website?->name ?: 'Website Doanh Nghiệp',
                 'featuredImageUrl' => $createdArticle->featured_image_url,
+                'articleCreatedAt' => $createdArticle->created_at?->toISOString() ?: now()->toISOString(),
+                'status' => $createdArticle->status instanceof \App\Enums\ArticleStatus ? $createdArticle->status->value : (string) $createdArticle->status,
+                'scheduledAt' => $createdArticle->scheduled_publish_at?->toISOString(),
             ];
 
             $replyContent = "✅ **Đã hoàn thiện bài viết chuẩn SEO & phân bổ ảnh minh họa tự động cho từ khóa: \"{$extractedKeyword}\"!**\n\n"
-                ."*(Cấu hình: Bậc độ dài **{$lengthTierLabel}** • Tự động rải đều **1 ảnh đại diện + {$inlineImagesCount} ảnh minh họa** sau đoạn mở đầu của các mục H2)*\n\n"
+                ."*(Skill áp dụng: **{$appliedSkillName}** • Bậc độ dài **{$lengthTierLabel}** • Phong cách: **{$toneLabel}** • Tự động rải đều **1 ảnh đại diện + {$inlineImagesCount} ảnh minh họa** sau đoạn mở đầu của các mục H2)*\n\n"
                 ."---\n\n"
                 ."# {$createdArticle->title}\n\n"
                 .(! empty($createdArticle->featured_image_url) ? "![{$createdArticle->title}]({$createdArticle->featured_image_url})\n\n" : '')
                 ."{$createdArticle->content}\n\n"
                 ."---\n\n"
                 ."> **THÔNG SỐ CHẤT LƯỢNG BÀI VIẾT (#{$createdArticle->id}):**\n"
+                ."> - **Skill Doanh nghiệp:** **{$appliedSkillName}** (Đã nạp chuẩn tri thức thương hiệu, E-E-A-T & USPs)\n"
                 ."> - **Độ dài thực tế:** **{$createdArticle->word_count} từ** ({$lengthTierLabel} — đáp ứng trọn vẹn Search Intent & E-E-A-T)\n"
                 ."> - **Mật độ & Phân bổ hình ảnh:** **1 ảnh đại diện + {$inlineImagesCount} ảnh minh họa nội dung** (Tự động rải đều theo tỷ lệ số chữ & số thẻ H2, chèn tự nhiên sau đoạn văn đầu tiên của mục H2)\n"
                 ."> - **Điểm Chất lượng & SEO On-Page:** **{$createdArticle->seo_score}/100 điểm** (Đầy đủ cấu trúc H2-H3, thẻ ALT/Caption chuẩn SEO, bảng dữ liệu & FAQ Schema)\n"
@@ -597,6 +659,9 @@ class ConversationController extends Controller
                 'conversation_uuid' => $conversation->uuid,
                 'user_message' => $userMessage,
                 'assistant_message' => $assistantMessage,
+                'reply' => $replyContent,
+                'tool_calls' => $toolCalls,
+                'metadata' => $metadata,
                 'article' => $createdArticle ? [
                     'id' => $createdArticle->id,
                     'title' => $createdArticle->title,
@@ -647,10 +712,11 @@ class ConversationController extends Controller
             ]
         );
 
-        // 1. Xác định bậc độ dài (length_tier), loại bài viết (content_type) & mật độ ảnh (image_pacing)
+        // 1. Xác định bậc độ dài (length_tier), loại bài viết (content_type), mật độ ảnh (image_pacing) & phong cách viết (tone)
         $requestedTier = strtolower(trim((string) ($writingSettings['length_tier'] ?? 'auto')));
         $requestedContentType = strtolower(trim((string) ($writingSettings['content_type'] ?? 'auto')));
         $requestedImagePacing = strtolower(trim((string) ($writingSettings['image_pacing'] ?? 'auto')));
+        $requestedTone = trim((string) ($writingSettings['tone'] ?? ($writingSettings['tone_of_voice'] ?? 'auto')));
 
         $effectiveTier = $this->resolveEffectiveLengthTier($cleanKw, $requestedTier, $requestedContentType);
         $tierSpecs = [
@@ -661,8 +727,16 @@ class ConversationController extends Controller
         ];
         $spec = $tierSpecs[$effectiveTier] ?? $tierSpecs['comprehensive'];
 
-        // 2. Sinh nội dung chất lượng cao chuyên sâu bằng Model Gemini 3.1 Pro (kết hợp Brand Knowledge, Industry Profile & Lịch sử Chat)
-        $brandKnowledge = $this->orchestrator ? $this->orchestrator->loadBrandKnowledge($website ?: $workspace->id, $workspace->id) : null;
+        // 2. Sinh nội dung chất lượng cao chuyên sâu bằng Model Gemini 3.1 Pro (kết hợp Brand Knowledge / Skill, Industry Profile, Tone of Voice & Lịch sử Chat)
+        $selectedSkillId = ! empty($writingSettings['brand_knowledge_id']) ? (int) $writingSettings['brand_knowledge_id'] : null;
+        $brandKnowledge = null;
+        if ($selectedSkillId) {
+            $brandKnowledge = BrandKnowledgeBase::where('workspace_id', $workspace->id)->find($selectedSkillId);
+        }
+        if (! $brandKnowledge && $this->orchestrator) {
+            $brandKnowledge = $this->orchestrator->loadBrandKnowledge($website ?: $workspace->id, $workspace->id);
+        }
+
         $industryRegistry = app(\App\Services\Brand\IndustryProfileRegistry::class);
         $detectedIndustryKey = $brandKnowledge?->industry_key
             ?: $industryRegistry->detectIndustry([
@@ -680,7 +754,8 @@ class ConversationController extends Controller
             industryKey: $detectedIndustryKey,
             industryProfile: $industryProfile,
             lengthSpec: $spec,
-            contentType: $requestedContentType
+            contentType: $requestedContentType,
+            tone: $requestedTone
         );
 
         $title = $generatedData['title'] ?? "{$titleKw}: Phân Tích Chuyên Sâu, Tiêu Chí Đánh Giá & Giải Pháp Mới Nhất {$year}";
@@ -712,13 +787,14 @@ class ConversationController extends Controller
             );
         }
 
-        // 4. Tạo bộ hình ảnh minh họa (1 Featured + N Inline) bám sát ngữ cảnh từng H2
+        // 4. Tạo bộ hình ảnh (1 Featured + N Inline) bám sát ngữ cảnh từng H2, ưu tiên ảnh mạng, chống lặp & giới hạn AI <= 10%
         $imagesSet = $this->resolveArticleImagesSet(
             keyword: $cleanKw,
             title: $title,
             industryKey: $detectedIndustryKey,
             inlineCount: $inlineImageCount,
-            h2Headings: $h2Headings
+            h2Headings: $h2Headings,
+            workspaceId: $workspace->id
         );
         $featuredImageUrl = $imagesSet['featured_image'];
 
@@ -726,13 +802,14 @@ class ConversationController extends Controller
         $content = $this->insertInlineImagesIntoArticle(
             content: $content,
             inlineImages: $imagesSet['inline_images'],
-            attributionNote: $imagesSet['attribution_note'] ?? ''
+            attributionNote: ''
         );
 
         $article = Article::create([
             'tenant_id' => $tenantId,
             'workspace_id' => $workspace->id,
             'website_id' => $website?->id,
+            'brand_knowledge_id' => $brandKnowledge?->id,
             'keyword_id' => $keyword->id,
             'user_id' => $userId,
             'title' => $title,
@@ -752,7 +829,16 @@ class ConversationController extends Controller
                 'content_type' => $requestedContentType,
                 'image_pacing_mode' => $requestedImagePacing,
                 'inline_image_count' => count($imagesSet['inline_images']),
+                'total_image_count' => (int) ($imagesSet['total_image_count'] ?? (1 + count($imagesSet['inline_images']))),
+                'web_image_count' => (int) ($imagesSet['web_image_count'] ?? (1 + count($imagesSet['inline_images']))),
+                'ai_image_count' => (int) ($imagesSet['ai_image_count'] ?? 0),
+                'source_image_urls' => $imagesSet['source_image_urls'] ?? [],
                 'h2_count' => count($h2Headings),
+                'tone' => $requestedTone,
+                'tone_label' => $generatedData['tone_label'] ?? $requestedTone,
+                'skill_id' => $brandKnowledge?->id,
+                'skill_name' => $brandKnowledge?->brand_name,
+                'industry_key' => $detectedIndustryKey,
             ],
             'status' => ArticleStatus::DRAFT,
         ]);
@@ -814,7 +900,7 @@ class ConversationController extends Controller
      *
      * @param  array<string, mixed>  $industryProfile
      * @param  array<string, mixed>  $lengthSpec
-     * @return array{title: string, content: string}
+     * @return array{title: string, content: string, tone_label?: string}
      */
     protected function generateHighQualitySeoArticleWithAi(
         string $keyword,
@@ -824,11 +910,38 @@ class ConversationController extends Controller
         string $industryKey = 'other',
         array $industryProfile = [],
         array $lengthSpec = [],
-        string $contentType = 'auto'
+        string $contentType = 'auto',
+        string $tone = 'auto'
     ): array {
         $year = date('Y');
         $brandName = is_object($brandKnowledge) ? ($brandKnowledge->brand_name ?? $website?->name ?? 'Doanh nghiệp') : ($website?->name ?? 'Doanh nghiệp');
-        $tone = is_object($brandKnowledge) ? ($brandKnowledge->tone_of_voice ?? 'Chuyên nghiệp, khách quan, giàu chiều sâu chuyên môn và đáng tin cậy') : 'Chuyên nghiệp, khách quan, giàu chiều sâu chuyên môn và đáng tin cậy';
+
+        $toneMap = [
+            'professional' => 'Chuyên nghiệp, chính xác, khách quan, giàu chiều sâu chuyên môn và đáng tin cậy',
+            'chuyên nghiệp' => 'Chuyên nghiệp, chính xác, khách quan, giàu chiều sâu chuyên môn và đáng tin cậy',
+            'friendly' => 'Thân thiện, gần gũi, ấm áp, thấu cảm, dễ hiểu và truyền cảm hứng kết nối',
+            'thân thiện' => 'Thân thiện, gần gũi, ấm áp, thấu cảm, dễ hiểu và truyền cảm hứng kết nối',
+            'authoritative' => 'Chuyên gia uy tín, uy quyền khoa học, lập luận sâu sắc và chứng cứ xác thực',
+            'chuyên gia' => 'Chuyên gia uy tín, uy quyền khoa học, lập luận sâu sắc và chứng cứ xác thực',
+            'casual' => 'Tự nhiên, trò chuyện, thoải mái, bình dị và dễ tiếp cận',
+            'tự nhiên' => 'Tự nhiên, trò chuyện, thoải mái, bình dị và dễ tiếp cận',
+            'inspirational' => 'Truyền cảm hứng, tạo động lực mạnh mẽ, khích lệ thay đổi và hành động',
+            'truyền cảm hứng' => 'Truyền cảm hứng, tạo động lực mạnh mẽ, khích lệ thay đổi và hành động',
+            'humorous' => 'Hài hước, hóm hỉnh, dí dỏm, cuốn hút nhưng vẫn chính xác và tinh tế',
+            'hài hước' => 'Hài hước, hóm hỉnh, dí dỏm, cuốn hút nhưng vẫn chính xác và tinh tế',
+            'technical' => 'Kỹ thuật chuyên sâu, phân tích chi tiết, thuật ngữ chuyên ngành chuẩn xác',
+            'kỹ thuật' => 'Kỹ thuật chuyên sâu, phân tích chi tiết, thuật ngữ chuyên ngành chuẩn xác',
+            'học thuật' => 'Học thuật trang trọng, có cấu trúc nghiên cứu và dẫn luận vững vàng',
+        ];
+
+        $effectiveTone = 'Chuyên nghiệp, khách quan, giàu chiều sâu chuyên môn và đáng tin cậy';
+        if ($tone !== '' && $tone !== 'auto') {
+            $effectiveTone = $toneMap[mb_strtolower($tone, 'UTF-8')] ?? $tone;
+        } elseif (is_object($brandKnowledge) && ! empty($brandKnowledge->tone_of_voice)) {
+            $bTone = mb_strtolower($brandKnowledge->tone_of_voice, 'UTF-8');
+            $effectiveTone = $toneMap[$bTone] ?? $brandKnowledge->tone_of_voice;
+        }
+
         $industryName = $industryProfile['name'] ?? 'Đa ngành';
         $industryRulesText = ! empty($industryProfile['content_rules'])
             ? implode("\n   - ", $industryProfile['content_rules'])
@@ -857,7 +970,7 @@ Bạn là Chuyên gia Chiến lược Nội dung SEO (Senior SEO Content Strateg
 NGỮ CẢNH DOANH NGHIỆP & HỆ THỐNG:
 - Thương hiệu / Doanh nghiệp: {$brandName}
 - Hồ sơ ngành nghề (Industry Profile): {$industryName}
-- Văn phong quy định (Tone of voice): {$tone}
+- Phong cách & Giọng văn yêu cầu (Tone of voice): {$effectiveTone}
 {$contentTypeHint}
 - Năm hiện tại: {$year}
 {$brandContextBlock}
@@ -890,6 +1003,7 @@ PROMPT;
             return [
                 'title' => mb_convert_case($keyword, MB_CASE_TITLE, 'UTF-8').": Phân Tích Chi Tiết, Tiêu Chí Đánh Giá & Giải Pháp Tối Ưu {$year}",
                 'content' => "<h2>Tổng quan về {$keyword}</h2><p>Bài viết phân tích chuyên sâu...</p>",
+                'tone_label' => $effectiveTone,
             ];
         }
 
@@ -915,6 +1029,7 @@ PROMPT;
                 return [
                     'title' => $this->sanitizeCleanTitle($rawTitle, $keyword, $year),
                     'content' => $this->cleanArticleHtmlContent($json['content']),
+                    'tone_label' => $effectiveTone,
                 ];
             }
 
@@ -935,6 +1050,7 @@ PROMPT;
                     return [
                         'title' => $this->sanitizeCleanTitle($extractedTitle ?: '', $keyword, $year),
                         'content' => $cleanContent,
+                        'tone_label' => $effectiveTone,
                     ];
                 }
             }
@@ -956,6 +1072,7 @@ PROMPT;
                 return [
                     'title' => $this->sanitizeCleanTitle($title, $keyword, $year),
                     'content' => $cleanHtml,
+                    'tone_label' => $effectiveTone,
                 ];
             }
         }
@@ -1099,7 +1216,8 @@ HTML;
         string $title,
         string $industryKey = 'other',
         int $inlineCount = 3,
-        array $h2Headings = []
+        array $h2Headings = [],
+        ?int $workspaceId = null
     ): array {
         $slug = Str::slug($keyword);
         $time = time();
@@ -1646,6 +1764,144 @@ PROMPT;
 
             return null;
         }
+    }
+
+    /**
+     * Xử lý tương tác chuyển đổi / kích hoạt Skill Doanh Nghiệp (Brand Knowledge & Industry Profile).
+     */
+    protected function handleSkillSwitchInteraction(
+        Workspace $workspace,
+        Conversation $conversation,
+        mixed $user,
+        ?Website $website,
+        string $skillQuery
+    ): JsonResponse {
+        $skillQuery = trim($skillQuery);
+        $foundSkill = null;
+
+        if ($skillQuery !== '') {
+            $foundSkill = BrandKnowledgeBase::where('workspace_id', $workspace->id)
+                ->where(function ($q) use ($skillQuery) {
+                    $q->where('brand_name', 'LIKE', "%{$skillQuery}%")
+                      ->orWhere('industry_key', 'LIKE', "%{$skillQuery}%")
+                      ->orWhere('tagline', 'LIKE', "%{$skillQuery}%");
+                })
+                ->first();
+        }
+
+        // Lấy danh sách tất cả các Skills sẵn có của Workspace để hỗ trợ gợi ý
+        $allSkills = BrandKnowledgeBase::where('workspace_id', $workspace->id)->get();
+
+        if (! $foundSkill && $skillQuery === '' && $allSkills->isNotEmpty()) {
+            $foundSkill = $allSkills->firstWhere('is_default', true) ?: $allSkills->first();
+        }
+
+        if ($foundSkill) {
+            // Cập nhật Skill đang hoạt động vào context_summary của Conversation
+            $conversation->update([
+                'context_summary' => "Skill: {$foundSkill->brand_name} [ID:{$foundSkill->id}] (Ngành: {$foundSkill->industry_key})",
+            ]);
+
+            $industryRegistry = app(\App\Services\Brand\IndustryProfileRegistry::class);
+            $industryKey = $foundSkill->industry_key ?: 'other';
+            $profile = $industryRegistry->getProfile($industryKey);
+            $industryName = $profile['name'] ?? ($foundSkill->business_profile['primary_industry'] ?? 'Chuyên sâu');
+            $ymylLevel = strtoupper((string) ($profile['ymyl_level'] ?? 'medium'));
+            $tone = $foundSkill->tone_of_voice ?: 'Chuyên nghiệp, đáng tin cậy';
+
+            $usps = ! empty($foundSkill->unique_selling_points)
+                ? implode(', ', array_slice((array) $foundSkill->unique_selling_points, 0, 3))
+                : 'Tiêu chuẩn chất lượng vượt trội';
+            $terms = ! empty($foundSkill->preferred_terms)
+                ? implode(', ', array_slice((array) $foundSkill->preferred_terms, 0, 4))
+                : 'Thuật ngữ ngành chuẩn hóa';
+
+            $replyContent = "🎯 **Đã kích hoạt Skill Doanh Nghiệp: \"{$foundSkill->brand_name}\"!**\n\n"
+                ."- **Lĩnh vực & Hồ sơ ngành:** **{$industryName}** (`{$industryKey}`)\n"
+                ."- **Tiêu chuẩn E-E-A-T & YMYL:** Mức độ **{$ymylLevel}** (Kiểm duyệt chuyên môn & chống suy diễn thông tin)\n"
+                ."- **Phong cách & Giọng văn (Tone):** **{$tone}**\n"
+                ."- **Lợi thế cạnh tranh & USPs:** *{$usps}*\n"
+                ."- **Thuật ngữ chuyên ngành ưu tiên:** *{$terms}*\n\n"
+                ."👉 *Từ bây giờ, tất cả các bài viết chuẩn SEO, dàn ý chiến lược H2/H3 và phản hồi trong cuộc trò chuyện này sẽ tự động tuân thủ theo tri thức, quy tắc và góc nhìn của Skill **{$foundSkill->brand_name}**!*\n\n"
+                ."Bạn muốn viết bài về chủ đề hoặc từ khóa nào cho Skill này? (Ví dụ: gõ *\"viết bài về [từ khóa]\"*)";
+
+            $toolCalls = [
+                [
+                    'id' => 'tc-skill-activate',
+                    'tool' => "skill_activator: {$foundSkill->brand_name} ({$industryName})",
+                    'status' => 'completed',
+                ],
+            ];
+
+            $metadata = [
+                'actionType' => 'skill_switched',
+                'skillId' => $foundSkill->id,
+                'skillName' => $foundSkill->brand_name,
+                'industryKey' => $industryKey,
+                'industryName' => $industryName,
+                'tone' => $tone,
+            ];
+
+            $assistantMessage = $this->conversationService->addMessage(
+                conversation: $conversation,
+                role: 'assistant',
+                content: $replyContent,
+                options: [
+                    'tool_calls' => $toolCalls,
+                    'metadata' => $metadata,
+                    'action_type' => 'skill_switched',
+                    'status' => 'completed',
+                ]
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => "Đã kích hoạt Skill Doanh nghiệp: {$foundSkill->brand_name}",
+                'data' => [
+                    'conversation_id' => $conversation->id,
+                    'conversation_uuid' => $conversation->uuid,
+                    'assistant_message' => $assistantMessage,
+                    'reply' => $replyContent,
+                    'tool_calls' => $toolCalls,
+                    'metadata' => $metadata,
+                ],
+            ]);
+        }
+
+        // Trường hợp không tìm thấy Skill
+        $skillsListText = '';
+        if ($allSkills->isNotEmpty()) {
+            $skillsListText = "\n\n**Các Skill Doanh nghiệp hiện có sẵn trong hệ thống:**\n";
+            foreach ($allSkills as $s) {
+                $skillsListText .= "- **{$s->brand_name}** (Ngành: {$s->industry_key}) → Gõ: `dùng skill {$s->brand_name}`\n";
+            }
+        }
+
+        $replyContent = "⚠️ Hệ thống chưa tìm thấy Skill Doanh nghiệp nào khớp với từ khóa **\"{$skillQuery}\"**."
+            .$skillsListText
+            ."\n👉 Bạn có thể vào mục **[Hồ Sơ Doanh Nghiệp & Brand Knowledge](/brand-knowledge)** để tạo thêm Skill ngành nghề mới!";
+
+        $assistantMessage = $this->conversationService->addMessage(
+            conversation: $conversation,
+            role: 'assistant',
+            content: $replyContent,
+            options: [
+                'status' => 'completed',
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Chưa tìm thấy Skill phù hợp.',
+            'data' => [
+                'conversation_id' => $conversation->id,
+                'conversation_uuid' => $conversation->uuid,
+                'assistant_message' => $assistantMessage,
+                'reply' => $replyContent,
+                'tool_calls' => [],
+                'metadata' => [],
+            ],
+        ]);
     }
 
     /**

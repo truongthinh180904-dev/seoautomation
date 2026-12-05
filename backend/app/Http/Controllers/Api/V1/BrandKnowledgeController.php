@@ -7,6 +7,8 @@ use App\Http\Requests\BrandKnowledgeRequest;
 use App\Models\Workspace;
 use App\Services\Brand\BrandKnowledgeService;
 use App\Services\Brand\IndustryProfileRegistry;
+use App\Services\Brand\StyleProfileExtractorService;
+use App\Services\Brand\WebsiteBrandScannerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -337,6 +339,110 @@ class BrandKnowledgeController extends Controller
             'message' => $audit['clean'] ? 'Nội dung an toàn, không chứa từ cấm kỵ.' : 'Phát hiện từ ngữ cấm kỵ trong nội dung.',
             'data' => $audit,
         ]);
+    }
+
+    /**
+     * POST /api/v1/brand-knowledge/scan-website
+     * Quick Business Onboarding: quét website doanh nghiệp và tự động tổng hợp Brand Knowledge.
+     */
+    public function scanWebsite(Request $request, WebsiteBrandScannerService $scanner): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'website_url' => ['required', 'string', 'max:500'],
+            'brand_name' => ['nullable', 'string', 'max:200'],
+            'main_products_services' => ['nullable', 'string', 'max:1000'],
+            'industry_hint' => ['nullable', 'string', 'max:150'],
+            'content_goal' => ['nullable', 'string', 'max:300'],
+            'target_audience' => ['nullable', 'string', 'max:300'],
+            'save_profile' => ['nullable', 'boolean'],
+            'website_id' => ['nullable', 'integer'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Dữ liệu đầu vào chưa hợp lệ.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $workspace = $this->resolveWorkspace($request);
+
+        try {
+            $result = $scanner->scanWebsite($workspace, $validator->validated(), $request->user());
+
+            return response()->json([
+                'success' => true,
+                'message' => ! empty($result['brand_knowledge'])
+                    ? 'Đã quét website và tạo Hồ sơ Doanh nghiệp thành công.'
+                    : 'Đã quét dữ liệu website thành công. Vui lòng kiểm tra và lưu hồ sơ.',
+                'data' => $result,
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        } catch (Throwable $e) {
+            Log::warning('BrandKnowledgeController::scanWebsite failed: '.$e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Không thể quét website: '.$e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * POST /api/v1/brand-knowledge/extract-style
+     * Copy Văn Phong (Style Cloning): trích xuất Style Blueprint từ 1-3 link bài viết mẫu.
+     */
+    public function extractStyle(Request $request, StyleProfileExtractorService $extractor): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'urls' => ['required', 'array', 'min:1', 'max:3'],
+            'urls.*' => ['required', 'string', 'max:500'],
+            'brand_knowledge_id' => ['nullable', 'integer'],
+            'style_name' => ['nullable', 'string', 'max:150'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Vui lòng nhập từ 1 đến 3 đường dẫn bài viết mẫu hợp lệ.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $workspace = $this->resolveWorkspace($request);
+        $data = $validator->validated();
+
+        try {
+            $result = $extractor->extractFromUrls(
+                workspace: $workspace,
+                urls: $data['urls'],
+                brandKnowledgeId: isset($data['brand_knowledge_id']) ? (int) $data['brand_knowledge_id'] : null,
+                styleName: $data['style_name'] ?? null
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã phân tích và trích xuất khuôn văn phong (Style Blueprint) thành công.',
+                'data' => $result,
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        } catch (Throwable $e) {
+            Log::warning('BrandKnowledgeController::extractStyle failed: '.$e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Không thể phân tích bài viết mẫu: '.$e->getMessage(),
+            ], 422);
+        }
     }
 
     /**

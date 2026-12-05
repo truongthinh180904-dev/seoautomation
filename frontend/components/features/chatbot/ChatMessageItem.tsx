@@ -21,6 +21,8 @@ import {
   Search,
   Lightbulb,
   RefreshCw,
+  Send,
+  Loader2,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -28,6 +30,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import apiClient from '@/lib/api/client';
+import { SchedulePublishModal } from './SchedulePublishModal';
 
 export interface ToolCallInfo {
   id: string;
@@ -66,6 +70,11 @@ export interface ChatMessage {
     lengthTier?: string;
     creditCost?: number;
     targetWebsite?: string;
+    skillName?: string;
+    skillId?: number | string;
+    articleCreatedAt?: string;
+    status?: string;
+    scheduledAt?: string;
     gscData?: {
       clicks?: number;
       impressions?: number;
@@ -607,6 +616,56 @@ export function ChatMessageItem({
   const [showToolCalls, setShowToolCalls] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [currentArticleStatus, setCurrentArticleStatus] = useState<string>(
+    message.metadata?.status || 'draft'
+  );
+  const [scheduledTime, setScheduledTime] = useState<string | null>(
+    message.metadata?.scheduledAt
+      ? (() => {
+          try {
+            const d = new Date(message.metadata.scheduledAt);
+            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} • ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+          } catch {
+            return message.metadata.scheduledAt;
+          }
+        })()
+      : null
+  );
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+
+  const handleApprovePublish = async () => {
+    if (!message.metadata?.articleId) return;
+    setIsPublishing(true);
+    try {
+      await apiClient.post(`/articles/${message.metadata.articleId}/approve-publish`);
+      setCurrentArticleStatus('published');
+      toast.success(`🚀 Bài viết #${message.metadata.articleId} đã được xuất bản thành công lên WordPress!`);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Không thể xuất bản bài viết lên WordPress.';
+      toast.error(msg);
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const formattedArticleCreated = (() => {
+    const raw = message.metadata?.articleCreatedAt || message.createdAt;
+    if (!raw) return '';
+    try {
+      const d = new Date(raw);
+      if (isNaN(d.getTime())) return raw;
+      const hours = String(d.getHours()).padStart(2, '0');
+      const mins = String(d.getMinutes()).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const year = d.getFullYear();
+      return `${hours}:${mins} • ${day}/${month}/${year}`;
+    } catch {
+      return raw;
+    }
+  })();
+
   const isUser = message.role === 'user';
   const isAssistant = message.role === 'assistant';
   const isTool = message.role === 'tool';
@@ -755,18 +814,32 @@ export function ChatMessageItem({
 
           {/* Rich Metadata Card: Article Preview */}
           {message.metadata?.articleTitle && (
-            <div className="mt-3 rounded-xl border border-sky-200 bg-gradient-to-br from-sky-50/90 to-white p-3.5 text-slate-800 shadow-2xs">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
-                <div className="space-y-1">
+            <div className="mt-3 rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/90 via-white to-blue-50/30 p-4 text-slate-800 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="space-y-1.5 flex-1">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-sky-700">
-                    <FileText className="h-3.5 w-3.5 text-sky-600" />
+                    <FileText className="h-4 w-4 text-sky-600" />
                     <span>Bài viết SEO đã khởi tạo thành công</span>
                   </div>
-                  <h4 className="text-sm font-extrabold text-slate-800 leading-snug">
+                  <h4 className="text-sm font-extrabold text-slate-900 leading-snug">
                     {message.metadata.articleTitle}
                   </h4>
+
+                  {/* Thời gian tạo & Skill áp dụng */}
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                      <Clock className="h-3 w-3 text-slate-400" />
+                      <span>Thời gian tạo: <strong className="text-slate-700 font-bold">{formattedArticleCreated}</strong></span>
+                    </span>
+                    {message.metadata.skillName && (
+                      <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 text-[11px] font-bold gap-1 py-0">
+                        🎯 Skill: {message.metadata.skillName}
+                      </Badge>
+                    )}
+                  </div>
                 </div>
-                <div className="flex gap-1.5 shrink-0">
+
+                <div className="flex flex-wrap gap-1.5 shrink-0 self-start">
                   {message.metadata.seoScore !== undefined && (
                     <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-bold">
                       SEO {message.metadata.seoScore}/100
@@ -784,33 +857,107 @@ export function ChatMessageItem({
                   )}
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-sky-100 pt-2.5">
+
+              {/* Action Buttons Row */}
+              <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-sky-100/80 pt-3">
                 {message.metadata.articleId ? (
                   <>
+                    {/* Nút 1: Đăng ngay lên WordPress */}
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isPublishing || currentArticleStatus === 'published'}
+                      onClick={handleApprovePublish}
+                      className={cn(
+                        'h-8 gap-1.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer',
+                        currentArticleStatus === 'published'
+                          ? 'bg-emerald-600 text-white cursor-default opacity-90'
+                          : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-emerald-500/20'
+                      )}
+                    >
+                      {isPublishing ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : currentArticleStatus === 'published' ? (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      ) : (
+                        <Send className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {currentArticleStatus === 'published'
+                          ? 'Đã đăng WordPress'
+                          : '🚀 Đăng ngay lên WordPress'}
+                      </span>
+                    </Button>
+
+                    {/* Nút 2: Hẹn giờ đăng (Chọn giờ) */}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={currentArticleStatus === 'published'}
+                      onClick={() => setIsScheduleModalOpen(true)}
+                      className={cn(
+                        'h-8 gap-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer',
+                        scheduledTime
+                          ? 'border-purple-300 bg-purple-50 text-purple-800 font-extrabold'
+                          : 'border-purple-200 bg-white text-purple-700 hover:bg-purple-50 hover:border-purple-300'
+                      )}
+                    >
+                      <Clock className="h-3.5 w-3.5 text-purple-600" />
+                      <span>
+                        {scheduledTime
+                          ? `⏰ Đã lên lịch: ${scheduledTime}`
+                          : '⏰ Hẹn giờ đăng (Chọn giờ)'}
+                      </span>
+                    </Button>
+
                     <a
                       href={`/articles/${message.metadata.articleId}/edit`}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:from-sky-600 hover:to-blue-700 transition-all"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:from-sky-600 hover:to-blue-700 transition-all"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       <span>Mở trong Content Studio (#{message.metadata.articleId})</span>
                     </a>
+
                     <a
                       href={`/articles/${message.metadata.articleId}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 transition-colors"
                     >
                       <FileText className="h-3.5 w-3.5" />
                       <span>Xem Chi Tiết Bài</span>
                     </a>
                   </>
                 ) : null}
+
                 <a
                   href="/articles"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-50 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-50 transition-colors ml-auto"
                 >
                   <FileText className="h-3.5 w-3.5" />
-                  <span>Xem Kho Bài Viết</span>
+                  <span>Kho Bài Viết</span>
                 </a>
               </div>
+
+              {/* Schedule Publish Modal */}
+              {message.metadata.articleId && (
+                <SchedulePublishModal
+                  isOpen={isScheduleModalOpen}
+                  onClose={() => setIsScheduleModalOpen(false)}
+                  articleId={message.metadata.articleId}
+                  articleTitle={message.metadata.articleTitle}
+                  onScheduledSuccess={(scheduledAt) => {
+                    setCurrentArticleStatus('scheduled');
+                    try {
+                      const d = new Date(scheduledAt);
+                      setScheduledTime(
+                        `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} • ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
+                      );
+                    } catch {
+                      setScheduledTime(scheduledAt);
+                    }
+                  }}
+                />
+              )}
             </div>
           )}
 

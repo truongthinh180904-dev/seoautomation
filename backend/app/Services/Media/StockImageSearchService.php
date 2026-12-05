@@ -2,29 +2,36 @@
 
 namespace App\Services\Media;
 
+use App\Services\AI\WorkspaceAIConfigService;
 use Illuminate\Support\Facades\Http;
 
 class StockImageSearchService
 {
-    public function search(string $query, int $limit): array
+    public function search(string $query, int $limit, ?int $workspaceId = null): array
     {
         if (! config('ai.image_generation.stock.enabled', true) || $limit <= 0) {
             return [];
         }
 
         $images = [];
-        $images = array_merge($images, $this->searchPexels($query, $limit));
+        $images = array_merge($images, $this->searchPexels($query, $limit, $workspaceId));
 
         if (count($images) < $limit) {
-            $images = array_merge($images, $this->searchUnsplash($query, $limit - count($images)));
+            $images = array_merge($images, $this->searchUnsplash($query, $limit - count($images), $workspaceId));
+        }
+
+        // Free no-key fallback (Wikimedia Commons) so stock mode ALWAYS finds real photos at $0 cost
+        if (count($images) < $limit) {
+            $images = array_merge($images, $this->searchWikimediaCommons($query, $limit - count($images)));
         }
 
         return array_slice($this->uniqueByUrl($images), 0, $limit);
     }
 
-    protected function searchPexels(string $query, int $limit): array
+    protected function searchPexels(string $query, int $limit, ?int $workspaceId = null): array
     {
-        $key = config('ai.image_generation.stock.pexels_api_key');
+        $key = app(WorkspaceAIConfigService::class)->resolveApiKey('pexels', $workspaceId)
+            ?: (string) config('ai.image_generation.stock.pexels_api_key');
         if (! $key) {
             return [];
         }
@@ -56,9 +63,10 @@ class StockImageSearchService
             ->all();
     }
 
-    protected function searchUnsplash(string $query, int $limit): array
+    protected function searchUnsplash(string $query, int $limit, ?int $workspaceId = null): array
     {
-        $key = config('ai.image_generation.stock.unsplash_access_key');
+        $key = app(WorkspaceAIConfigService::class)->resolveApiKey('unsplash', $workspaceId)
+            ?: (string) config('ai.image_generation.stock.unsplash_access_key');
         if (! $key) {
             return [];
         }
@@ -125,5 +133,64 @@ class StockImageSearchService
 
             return true;
         }));
+    }
+
+    protected function searchWikimediaCommons(string $query, int $limit): array
+    {
+        try {
+            $response = Http::withOptions([
+                'verify' => (bool) config('ai.http.verify_ssl', true),
+            ])->timeout(15)
+                ->withHeaders(['User-Agent' => 'AuraSEO/1.0 (https://auraseo.local)'])
+                ->get('https://commons.wikimedia.org/w/api.php', [
+                    'action' => 'query',
+                    'format' => 'json',
+                    'generator' => 'search',
+                    'gsrsearch' => $query.' filetype:bitmap',
+                    'gsrnamespace' => 6,
+                    'gsrlimit' => min(10, max(3, $limit * 2)),
+                    'prop' => 'imageinfo',
+                    'iiprop' => 'url|mime|extmetadata',
+                    'iiurlwidth' => 1200,
+                ]);
+
+            if (! $response->successful()) {
+                return [];
+            }
+
+            $pages = data_get($response->json(), 'query.pages', []);
+            if (! is_array($pages)) {
+                return [];
+            }
+
+            $results = [];
+            foreach ($pages as $page) {
+                $info = data_get($page, 'imageinfo.0', []);
+                $mime = (string) ($info['mime'] ?? '');
+                if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+                    continue;
+                }
+                $url = (string) ($info['thumburl'] ?? $info['url'] ?? '');
+                if ($url === '') {
+                    continue;
+                }
+
+                $results[] = [
+                    'url' => $url,
+                    'alt' => $query,
+                    'caption' => "Hình minh họa {$query} (Nguồn: Wikimedia Commons)",
+                    'provider' => 'wikimedia',
+                    'credit' => (string) ($info['descriptionurl'] ?? 'https://commons.wikimedia.org'),
+                ];
+
+                if (count($results) >= $limit) {
+                    break;
+                }
+            }
+
+            return $results;
+        } catch (\Throwable) {
+            return [];
+        }
     }
 }

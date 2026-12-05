@@ -17,6 +17,7 @@ class Article extends Model
         'tenant_id',
         'workspace_id',
         'website_id',
+        'brand_knowledge_id',
         'keyword_id',
         'campaign_id',
         'wordpress_site_id',
@@ -113,6 +114,11 @@ class Article extends Model
     public function website(): BelongsTo
     {
         return $this->belongsTo(Website::class);
+    }
+
+    public function brandKnowledge(): BelongsTo
+    {
+        return $this->belongsTo(BrandKnowledgeBase::class, 'brand_knowledge_id');
     }
 
     public function keyword(): BelongsTo

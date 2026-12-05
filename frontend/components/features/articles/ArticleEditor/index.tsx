@@ -32,7 +32,7 @@ import TableActionMenuPlugin from './plugins/TableActionMenuPlugin';
 import FloatingBubbleMenuPlugin from './plugins/FloatingBubbleMenuPlugin';
 import PasteCleanPlugin from './plugins/PasteCleanPlugin';
 import StatusBarPlugin from './plugins/StatusBarPlugin';
-import { formatHtml } from './htmlFormatter';
+import { compactHtmlForVisual, formatHtml } from './htmlFormatter';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -174,17 +174,24 @@ export default function ArticleEditor({
       }
       setIsCodeView(true);
     } else {
-      // Chuyển về Visual: parse HTML ngược lại vào Lexical nodes
+      // Chuyển về Visual: chuẩn hóa khoảng trắng/xuống dòng trước khi parse vào Lexical
       if (editorRef.current) {
+        const normalizedHtml = compactHtmlForVisual(htmlCode || '');
         editorRef.current.update(() => {
           try {
-            const dom = new DOMParser().parseFromString(htmlCode || '', 'text/html');
+            const dom = new DOMParser().parseFromString(normalizedHtml, 'text/html');
             const nodes = $generateNodesFromDOM(editorRef.current!, dom);
             const root = $getRoot();
             root.clear();
-            root.append(...nodes);
-            setContent(htmlCode);
-            onValuesChange?.({ title, content: htmlCode, metaDescription });
+            const validNodes = nodes.filter((node) => {
+              const text = node.getTextContent();
+              return node.getType() !== 'text' || text.trim() !== '';
+            });
+            if (validNodes.length > 0) {
+              root.append(...validNodes);
+            }
+            setContent(normalizedHtml);
+            onValuesChange?.({ title, content: normalizedHtml, metaDescription });
           } catch (err) {
             console.error('Lỗi parse HTML về Visual mode:', err);
             toast.error('Có lỗi khi phân tích cú pháp HTML. Vui lòng kiểm tra lại các thẻ đóng mở.');

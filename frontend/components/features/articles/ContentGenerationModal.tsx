@@ -191,7 +191,7 @@ export function ContentGenerationModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto max-w-3xl">
+      <DialogContent className="max-h-[92vh] overflow-y-auto w-[96vw] sm:max-w-3xl rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200/80 bg-white">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <Sparkles className="h-5 w-5 text-primary" />

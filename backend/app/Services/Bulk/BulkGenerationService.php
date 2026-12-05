@@ -106,9 +106,12 @@ class BulkGenerationService
                 'status' => 'pending',
                 'generation_settings' => [
                     'tone' => $data['tone'] ?? 'professional',
-                    'target_word_count' => (int) ($data['target_word_count'] ?? 1500),
+                    'target_word_count' => (int) ($data['target_word_count'] ?? 1400),
+                    'length_tier' => $data['length_tier'] ?? 'auto',
                     'include_images' => (bool) ($data['include_images'] ?? true),
                     'auto_publish' => (bool) ($data['auto_publish'] ?? false),
+                    'auto_internal_links' => (bool) ($data['auto_internal_links'] ?? true),
+                    'publish_mode' => $data['publish_mode'] ?? ($data['auto_publish'] ?? false ? 'publish' : 'draft'),
                     'unit_cost' => $unitCost,
                     'delay_seconds' => (int) ($data['delay_seconds'] ?? 2),
                     'items' => $items,
@@ -197,6 +200,28 @@ class BulkGenerationService
                     $keywordModel->update(['status' => KeywordStatus::PROCESSING]);
                 }
 
+                $targetWordCount = (int) ($settings['target_word_count'] ?? 1400);
+                if ($targetWordCount <= 0) {
+                    $targetWordCount = 1400; // Mặc định tối ưu SEO & tiết kiệm chi phí Token
+                }
+
+                $publishMode = (string) ($settings['publish_mode'] ?? ($settings['auto_publish'] ?? false ? 'publish' : 'draft'));
+                $articleStatus = ArticleStatus::DRAFT;
+                $scheduledAt = null;
+                $wpStatus = 'draft';
+
+                if ($publishMode === 'publish') {
+                    $articleStatus = ArticleStatus::APPROVED;
+                    $wpStatus = 'publish';
+                } elseif ($publishMode === 'scheduled') {
+                    $articleStatus = ArticleStatus::APPROVED;
+                    $wpStatus = 'future';
+                    // Phân bổ giãn cách Cadence chuẩn: 2 bài/ngày vào khung giờ 8h và 14h
+                    $dayOffset = (int) floor($idx / 2) + 1;
+                    $hour = ($idx % 2 === 0) ? 8 : 14;
+                    $scheduledAt = now()->addDays($dayOffset)->setTime($hour, 0, 0);
+                }
+
                 // Khởi tạo bài viết
                 $article = Article::create([
                     'tenant_id' => $tenantId,
@@ -209,10 +234,22 @@ class BulkGenerationService
                     'title' => 'Bài viết: '.trim((string) $item['keyword']),
                     'slug' => Str::slug($item['keyword']).'-'.Str::random(5),
                     'focus_keyword' => $item['keyword'],
-                    'word_count' => (int) ($settings['target_word_count'] ?? 1500),
-                    'status' => ArticleStatus::DRAFT,
+                    'word_count' => $targetWordCount,
+                    'status' => $articleStatus,
+                    'wp_status' => $wpStatus,
+                    'scheduled_publish_at' => $scheduledAt,
+                    'media_plan' => [
+                        'length_tier' => $settings['length_tier'] ?? 'auto',
+                        'auto_internal_links' => (bool) ($settings['auto_internal_links'] ?? true),
+                        'include_images' => (bool) ($settings['include_images'] ?? true),
+                        'tone' => $settings['tone'] ?? 'professional',
+                    ],
                     'content' => '<h1>'.htmlspecialchars((string) $item['keyword'], ENT_QUOTES, 'UTF-8').'</h1><p>Nội dung đang được khởi tạo hàng loạt bởi AI Content Pipeline...</p>',
                 ]);
+
+                if (in_array($publishMode, ['publish', 'scheduled'], true) && $article->wordpress_site_id) {
+                    \App\Jobs\Publishing\PublishToWordPressJob::dispatch($article->id, $article->wordpress_site_id);
+                }
 
                 // Quyết toán trừ credit thành công từ phần đã giữ trước
                 $this->creditLedger->deductCredits(

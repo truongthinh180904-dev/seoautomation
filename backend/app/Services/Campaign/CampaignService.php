@@ -102,6 +102,14 @@ class CampaignService
             $lockedCampaign = $this->setStatus($lockedCampaign, CampaignStatus::PROCESSING);
 
             if ($pendingKeywords->isNotEmpty()) {
+                // Tách các từ khóa cần dispatch ngay (scheduled_at is null hoặc <= now())
+                // Các từ khóa có lịch tương lai (scheduled_at > now()) giữ nguyên status = PENDING để Scheduler (JobDispatcherService) quét tự động khi đến hạn
+                $immediateKeywords = $pendingKeywords->filter(function ($kw) {
+                    return $kw->scheduled_at === null || $kw->scheduled_at <= now();
+                });
+
+                $immediateIds = $immediateKeywords->pluck('id')->toArray();
+
                 $batchTask = $this->taskService->createTask([
                     'workspace_id' => $lockedCampaign->workspace_id,
                     'campaign_id' => $lockedCampaign->id,
@@ -112,18 +120,23 @@ class CampaignService
                     'payload' => [
                         'campaign_id' => $lockedCampaign->id,
                         'keyword_count' => count($keywordIds),
+                        'immediate_count' => count($immediateIds),
+                        'scheduled_future_count' => count($keywordIds) - count($immediateIds),
                         'keyword_ids' => $keywordIds,
+                        'immediate_ids' => $immediateIds,
                     ],
                 ]);
                 $this->taskService->startTask($batchTask, 'dispatching');
 
-                foreach (array_chunk($keywordIds, 10) as $chunk) {
-                    ProcessKeywordBatchJob::dispatch($chunk)->onQueue('imports');
-                }
+                if (! empty($immediateIds)) {
+                    foreach (array_chunk($immediateIds, 10) as $chunk) {
+                        ProcessKeywordBatchJob::dispatch($chunk)->onQueue('imports');
+                    }
 
-                $lockedCampaign->keywords()
-                    ->whereIn('id', $keywordIds)
-                    ->update(['status' => KeywordStatus::PROCESSING]);
+                    $lockedCampaign->keywords()
+                        ->whereIn('id', $immediateIds)
+                        ->update(['status' => KeywordStatus::PROCESSING]);
+                }
             }
 
             return $lockedCampaign->fresh(['wordpressSite:id,name,url', 'creator:id,name']);

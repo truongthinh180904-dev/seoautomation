@@ -23,6 +23,8 @@ import {
   Award,
   Compass,
   Briefcase,
+  Target,
+  PenTool,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -55,6 +57,8 @@ import {
   useInjectBrandContext,
   useValidateTabooWords,
 } from '@/hooks/useBrandKnowledge';
+import { QuickOnboardingScannerModal } from '@/components/features/brand/QuickOnboardingScannerModal';
+import { StyleCloningModal } from '@/components/features/brand/StyleCloningModal';
 
 interface WebsiteOption {
   id: number;
@@ -90,6 +94,8 @@ export default function BrandKnowledgePage() {
 
   // Dialog & Modal States
   const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
+  const [isQuickScanOpen, setIsQuickScanOpen] = useState<boolean>(false);
+  const [isStyleCloneOpen, setIsStyleCloneOpen] = useState<boolean>(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [isCopied, setIsCopied] = useState<boolean>(false);
 
@@ -606,7 +612,23 @@ export default function BrandKnowledgePage() {
             Khai báo hồ sơ doanh nghiệp, chứng thực chuyên môn E-E-A-T, định hướng thương hiệu và Industry Profile đa ngành cho AI Content Engine.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setIsQuickScanOpen(true)}
+            className="gap-2 border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100 rounded-xl text-xs font-semibold"
+          >
+            <Sparkles className="h-4 w-4" />
+            Quét Web Tạo Nhanh
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setIsStyleCloneOpen(true)}
+            className="gap-2 border-violet-200 bg-violet-50/70 text-violet-700 hover:bg-violet-100 rounded-xl text-xs font-semibold"
+          >
+            <PenTool className="h-4 w-4" />
+            Copy Văn Phong
+          </Button>
           <Button onClick={openCreateDialog} className="gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs">
             <Plus className="h-4 w-4" />
             Thêm Hồ sơ Doanh nghiệp
@@ -1022,52 +1044,72 @@ export default function BrandKnowledgePage() {
 
       {/* Modal Dialog: Khai báo / Chỉnh sửa Hồ sơ Doanh nghiệp (Phần I: 3.1 - 3.5) */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>
-              {editingId ? 'Chỉnh sửa Hồ sơ Doanh nghiệp & Thương hiệu' : 'Khai báo Hồ sơ Doanh nghiệp mới'}
-            </DialogTitle>
-            <DialogDescription>
-              Thông tin doanh nghiệp được lưu trữ và tái sử dụng cho những lần viết bài tiếp theo. AI tuyệt đối không tự suy diễn thông tin chưa được xác minh.
-            </DialogDescription>
+        <DialogContent className="max-h-[90vh] overflow-y-auto w-[96vw] sm:max-w-4xl lg:max-w-5xl rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200/80 bg-white">
+          <DialogHeader className="space-y-1.5 pb-2 border-b border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                <Building2 className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-base sm:text-lg font-bold text-slate-900">
+                  {editingId ? 'Chỉnh sửa Hồ sơ Doanh nghiệp & Thương hiệu' : 'Khai báo Hồ sơ Doanh nghiệp mới'}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-500">
+                  Thông tin doanh nghiệp được lưu trữ và tái sử dụng cho các lần viết bài tiếp theo. AI tuyệt đối không tự suy diễn thông tin chưa được xác minh.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <Tabs value={dialogTab} onValueChange={(v) => setDialogTab(v as 'basic' | 'operations' | 'eeat' | 'brand')}>
-            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
-              <TabsTrigger value="basic" className="gap-1.5 text-xs">
-                <Building2 className="h-3.5 w-3.5" />
-                1. Cơ bản &amp; Ngành nghề
+          <Tabs value={dialogTab} onValueChange={(v) => setDialogTab(v as 'basic' | 'operations' | 'eeat' | 'brand')} className="w-full">
+            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto p-1.5 gap-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/70">
+              <TabsTrigger
+                value="basic"
+                className="h-10 px-2.5 py-2 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-xs transition-all text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                <Building2 className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                <span className="truncate">1. Cơ bản &amp; Ngành nghề</span>
               </TabsTrigger>
-              <TabsTrigger value="operations" className="gap-1.5 text-xs">
-                <Briefcase className="h-3.5 w-3.5" />
-                2. Hoạt động &amp; Sản phẩm
+              <TabsTrigger
+                value="operations"
+                className="h-10 px-2.5 py-2 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-xs transition-all text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                <Briefcase className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                <span className="truncate">2. Hoạt động &amp; Sản phẩm</span>
               </TabsTrigger>
-              <TabsTrigger value="eeat" className="gap-1.5 text-xs">
-                <Award className="h-3.5 w-3.5" />
-                3. Chuyên môn E-E-A-T
+              <TabsTrigger
+                value="eeat"
+                className="h-10 px-2.5 py-2 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 data-[state=active]:bg-white data-[state=active]:text-amber-700 data-[state=active]:shadow-xs transition-all text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                <Award className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <span className="truncate">3. Chuyên môn E-E-A-T</span>
               </TabsTrigger>
-              <TabsTrigger value="brand" className="gap-1.5 text-xs">
-                <Compass className="h-3.5 w-3.5" />
-                4. Định hướng &amp; Từ cấm
+              <TabsTrigger
+                value="brand"
+                className="h-10 px-2.5 py-2 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-xs transition-all text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                <Compass className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span className="truncate">4. Định hướng &amp; Từ cấm</span>
               </TabsTrigger>
             </TabsList>
 
             {/* 3.1 & 3.5: THÔNG TIN CƠ BẢN & INDUSTRY PROFILE */}
             <TabsContent value="basic" className="mt-4 space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">
+                  <label className="text-xs font-semibold text-slate-700">
                     Tên thương hiệu (Brand Name) <span className="text-destructive">*</span>
                   </label>
                   <Input
                     placeholder="Ví dụ: Aura Dental, NovaTech SaaS, Luật Minh Khuê..."
                     value={formData.brand_name}
                     onChange={(e) => setFormData({ ...formData, brand_name: e.target.value })}
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Tên pháp nhân / Tên doanh nghiệp</label>
+                  <label className="text-xs font-semibold text-slate-700">Tên pháp nhân / Tên doanh nghiệp</label>
                   <Input
                     placeholder="Ví dụ: Công ty Cổ phần Công nghệ..."
                     value={formData.business_profile.company_name || ''}
@@ -1077,13 +1119,14 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, company_name: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Website chính thức</label>
+                  <label className="text-xs font-semibold text-slate-700">Website chính thức</label>
                   <Input
                     placeholder="https://example.com"
                     value={formData.business_profile.website_url || ''}
@@ -1093,15 +1136,16 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, website_url: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Mô hình doanh nghiệp</label>
+                  <label className="text-xs font-semibold text-slate-700">Mô hình doanh nghiệp</label>
                   <select
                     value={formData.business_model}
                     onChange={(e) => setFormData({ ...formData, business_model: e.target.value })}
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                    className="h-9.5 w-full rounded-xl border border-input bg-background px-3 py-1.5 text-xs shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   >
                     {BUSINESS_MODEL_OPTIONS.map((m) => (
                       <option key={m.value} value={m.value}>
@@ -1112,7 +1156,7 @@ export default function BrandKnowledgePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Ngôn ngữ nội dung mặc định</label>
+                  <label className="text-xs font-semibold text-slate-700">Ngôn ngữ nội dung mặc định</label>
                   <select
                     value={formData.business_profile.content_language || 'vi'}
                     onChange={(e) =>
@@ -1121,7 +1165,7 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, content_language: e.target.value },
                       })
                     }
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                    className="h-9.5 w-full rounded-xl border border-input bg-background px-3 py-1.5 text-xs shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   >
                     <option value="vi">Tiếng Việt (vi)</option>
                     <option value="en">Tiếng Anh (en)</option>
@@ -1129,9 +1173,9 @@ export default function BrandKnowledgePage() {
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Ngành nghề kinh doanh chính</label>
+                  <label className="text-xs font-semibold text-slate-700">Ngành nghề kinh doanh chính</label>
                   <Input
                     placeholder="Ví dụ: Nha khoa thẩm mỹ, Bất động sản nghỉ dưỡng, Phần mềm CRM..."
                     value={formData.business_profile.primary_industry || ''}
@@ -1141,11 +1185,12 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, primary_industry: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Ngành nghề phụ (nếu có)</label>
+                  <label className="text-xs font-semibold text-slate-700">Ngành nghề phụ (nếu có)</label>
                   <Input
                     placeholder="Ví dụ: Đào tạo nội bộ, Tư vấn chuyển đổi số..."
                     value={formData.business_profile.secondary_industry || ''}
@@ -1155,16 +1200,20 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, secondary_industry: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
               </div>
 
               {/* 3.5: Hồ sơ ngành nghề (Industry Profile) */}
-              <div className="rounded-lg border bg-muted/30 p-3.5 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/50 via-sky-50/30 to-white p-4 space-y-3 shadow-2xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
-                    <span className="text-sm font-semibold">3.5. Hồ sơ ngành nghề (Industry Profile)</span>
-                    <p className="text-xs text-muted-foreground">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-blue-600" />
+                      <span className="text-xs sm:text-sm font-bold text-slate-900">3.5. Hồ sơ ngành nghề (Industry Profile)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
                       Hệ thống tự động phân loại hoặc cho phép chọn cấu hình quy tắc nội dung, YMYL &amp; cấu trúc chuẩn theo ngành.
                     </p>
                   </div>
@@ -1174,12 +1223,12 @@ export default function BrandKnowledgePage() {
                     size="sm"
                     onClick={handleAutoDetectIndustry}
                     disabled={detectIndustryMutation.isPending}
-                    className="h-8 text-xs gap-1.5"
+                    className="h-8.5 text-xs font-semibold gap-1.5 rounded-xl border-blue-200 bg-white text-blue-700 hover:bg-blue-50 shadow-2xs shrink-0"
                   >
                     {detectIndustryMutation.isPending ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Sparkles className="h-3.5 w-3.5 text-primary" />
+                      <Sparkles className="h-3.5 w-3.5 text-blue-600" />
                     )}
                     Tự động nhận diện ngành
                   </Button>
@@ -1188,7 +1237,7 @@ export default function BrandKnowledgePage() {
                 <select
                   value={formData.industry_key}
                   onChange={(e) => setFormData({ ...formData, industry_key: e.target.value })}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                  className="h-9.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 shadow-xs focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 >
                   <option value="">-- Tự động phân loại khi lưu --</option>
                   {industryProfiles.map((ind) => (
@@ -1199,30 +1248,30 @@ export default function BrandKnowledgePage() {
                 </select>
 
                 {activeIndustryProfile && (
-                  <div className="rounded-md border bg-background p-3 text-xs space-y-1.5">
+                  <div className="rounded-xl border border-blue-200/80 bg-white/95 p-3.5 text-xs space-y-2 shadow-2xs">
                     <div className="flex flex-wrap items-center gap-2">
-                      <strong className="text-primary">{activeIndustryProfile.name}</strong>
-                      <Badge variant="outline" className="text-[11px]">
+                      <strong className="text-blue-700 font-bold">{activeIndustryProfile.name}</strong>
+                      <Badge variant="outline" className="text-[10px] bg-blue-50 border-blue-200 text-blue-700 font-semibold">
                         YMYL: {activeIndustryProfile.ymyl_level.toUpperCase()}
                       </Badge>
-                      <Badge variant="outline" className="text-[11px]">
+                      <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-600">
                         Mức xác thực: {activeIndustryProfile.verification_requirement}
                       </Badge>
                     </div>
-                    <p className="text-muted-foreground">
-                      <strong>Quy tắc trọng tâm:</strong> {activeIndustryProfile.content_rules.slice(0, 2).join(' ')}
+                    <p className="text-slate-600 text-[11px] leading-relaxed">
+                      <strong className="text-slate-800">Quy tắc trọng tâm:</strong> {activeIndustryProfile.content_rules.slice(0, 2).join(' ')}
                     </p>
-                    <p className="text-muted-foreground">
-                      <strong>Kiểm soát tuyên bố nhạy cảm:</strong>{' '}
+                    <p className="text-slate-600 text-[11px] leading-relaxed">
+                      <strong className="text-slate-800">Kiểm soát tuyên bố nhạy cảm:</strong>{' '}
                       {activeIndustryProfile.sensitive_claims_to_control.join('; ')}
                     </p>
                   </div>
                 )}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Quốc gia &amp; Thị trường hoạt động</label>
+                  <label className="text-xs font-semibold text-slate-700">Quốc gia &amp; Thị trường hoạt động</label>
                   <Input
                     placeholder="Ví dụ: Việt Nam, Đông Nam Á..."
                     value={formData.business_profile.country_market || ''}
@@ -1232,11 +1281,12 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, country_market: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Địa chỉ &amp; Khu vực phục vụ</label>
+                  <label className="text-xs font-semibold text-slate-700">Địa chỉ &amp; Khu vực phục vụ</label>
                   <Input
                     placeholder="Ví dụ: Quận 1 TP.HCM, Hà Nội & phục vụ trực tuyến toàn quốc"
                     value={formData.business_profile.service_area || ''}
@@ -1246,6 +1296,7 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, service_area: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
               </div>
@@ -1253,12 +1304,12 @@ export default function BrandKnowledgePage() {
 
             {/* 3.2: MÔ TẢ HOẠT ĐỘNG KINH DOANH */}
             <TabsContent value="operations" className="mt-4 space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Giới thiệu doanh nghiệp</label>
+                  <label className="text-xs font-semibold text-slate-700">Giới thiệu doanh nghiệp &amp; Sứ mệnh</label>
                   <Textarea
                     rows={3}
-                    placeholder="Tóm tắt hoạt động cốt lõi, sứ mệnh và quy mô..."
+                    placeholder="Tóm tắt hoạt động cốt lõi, sứ mệnh, giá trị cốt lõi và quy mô doanh nghiệp..."
                     value={formData.business_profile.company_intro || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1266,14 +1317,15 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, company_intro: e.target.value },
                       })
                     }
+                    className="rounded-xl border-slate-200 text-xs sm:text-sm focus:border-blue-500 focus:ring-blue-500/20"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Lịch sử hình thành &amp; cột mốc (đã xác minh)</label>
+                  <label className="text-xs font-semibold text-slate-700">Lịch sử hình thành &amp; Cột mốc thực tế</label>
                   <Textarea
                     rows={3}
-                    placeholder="Năm thành lập, các cột mốc phát triển thực tế..."
+                    placeholder="Năm thành lập, các cột mốc phát triển nổi bật đã được kiểm chứng..."
                     value={formData.business_profile.company_history || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1281,16 +1333,17 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, company_history: e.target.value },
                       })
                     }
+                    className="rounded-xl border-slate-200 text-xs sm:text-sm focus:border-blue-500 focus:ring-blue-500/20"
                   />
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Vấn đề doanh nghiệp giải quyết cho khách hàng</label>
+                  <label className="text-xs font-semibold text-slate-700">Vấn đề doanh nghiệp giải quyết cho khách hàng</label>
                   <Textarea
                     rows={2}
-                    placeholder="Nỗi đau / vấn đề thực tế mà sản phẩm hoặc dịch vụ giải quyết..."
+                    placeholder="Nỗi đau, rào cản hoặc nhu cầu thực tế mà sản phẩm/dịch vụ giải quyết triệt để..."
                     value={formData.business_profile.problems_solved || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1298,14 +1351,15 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, problems_solved: e.target.value },
                       })
                     }
+                    className="rounded-xl border-slate-200 text-xs sm:text-sm focus:border-blue-500 focus:ring-blue-500/20"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Điểm khác biệt so với đối thủ</label>
+                  <label className="text-xs font-semibold text-slate-700">Điểm khác biệt vượt trội so với đối thủ</label>
                   <Textarea
                     rows={2}
-                    placeholder="Điểm khác biệt về công nghệ, quy trình, dịch vụ hậu mãi..."
+                    placeholder="Điểm độc đáo về công nghệ, bằng sáng chế, quy trình, dịch vụ hậu mãi vượt trội..."
                     value={formData.business_profile.competitive_differentiation || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1316,17 +1370,24 @@ export default function BrandKnowledgePage() {
                         },
                       })
                     }
+                    className="rounded-xl border-slate-200 text-xs sm:text-sm focus:border-blue-500 focus:ring-blue-500/20"
                   />
                 </div>
               </div>
 
               {/* Target Personas & USPs */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Đối tượng khách hàng (Personas)</label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                      <Target className="h-3.5 w-3.5 text-blue-600" />
+                      Đối tượng khách hàng mục tiêu (Personas)
+                    </label>
+                    <span className="text-[10px] text-slate-400">{formData.target_personas.length} đối tượng</span>
+                  </div>
                   <div className="flex gap-2">
                     <Input
-                      placeholder="Nhập chân dung khách hàng..."
+                      placeholder="Ví dụ: Chủ phòng khám nha khoa, Bác sĩ trưởng..."
                       value={personaInput}
                       onChange={(e) => setPersonaInput(e.target.value)}
                       onKeyDown={(e) => {
@@ -1335,36 +1396,49 @@ export default function BrandKnowledgePage() {
                           addTag('target_personas', personaInput, setPersonaInput);
                         }
                       }}
+                      className="h-9 rounded-xl text-xs bg-white"
                     />
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="outline"
+                      size="sm"
                       onClick={() => addTag('target_personas', personaInput, setPersonaInput)}
+                      className="h-9 px-3 rounded-xl text-xs font-medium text-slate-700 bg-white shrink-0 hover:bg-slate-100"
                     >
                       Thêm
                     </Button>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {formData.target_personas.map((item, idx) => (
-                      <Badge key={idx} variant="outline" className="gap-1 pr-1 text-xs">
-                        {item}
-                        <button
-                          type="button"
-                          onClick={() => removeTag('target_personas', idx)}
-                          className="ml-1 rounded-full p-0.5 hover:bg-muted"
-                        >
-                          ×
-                        </button>
-                      </Badge>
-                    ))}
+                  <div className="flex flex-wrap gap-1.5 pt-0.5 min-h-[28px]">
+                    {formData.target_personas.length === 0 ? (
+                      <span className="text-[11px] text-slate-400 italic">Chưa thêm đối tượng mục tiêu</span>
+                    ) : (
+                      formData.target_personas.map((item, idx) => (
+                        <Badge key={idx} variant="outline" className="gap-1.5 py-1 px-2.5 rounded-lg text-xs bg-white border-slate-200 font-medium text-slate-700 shadow-2xs">
+                          {item}
+                          <button
+                            type="button"
+                            onClick={() => removeTag('target_personas', idx)}
+                            className="ml-0.5 rounded-full p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                          >
+                            ×
+                          </button>
+                        </Badge>
+                      ))
+                    )}
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Lợi thế cạnh tranh (USPs)</label>
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                      Lợi thế cạnh tranh độc nhất (USPs)
+                    </label>
+                    <span className="text-[10px] text-slate-400">{formData.unique_selling_points.length} USPs</span>
+                  </div>
                   <div className="flex gap-2">
                     <Input
-                      placeholder="Nhập USP nổi bật..."
+                      placeholder="Ví dụ: Bảo hành trọn đời, Độc quyền công nghệ AI..."
                       value={uspInput}
                       onChange={(e) => setUspInput(e.target.value)}
                       onKeyDown={(e) => {
@@ -1373,93 +1447,126 @@ export default function BrandKnowledgePage() {
                           addTag('unique_selling_points', uspInput, setUspInput);
                         }
                       }}
+                      className="h-9 rounded-xl text-xs bg-white"
                     />
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="outline"
+                      size="sm"
                       onClick={() => addTag('unique_selling_points', uspInput, setUspInput)}
+                      className="h-9 px-3 rounded-xl text-xs font-medium text-slate-700 bg-white shrink-0 hover:bg-slate-100"
                     >
                       Thêm
                     </Button>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {formData.unique_selling_points.map((item, idx) => (
-                      <Badge
-                        key={idx}
-                        variant="secondary"
-                        className="gap-1 pr-1 text-xs bg-emerald-50 text-emerald-800 border-emerald-200"
-                      >
-                        {item}
-                        <button
-                          type="button"
-                          onClick={() => removeTag('unique_selling_points', idx)}
-                          className="ml-1 rounded-full p-0.5 hover:bg-emerald-200"
+                  <div className="flex flex-wrap gap-1.5 pt-0.5 min-h-[28px]">
+                    {formData.unique_selling_points.length === 0 ? (
+                      <span className="text-[11px] text-slate-400 italic">Chưa thêm USP nào</span>
+                    ) : (
+                      formData.unique_selling_points.map((item, idx) => (
+                        <Badge
+                          key={idx}
+                          variant="secondary"
+                          className="gap-1.5 py-1 px-2.5 rounded-lg text-xs bg-emerald-50 text-emerald-800 border border-emerald-200/80 font-medium shadow-2xs"
                         >
-                          ×
-                        </button>
-                      </Badge>
-                    ))}
+                          ✓ {item}
+                          <button
+                            type="button"
+                            onClick={() => removeTag('unique_selling_points', idx)}
+                            className="ml-0.5 rounded-full p-0.5 text-emerald-600 hover:text-rose-600 hover:bg-rose-100/60"
+                          >
+                            ×
+                          </button>
+                        </Badge>
+                      ))
+                    )}
                   </div>
                 </div>
               </div>
 
               {/* Product Catalog */}
-              <div className="space-y-2 rounded-lg border p-3">
-                <div className="flex items-center gap-2">
-                  <Package className="h-4 w-4 text-primary" />
-                  <span className="text-sm font-medium">Danh mục Sản phẩm &amp; Dịch vụ</span>
+              <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-100/80 text-blue-700">
+                      <Package className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900">Danh mục Sản phẩm &amp; Dịch vụ trọng tâm</h4>
+                      <p className="text-[11px] text-slate-500">AI sẽ tự động lồng ghép sản phẩm và link phù hợp vào bài viết</p>
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="text-xs bg-white">
+                    {formData.product_catalog.length} sản phẩm
+                  </Badge>
                 </div>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  <Input
-                    placeholder="Tên sản phẩm / dịch vụ *"
-                    value={newProdName}
-                    onChange={(e) => setNewProdName(e.target.value)}
-                    className="text-xs"
-                  />
-                  <Input
-                    placeholder="Mô tả / Lợi ích chính"
-                    value={newProdDesc}
-                    onChange={(e) => setNewProdDesc(e.target.value)}
-                    className="text-xs"
-                  />
-                  <div className="flex gap-1.5">
+
+                <div className="grid gap-2.5 sm:grid-cols-12 bg-white p-3 rounded-xl border border-slate-200/70 shadow-2xs">
+                  <div className="sm:col-span-4">
                     <Input
-                      placeholder="Link URL đích"
+                      placeholder="Tên sản phẩm / dịch vụ *"
+                      value={newProdName}
+                      onChange={(e) => setNewProdName(e.target.value)}
+                      className="h-9 rounded-xl text-xs"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <Input
+                      placeholder="Mô tả ngắn / Lợi ích chính"
+                      value={newProdDesc}
+                      onChange={(e) => setNewProdDesc(e.target.value)}
+                      className="h-9 rounded-xl text-xs"
+                    />
+                  </div>
+                  <div className="sm:col-span-4 flex gap-2">
+                    <Input
+                      placeholder="URL đích (https://...)"
                       value={newProdUrl}
                       onChange={(e) => setNewProdUrl(e.target.value)}
-                      className="text-xs"
+                      className="h-9 rounded-xl text-xs"
                     />
-                    <Button type="button" size="sm" onClick={addProduct} className="text-xs px-3">
-                      +
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={addProduct}
+                      className="h-9 px-4 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shrink-0 shadow-2xs"
+                    >
+                      Thêm
                     </Button>
                   </div>
                 </div>
 
                 {formData.product_catalog.length > 0 && (
-                  <div className="mt-2 space-y-1.5 overflow-x-auto">
+                  <div className="space-y-2 pt-1 max-h-48 overflow-y-auto">
                     {formData.product_catalog.map((prod, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between rounded-md bg-muted/50 px-2.5 py-1.5 text-xs"
+                        className="flex items-center justify-between rounded-xl bg-white border border-slate-200/70 px-3.5 py-2.5 text-xs shadow-2xs hover:border-slate-300 transition-colors"
                       >
-                        <div className="flex items-center gap-2">
-                          <strong className="text-foreground">{prod.name}</strong>
-                          {prod.description && <span className="text-muted-foreground">- {prod.description}</span>}
+                        <div className="flex items-center gap-3 overflow-hidden">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
+                            {idx + 1}
+                          </span>
+                          <div className="truncate">
+                            <span className="font-semibold text-slate-900 mr-2">{prod.name}</span>
+                            {prod.description && <span className="text-slate-500 text-[11px]">- {prod.description}</span>}
+                          </div>
                           {prod.url && (
                             <a
                               href={prod.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="flex items-center gap-0.5 text-primary hover:underline"
+                              className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 hover:underline shrink-0 text-[11px] font-medium"
                             >
                               <ExternalLink className="h-3 w-3" />
+                              Link
                             </a>
                           )}
                         </div>
                         <button
                           type="button"
                           onClick={() => removeProduct(idx)}
-                          className="text-destructive hover:underline"
+                          className="text-slate-400 hover:text-rose-600 text-xs font-medium px-2 py-1 rounded-md hover:bg-rose-50 transition-colors"
                         >
                           Xóa
                         </button>
@@ -1469,11 +1576,11 @@ export default function BrandKnowledgePage() {
                 )}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Chính sách bán hàng / báo giá</label>
+                  <label className="text-xs font-semibold text-slate-700">Chính sách bán hàng / Báo giá</label>
                   <Input
-                    placeholder="Ví dụ: Miễn phí dùng thử 14 ngày..."
+                    placeholder="Ví dụ: Miễn phí dùng thử 14 ngày, giá từ 199k..."
                     value={formData.business_profile.sales_policy || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1481,12 +1588,13 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, sales_policy: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Chính sách bảo hành / cam kết</label>
+                  <label className="text-xs font-semibold text-slate-700">Chính sách bảo hành / Cam kết</label>
                   <Input
-                    placeholder="Ví dụ: Bảo hành chính hãng 5 năm..."
+                    placeholder="Ví dụ: Bảo hành chính hãng 5 năm, hoàn tiền 100%..."
                     value={formData.business_profile.warranty_policy || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1494,12 +1602,13 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, warranty_policy: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Thông tin liên hệ chính thức</label>
+                  <label className="text-xs font-semibold text-slate-700">Thông tin liên hệ chính thức</label>
                   <Input
-                    placeholder="Hotline, Email, Địa chỉ văn phòng..."
+                    placeholder="Hotline, Email CSKH, Địa chỉ trụ sở chính..."
                     value={formData.business_profile.contact_info || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1507,6 +1616,7 @@ export default function BrandKnowledgePage() {
                         business_profile: { ...formData.business_profile, contact_info: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
               </div>
@@ -1514,37 +1624,57 @@ export default function BrandKnowledgePage() {
 
             {/* 3.3: THÔNG TIN CHUYÊN MÔN VÀ ĐỘ TIN CẬY (E-E-A-T TIER A VERIFIED DATA) */}
             <TabsContent value="eeat" className="mt-4 space-y-4">
-              <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-200">
-                <strong>Nguyên tắc E-E-A-T &amp; Chống Hallucination:</strong> Hệ thống chỉ sử dụng các thông tin chuyên gia, bằng cấp, giấy phép và giải thưởng đã được bạn khai báo tại đây (Dữ liệu hạng A). Nếu để trống, AI sẽ tuyệt đối không tự bịa đặt tên chuyên gia hay chứng chỉ giả.
+              <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50/70 via-orange-50/30 to-white p-4 shadow-2xs">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                    <ShieldCheck className="h-4.5 w-4.5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-bold text-amber-900">
+                      Nguyên tắc Dữ liệu Xác thực E-E-A-T (Chống Bịa đặt / Anti-Hallucination)
+                    </h4>
+                    <p className="text-[11px] leading-relaxed text-amber-800/90 mt-0.5">
+                      Hệ thống chỉ sử dụng các thông tin chuyên gia, bằng cấp, giấy phép và giải thưởng thực tế đã được bạn khai báo tại đây (Dữ liệu hạng A). Nếu để trống, AI sẽ <strong>tuyệt đối không tự suy diễn hoặc bịa đặt</strong> tên chuyên gia, số giấy phép hay chứng chỉ giả mạo.
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Đội ngũ chuyên gia (Mỗi dòng 1 người + chức danh)</label>
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-700">Đội ngũ chuyên gia &amp; Cố vấn</label>
+                    <span className="text-[10px] text-slate-400">1 người + chức danh / dòng</span>
+                  </div>
                   <Textarea
                     rows={3}
-                    placeholder={"Ví dụ:\nBS.CKI Nguyễn Văn A - Giám đốc chuyên môn\nLuật sư Trần Thị B - Đoàn Luật sư TP.HCM"}
+                    placeholder={"Ví dụ:\nBS.CKI Nguyễn Văn A - Giám đốc chuyên môn (15 năm kinh nghiệm)\nThS. Luật sư Trần Thị B - Đoàn Luật sư TP.HCM"}
                     value={expertTeamText}
                     onChange={(e) => setExpertTeamText(e.target.value)}
+                    className="rounded-xl border-slate-200 text-xs sm:text-sm focus:border-amber-500 focus:ring-amber-500/20"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Bằng cấp, chứng chỉ đã xác minh (Mỗi dòng 1 mục)</label>
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-700">Bằng cấp &amp; Chứng chỉ đã xác minh</label>
+                    <span className="text-[10px] text-slate-400">1 bằng cấp / dòng</span>
+                  </div>
                   <Textarea
                     rows={3}
-                    placeholder={"Ví dụ:\nChứng nhận ISO 27001:2022\nChứng chỉ hành nghề số 01234/BYT-CCHN"}
+                    placeholder={"Ví dụ:\nChứng nhận ISO 27001:2022 về An toàn thông tin\nChứng chỉ hành nghề số 01234/BYT-CCHN\nChứng chỉ Master Scrum Alliance"}
                     value={qualificationsText}
                     onChange={(e) => setQualificationsText(e.target.value)}
+                    className="rounded-xl border-slate-200 text-xs sm:text-sm focus:border-amber-500 focus:ring-amber-500/20"
                   />
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Giấy phép hoạt động (nếu ngành nghề yêu cầu)</label>
+                  <label className="text-xs font-semibold text-slate-700">Giấy phép hoạt động &amp; Pháp lý (nếu có)</label>
                   <Input
-                    placeholder="Số giấy phép hoạt động / ĐKKD..."
+                    placeholder="Ví dụ: Giấy phép hoạt động khám chữa bệnh số 123/BYT-GPHĐ..."
                     value={formData.eeat_credentials.operating_license || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1552,13 +1682,14 @@ export default function BrandKnowledgePage() {
                         eeat_credentials: { ...formData.eeat_credentials, operating_license: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Người chịu trách nhiệm kiểm duyệt nội dung</label>
+                  <label className="text-xs font-semibold text-slate-700">Người chịu trách nhiệm kiểm duyệt nội dung</label>
                   <Input
-                    placeholder="Ví dụ: Ban Biên Tập Chuyên Môn / Hội đồng Y khoa..."
+                    placeholder="Ví dụ: Hội đồng Cố vấn Y khoa / Ban Biên tập Kỹ thuật..."
                     value={formData.eeat_credentials.content_reviewer || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1566,38 +1697,51 @@ export default function BrandKnowledgePage() {
                         eeat_credentials: { ...formData.eeat_credentials, content_reviewer: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Thành tựu &amp; Giải thưởng (Mỗi dòng 1 mục)</label>
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-700">Thành tựu &amp; Giải thưởng</label>
+                    <span className="text-[10px] text-slate-400">1 giải thưởng / dòng</span>
+                  </div>
                   <Textarea
                     rows={3}
-                    placeholder="Giải thưởng Sao Khuê 2025..."
+                    placeholder="Ví dụ:\nGiải thưởng Sao Khuê 2024\nTop 10 Thương hiệu Dịch vụ Tiêu biểu"
                     value={achievementsText}
                     onChange={(e) => setAchievementsText(e.target.value)}
+                    className="rounded-xl border-slate-200 text-xs sm:text-sm focus:border-amber-500 focus:ring-amber-500/20"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Đối tác &amp; Chứng nhận (Mỗi dòng 1 mục)</label>
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-700">Đối tác &amp; Hợp tác chiến lược</label>
+                    <span className="text-[10px] text-slate-400">1 đối tác / dòng</span>
+                  </div>
                   <Textarea
                     rows={3}
-                    placeholder="Đối tác chiến lược của Straumann / Google Cloud Partner..."
+                    placeholder="Ví dụ:\nĐối tác Vàng Microsoft\nĐối tác chiến lược Viện Nghiên cứu Răng Hàm Mặt"
                     value={partnersText}
                     onChange={(e) => setPartnersText(e.target.value)}
+                    className="rounded-xl border-slate-200 text-xs sm:text-sm focus:border-amber-500 focus:ring-amber-500/20"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Nguồn tài liệu chuyên môn tham chiếu</label>
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-700">Nguồn tài liệu chuyên môn tham chiếu</label>
+                    <span className="text-[10px] text-slate-400">1 nguồn / dòng</span>
+                  </div>
                   <Textarea
                     rows={3}
-                    placeholder="Bộ Y tế, Bộ Luật Dân sự 2015, Google Search Central..."
+                    placeholder="Ví dụ:\nBộ Y tế Việt Nam\nGoogle Search Central Documentation\nPubMed / WHO"
                     value={referencesText}
                     onChange={(e) => setReferencesText(e.target.value)}
+                    className="rounded-xl border-slate-200 text-xs sm:text-sm focus:border-amber-500 focus:ring-amber-500/20"
                   />
                 </div>
               </div>
@@ -1605,31 +1749,57 @@ export default function BrandKnowledgePage() {
 
             {/* 3.4: ĐỊNH HƯỚNG THƯƠNG HIỆU & TỪ VỰNG */}
             <TabsContent value="brand" className="mt-4 space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium">Giọng văn thương hiệu (Tone of Voice)</label>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Giọng văn thương hiệu (Tone of Voice) <span className="text-destructive">*</span>
+                  </label>
+                  <span className="text-[11px] text-slate-500">Định hình phong thái truyền tải trong mọi bài viết</span>
+                </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {TONE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, tone_of_voice: opt.value })}
-                      className={`rounded-md border p-2 text-left text-xs transition-all ${
-                        formData.tone_of_voice === opt.value
-                          ? 'border-primary bg-primary/10 font-semibold text-primary'
-                          : 'border-input hover:bg-accent'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                  {TONE_OPTIONS.map((opt) => {
+                    const isSelected = formData.tone_of_voice === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, tone_of_voice: opt.value })}
+                        className={`group relative flex flex-col items-start p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          isSelected
+                            ? 'border-blue-500 bg-blue-50/70 text-blue-900 shadow-xs ring-1 ring-blue-400/40'
+                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80 text-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className={`text-xs font-bold ${isSelected ? 'text-blue-700' : 'text-slate-800'}`}>
+                            {opt.label}
+                          </span>
+                          {isSelected && (
+                            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-[10px] text-white">
+                              ✓
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-500 mt-1 line-clamp-1">
+                          {opt.value === 'professional' && 'Chuyên nghiệp, chính xác, tin cậy'}
+                          {opt.value === 'friendly' && 'Gần gũi, ấm áp, thấu cảm'}
+                          {opt.value === 'authoritative' && 'Uy quyền, chuyên sâu, học thuật'}
+                          {opt.value === 'casual' && 'Tự nhiên, trò chuyện, thoải mái'}
+                          {opt.value === 'inspirational' && 'Truyền cảm hứng, tạo động lực'}
+                          {opt.value === 'humorous' && 'Dí dỏm, thú vị, cuốn hút'}
+                          {opt.value === 'technical' && 'Chuẩn xác kỹ thuật, chi tiết'}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Phong cách viết &amp; Định vị thương hiệu</label>
+                  <label className="text-xs font-semibold text-slate-700">Phong cách viết chi tiết</label>
                   <Input
-                    placeholder="Ví dụ: Chuyên gia tận tâm, giải thích khoa học dễ hiểu"
+                    placeholder="Ví dụ: Chuyên gia tận tâm, phân tích logic, dẫn chứng rõ ràng..."
                     value={formData.brand_orientation.writing_style || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1637,13 +1807,14 @@ export default function BrandKnowledgePage() {
                         brand_orientation: { ...formData.brand_orientation, writing_style: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Cách xưng hô chuẩn</label>
+                  <label className="text-xs font-semibold text-slate-700">Cách xưng hô chuẩn trong bài</label>
                   <Input
-                    placeholder="Ví dụ: Xưng tên thương hiệu - gọi Bạn hoặc Quý khách hàng"
+                    placeholder="Ví dụ: Xưng 'Aura Dental' / 'Chúng tôi' - Gọi 'Bạn' hoặc 'Quý khách'..."
                     value={formData.brand_orientation.pronouns_addressing || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1651,15 +1822,16 @@ export default function BrandKnowledgePage() {
                         brand_orientation: { ...formData.brand_orientation, pronouns_addressing: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Khẩu hiệu / Định vị thương hiệu (Tagline)</label>
+                  <label className="text-xs font-semibold text-slate-700">Khẩu hiệu / Tagline định vị thương hiệu</label>
                   <Input
-                    placeholder="Ví dụ: Giải pháp quản trị doanh nghiệp toàn diện"
+                    placeholder="Ví dụ: Đồng hành kiến tạo nụ cười hoàn mỹ"
                     value={formData.tagline}
                     onChange={(e) =>
                       setFormData({
@@ -1668,13 +1840,14 @@ export default function BrandKnowledgePage() {
                         brand_orientation: { ...formData.brand_orientation, brand_positioning: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">CTA ưu tiên (Lời kêu gọi hành động)</label>
+                  <label className="text-xs font-semibold text-slate-700">Lời kêu gọi hành động (CTA) ưu tiên</label>
                   <Input
-                    placeholder="Ví dụ: Đăng ký dùng thử miễn phí / Đặt lịch tư vấn 1-1"
+                    placeholder="Ví dụ: Đăng ký tư vấn miễn phí ngay hôm nay / Nhận ưu đãi 30%..."
                     value={formData.brand_orientation.priority_cta || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1682,20 +1855,24 @@ export default function BrandKnowledgePage() {
                         brand_orientation: { ...formData.brand_orientation, priority_cta: e.target.value },
                       })
                     }
+                    className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
               </div>
 
               {/* Taboo Words & Preferred Terms */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium text-destructive flex items-center gap-1">
-                    <ShieldAlert className="h-4 w-4" />
-                    Từ ngữ không được sử dụng (Taboo Words)
-                  </label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl border border-rose-200/80 bg-rose-50/40 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-rose-800 flex items-center gap-1.5">
+                      <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
+                      Từ ngữ cấm kỵ (Taboo Words)
+                    </label>
+                    <span className="text-[10px] text-rose-600 font-semibold">{formData.taboo_words.length} từ cấm</span>
+                  </div>
                   <div className="flex gap-2">
                     <Input
-                      placeholder="Ví dụ: cam kết khỏi 100%, rẻ nhất thị trường..."
+                      placeholder="Ví dụ: cam kết 100%, rẻ nhất, chữa khỏi hoàn toàn..."
                       value={tabooInput}
                       onChange={(e) => setTabooInput(e.target.value)}
                       onKeyDown={(e) => {
@@ -1704,39 +1881,49 @@ export default function BrandKnowledgePage() {
                           addTag('taboo_words', tabooInput, setTabooInput);
                         }
                       }}
+                      className="h-9 rounded-xl text-xs bg-white border-rose-200"
                     />
                     <Button
                       type="button"
                       variant="outline"
+                      size="sm"
                       onClick={() => addTag('taboo_words', tabooInput, setTabooInput)}
+                      className="h-9 px-3 rounded-xl text-xs font-semibold text-rose-700 border-rose-200 bg-white hover:bg-rose-100/60 shrink-0"
                     >
                       Thêm
                     </Button>
                   </div>
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {formData.taboo_words.map((item, idx) => (
-                      <Badge key={idx} variant="destructive" className="gap-1 pr-1 text-xs">
-                        {item}
-                        <button
-                          type="button"
-                          onClick={() => removeTag('taboo_words', idx)}
-                          className="ml-1 rounded-full p-0.5 hover:bg-destructive/80"
-                        >
-                          ×
-                        </button>
-                      </Badge>
-                    ))}
+                  <div className="flex flex-wrap gap-1.5 pt-0.5 min-h-[28px]">
+                    {formData.taboo_words.length === 0 ? (
+                      <span className="text-[11px] text-slate-400 italic">Chưa khai báo từ cấm</span>
+                    ) : (
+                      formData.taboo_words.map((item, idx) => (
+                        <Badge key={idx} variant="destructive" className="gap-1.5 py-1 px-2.5 rounded-lg text-xs bg-rose-600 text-white shadow-2xs">
+                          {item}
+                          <button
+                            type="button"
+                            onClick={() => removeTag('taboo_words', idx)}
+                            className="ml-0.5 rounded-full p-0.5 hover:bg-rose-700"
+                          >
+                            ×
+                          </button>
+                        </Badge>
+                      ))
+                    )}
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium text-primary flex items-center gap-1">
-                    <ShieldCheck className="h-4 w-4" />
-                    Từ ngữ nên sử dụng (Preferred Terms)
-                  </label>
+                <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-emerald-800 flex items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                      Thuật ngữ khuyến khích dùng (Preferred Terms)
+                    </label>
+                    <span className="text-[10px] text-emerald-700 font-semibold">{formData.preferred_terms.length} từ</span>
+                  </div>
                   <div className="flex gap-2">
                     <Input
-                      placeholder="Thuật ngữ chuẩn của thương hiệu..."
+                      placeholder="Ví dụ: chuẩn y khoa, cá nhân hóa, tối ưu hóa..."
                       value={preferredInput}
                       onChange={(e) => setPreferredInput(e.target.value)}
                       onKeyDown={(e) => {
@@ -1745,73 +1932,104 @@ export default function BrandKnowledgePage() {
                           addTag('preferred_terms', preferredInput, setPreferredInput);
                         }
                       }}
+                      className="h-9 rounded-xl text-xs bg-white border-emerald-200"
                     />
                     <Button
                       type="button"
                       variant="outline"
+                      size="sm"
                       onClick={() => addTag('preferred_terms', preferredInput, setPreferredInput)}
+                      className="h-9 px-3 rounded-xl text-xs font-semibold text-emerald-800 border-emerald-200 bg-white hover:bg-emerald-100/60 shrink-0"
                     >
                       Thêm
                     </Button>
                   </div>
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {formData.preferred_terms.map((item, idx) => (
-                      <Badge key={idx} variant="secondary" className="gap-1 pr-1 text-xs">
-                        {item}
-                        <button
-                          type="button"
-                          onClick={() => removeTag('preferred_terms', idx)}
-                          className="ml-1 rounded-full p-0.5 hover:bg-muted"
-                        >
-                          ×
-                        </button>
-                      </Badge>
-                    ))}
+                  <div className="flex flex-wrap gap-1.5 pt-0.5 min-h-[28px]">
+                    {formData.preferred_terms.length === 0 ? (
+                      <span className="text-[11px] text-slate-400 italic">Chưa khai báo từ ưu tiên</span>
+                    ) : (
+                      formData.preferred_terms.map((item, idx) => (
+                        <Badge key={idx} variant="secondary" className="gap-1.5 py-1 px-2.5 rounded-lg text-xs bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs">
+                          {item}
+                          <button
+                            type="button"
+                            onClick={() => removeTag('preferred_terms', idx)}
+                            className="ml-0.5 rounded-full p-0.5 hover:bg-emerald-200"
+                          >
+                            ×
+                          </button>
+                        </Badge>
+                      ))
+                    )}
                   </div>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">Quy tắc biên tập riêng biệt (Custom Rules)</label>
+                <label className="text-xs font-semibold text-slate-700">Quy tắc biên tập đặc thù riêng biệt (Custom Rules)</label>
                 <Textarea
-                  rows={3}
-                  placeholder="Các yêu cầu đặc thù khác của thương hiệu khi viết bài..."
+                  rows={2}
+                  placeholder="Các chỉ đạo đặc thù khác dành riêng cho bài viết của thương hiệu này (ví dụ: luôn trích dẫn nguồn luật, không so sánh trực tiếp tên đối thủ A)..."
                   value={formData.custom_rules}
                   onChange={(e) => setFormData({ ...formData, custom_rules: e.target.value })}
+                  className="rounded-xl border-slate-200 text-xs sm:text-sm focus:border-blue-500 focus:ring-blue-500/20"
                 />
               </div>
 
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
                 <input
                   type="checkbox"
                   id="is_default"
                   checked={formData.is_default}
                   onChange={(e) => setFormData({ ...formData, is_default: e.target.checked })}
-                  className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                 />
-                <label htmlFor="is_default" className="text-sm font-medium cursor-pointer">
+                <label htmlFor="is_default" className="text-xs font-semibold text-slate-800 cursor-pointer flex items-center gap-1.5">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                   Đặt làm Hồ sơ Doanh nghiệp mặc định cho Website này
                 </label>
               </div>
             </TabsContent>
           </Tabs>
 
-          <DialogFooter className="gap-2 pt-2">
+          <DialogFooter className="mt-5 pt-3 border-t border-slate-100 flex flex-row items-center justify-between sm:justify-end gap-2.5 sticky bottom-0 bg-white/95 backdrop-blur-xs -mx-6 -mb-6 px-6 py-3.5 rounded-b-3xl">
             <Button
               type="button"
               variant="outline"
               onClick={() => setIsDialogOpen(false)}
               disabled={isSubmitting}
+              className="h-10 px-4 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-800 border-slate-200 hover:bg-slate-50"
             >
               Hủy
             </Button>
-            <Button type="button" onClick={handleSave} disabled={isSubmitting} className="gap-2">
-              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {editingId ? 'Lưu Hồ sơ Doanh nghiệp' : 'Tạo Hồ sơ Doanh nghiệp'}
+            <Button
+              type="button"
+              onClick={handleSave}
+              disabled={isSubmitting}
+              className="h-10 px-5 rounded-xl text-xs font-bold gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-md shadow-blue-500/20"
+            >
+              {isSubmitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
+              {editingId ? 'Cập nhật Hồ sơ Doanh nghiệp' : 'Lưu Hồ sơ Doanh nghiệp'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <QuickOnboardingScannerModal
+        open={isQuickScanOpen}
+        onOpenChange={setIsQuickScanOpen}
+        defaultWebsiteId={selectedWebsiteId}
+      />
+
+      <StyleCloningModal
+        open={isStyleCloneOpen}
+        onOpenChange={setIsStyleCloneOpen}
+        brands={brandProfiles}
+      />
     </div>
   );
 }

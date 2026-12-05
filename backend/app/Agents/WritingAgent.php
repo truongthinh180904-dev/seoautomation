@@ -24,6 +24,9 @@ class WritingAgent extends BaseAgent
         $tenantId = $context['tenant_id'] ?? null;
         $brandContext = (string) ($context['brand_context'] ?? '');
         $strategyBlock = (string) ($context['strategy_block'] ?? '');
+        $factSheetBlock = (string) ($context['fact_sheet_block'] ?? '');
+        $styleBlueprintBlock = (string) ($context['style_blueprint_block'] ?? '');
+        $qualityTier = isset($context['quality_tier']) ? (string) $context['quality_tier'] : null;
 
         if (! $keyword || empty($outline) || ! $tenantId) {
             throw new \InvalidArgumentException('Missing required context fields.');
@@ -86,9 +89,17 @@ class WritingAgent extends BaseAgent
         if ($strategyBlock !== '') {
             $userPrompt .= "\n\n".$strategyBlock;
         }
+        if ($factSheetBlock !== '') {
+            $userPrompt .= "\n\n".$factSheetBlock;
+        }
+        if ($styleBlueprintBlock !== '') {
+            $userPrompt .= "\n\n".$styleBlueprintBlock;
+        }
         $userPrompt .= $universalRules;
 
-        $preferredModel = (string) config('ai.providers.gemini.content_model', 'gemini-3.1-pro-preview');
+        $preferredModel = config('ai.task_routing.enabled', true)
+            ? ''
+            : (string) config('ai.providers.gemini.content_model', 'gemini-2.5-flash');
 
         $request = new AIRequestDTO(
             systemPrompt: $systemPrompt,
@@ -101,6 +112,7 @@ class WritingAgent extends BaseAgent
             keywordId: $context['keyword_id'] ?? null,
             promptVersion: $promptData['version'],
             workspaceId: $context['workspace_id'] ?? null,
+            qualityTier: $qualityTier,
         );
 
         $response = $this->callAI($request);

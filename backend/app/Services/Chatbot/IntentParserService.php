@@ -53,6 +53,31 @@ class IntentParserService
     {
         $lower = mb_strtolower($input, 'UTF-8');
 
+        // 0. Kiểm tra Ý định: Gọi / Kích hoạt / Chuyển đổi Skill Doanh nghiệp (Brand Knowledge Profile)
+        if ($this->matchesPattern($lower, [
+            'dùng skill',
+            'gọi skill',
+            'chọn skill',
+            'kích hoạt skill',
+            'chuyển sang skill',
+            'đổi sang skill',
+            'đổi skill',
+            'áp dụng skill',
+            'bật skill',
+            'skill ',
+            '/skill',
+            'dùng hồ sơ',
+            'gọi hồ sơ',
+            'áp dụng hồ sơ',
+            'chuyển sang hồ sơ',
+            'đổi hồ sơ',
+            'theo hồ sơ',
+            'theo góc nhìn ngành',
+            'viết theo ngành',
+        ])) {
+            return $this->handleSkillSwitchIntent($input, $lower, $context);
+        }
+
         // 1. Kiểm tra Ý định: Đăng bài WordPress (Publish)
         if ($this->matchesPattern($lower, [
             'đăng bài',
@@ -263,6 +288,69 @@ SYS;
     }
 
     /**
+     * Xử lý ý định Gọi / Chuyển đổi Skill Doanh Nghiệp (Brand Knowledge & Industry Profile).
+     *
+     * @param  array<string, mixed>  $context
+     */
+    protected function handleSkillSwitchIntent(string $input, string $lower, array $context): UserIntentDTO
+    {
+        $skillQuery = null;
+        if (preg_match('/(?:dùng skill|gọi skill|chọn skill|kích hoạt skill|chuyển sang skill|đổi sang skill|đổi skill|áp dụng skill|bật skill|skill|\/skill|dùng hồ sơ|gọi hồ sơ|áp dụng hồ sơ|chuyển sang hồ sơ|đổi hồ sơ|theo hồ sơ|theo góc nhìn ngành|viết theo ngành)\s*[:\-]?\s*["\']?([^"\',.;!?\n]{2,80})["\']?/ui', $input, $m)) {
+            $candidate = trim($m[1]);
+            // Loại bỏ các từ viết bài nối tiếp nếu người dùng gõ: "dùng skill Bất Động Sản viết bài về ..."
+            $candidate = preg_split('/\s+(?:viết bài|tạo bài|soạn bài|lên bài|cho từ khóa|về từ khóa|về)\b/ui', $candidate)[0] ?? $candidate;
+            $skillQuery = trim($candidate);
+        }
+
+        // Kiểm tra xem người dùng có yêu cầu viết bài song song hay không:
+        // ví dụ: "dùng skill Bất Động Sản viết bài về Dự án EcoPark"
+        $keyword = null;
+        if (preg_match('/(?:viết bài chuẩn seo|viết bài seo|viết bài|tạo bài viết|tạo bài|soạn bài|lên bài)\s+(?:về|cho)?\s*(?:từ khóa|chủ đề)?\s*[:\-]?\s*["\']?([^"\',.;!?\n]{3,90})["\']?/ui', $input, $mArticle)) {
+            $kwCandidate = trim($mArticle[1]);
+            if (! in_array(mb_strtolower($kwCandidate, 'UTF-8'), ['đi', 'mới', 'nháp', 'ngay', 'cho tôi', 'giúp tôi', 'nào'], true)) {
+                $keyword = $kwCandidate;
+            }
+        }
+
+        if ($keyword) {
+            return new UserIntentDTO(
+                intent: UserIntentDTO::INTENT_ARTICLE_WRITE,
+                confidence: 0.98,
+                parameters: array_filter([
+                    'keyword' => $keyword,
+                    'skill_query' => $skillQuery,
+                    'word_count' => $this->extractWordCount($input) ?: 2000,
+                    'tone' => $this->extractTone($lower) ?: 'chuyên gia',
+                ]),
+                needsClarification: false,
+                missingFields: [],
+                clarificationQuestion: null,
+                suggestedActions: [
+                    'Bắt đầu phân tích đối thủ & lập dàn ý theo Skill',
+                ],
+                rawQuery: $input
+            );
+        }
+
+        return new UserIntentDTO(
+            intent: UserIntentDTO::INTENT_SKILL_SWITCH,
+            confidence: 0.98,
+            parameters: array_filter([
+                'skill_query' => $skillQuery,
+            ]),
+            needsClarification: empty($skillQuery),
+            missingFields: empty($skillQuery) ? ['skill_query'] : [],
+            clarificationQuestion: empty($skillQuery) ? 'Bạn muốn chuyển sang Skill Doanh nghiệp / Hồ sơ ngành nào? (Ví dụ: "dùng skill Bất Động Sản" hoặc "chuyển sang skill Nha Khoa Smile")' : null,
+            suggestedActions: [
+                'Dùng skill Nha Khoa Smile Luxury',
+                'Dùng skill Bất Động Sản Nghỉ Dưỡng',
+                'Dùng skill Phần Mềm & Công Nghệ',
+            ],
+            rawQuery: $input
+        );
+    }
+
+    /**
      * Xử lý ý định Viết bài SEO (Article Write).
      *
      * @param  array<string, mixed>  $context
@@ -290,6 +378,14 @@ SYS;
                 'soạn bài',
                 'tạo bài',
             ]);
+        }
+
+        // Trích xuất skill_query nếu có trong câu lệnh
+        $skillQuery = null;
+        if (preg_match('/(?:dùng skill|theo skill|áp dụng skill|skill|theo hồ sơ|dùng hồ sơ)\s*[:\-]?\s*["\']?([^"\',.;!?\n]{2,60})["\']?/ui', $input, $mSkill)) {
+            $skillCandidate = trim($mSkill[1]);
+            $skillCandidate = preg_split('/\s+(?:viết bài|tạo bài|soạn bài|lên bài|cho từ khóa|về từ khóa|về)\b/ui', $skillCandidate)[0] ?? $skillCandidate;
+            $skillQuery = trim($skillCandidate);
         }
 
         // Loại bỏ các từ chỉ hành động chung nếu bị trích nhầm làm từ khóa
@@ -345,6 +441,7 @@ SYS;
             confidence: 0.95,
             parameters: array_filter([
                 'keyword' => $keyword,
+                'skill_query' => $skillQuery,
                 'word_count' => $wordCount ?: 2000,
                 'tone' => $tone ?: 'chuyên gia',
             ]),
@@ -857,17 +954,36 @@ SYS;
 
     protected function extractTone(string $lower): ?string
     {
-        if (str_contains($lower, 'chuyên gia')) {
+        if (preg_match('/(?:phong cách|giọng văn|văn phong|tone|tone of voice)\s*[:\-]?\s*["\']?([^"\',.;!?\n]{3,60})["\']?/ui', $lower, $matches)) {
+            $matchedTone = trim($matches[1]);
+            if (! in_array($matchedTone, ['viết', 'bài', 'seo', 'chuẩn seo', 'nào', 'gì', 'cho tôi'], true)) {
+                return $matchedTone;
+            }
+        }
+
+        if (str_contains($lower, 'chuyên gia') || str_contains($lower, 'uy tín') || str_contains($lower, 'authoritative')) {
             return 'chuyên gia';
         }
-        if (str_contains($lower, 'thân thiện')) {
+        if (str_contains($lower, 'thân thiện') || str_contains($lower, 'gần gũi') || str_contains($lower, 'ấm áp') || str_contains($lower, 'friendly')) {
             return 'thân thiện';
         }
-        if (str_contains($lower, 'hài hước')) {
+        if (str_contains($lower, 'hài hước') || str_contains($lower, 'dí dỏm') || str_contains($lower, 'hóm hỉnh') || str_contains($lower, 'humorous')) {
             return 'hài hước';
         }
-        if (str_contains($lower, 'học thuật')) {
+        if (str_contains($lower, 'truyền cảm hứng') || str_contains($lower, 'động lực') || str_contains($lower, 'inspirational')) {
+            return 'truyền cảm hứng';
+        }
+        if (str_contains($lower, 'học thuật') || str_contains($lower, 'trang trọng') || str_contains($lower, 'academic')) {
             return 'học thuật';
+        }
+        if (str_contains($lower, 'kỹ thuật') || str_contains($lower, 'technical')) {
+            return 'kỹ thuật';
+        }
+        if (str_contains($lower, 'tự nhiên') || str_contains($lower, 'thoải mái') || str_contains($lower, 'casual')) {
+            return 'tự nhiên';
+        }
+        if (str_contains($lower, 'chuyên nghiệp') || str_contains($lower, 'professional')) {
+            return 'chuyên nghiệp';
         }
 
         return null;

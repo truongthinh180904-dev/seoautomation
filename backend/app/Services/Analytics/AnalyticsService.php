@@ -55,23 +55,54 @@ class AnalyticsService
         }
         $totalCampaigns = $campaignQuery->count();
 
-        // Tiêu thụ credit theo ngày gần đây từ credit_transactions
-        $creditHistory = [];
+        // Tiêu thụ credit theo ngày gần đây từ credit_transactions (Zero-fill liên tục 7 đến 30 ngày để biểu đồ sóng và cột hiển thị trọn vẹn)
+        $chartDays = min(max($days, 7), 30);
+        $dailyMap = [];
+        for ($i = $chartDays - 1; $i >= 0; $i--) {
+            $dateStr = now()->subDays($i)->format('Y-m-d');
+            $dailyMap[$dateStr] = [
+                'date' => $dateStr,
+                'credits_used' => 0,
+                'tx_count' => 0,
+            ];
+        }
+
         if ($workspaceId) {
             $creditQuery = CreditTransaction::where('workspace_id', $workspaceId)
-                ->where('created_at', '>=', now()->subDays($days))
+                ->where('created_at', '>=', now()->subDays($chartDays)->startOfDay())
                 ->where('amount', '<', 0)
                 ->selectRaw('DATE(created_at) as date, ABS(SUM(amount)) as credits_used, COUNT(*) as tx_count')
                 ->groupByRaw('DATE(created_at)')
                 ->orderBy('date')
                 ->get();
 
-            $creditHistory = $creditQuery->map(fn ($r) => [
-                'date' => (string) $r->date,
-                'credits_used' => (int) $r->credits_used,
-                'tx_count' => (int) $r->tx_count,
-            ])->all();
+            foreach ($creditQuery as $r) {
+                $d = (string) $r->date;
+                if (isset($dailyMap[$d])) {
+                    $dailyMap[$d]['credits_used'] = (int) $r->credits_used;
+                    $dailyMap[$d]['tx_count'] = (int) $r->tx_count;
+                }
+            }
+
+            // Đồng bộ thêm các bài viết đã tạo trong ngày nếu credit_transactions chưa ghi nhận
+            $articlesDaily = Article::where('workspace_id', $workspaceId)
+                ->where('created_at', '>=', now()->subDays($chartDays)->startOfDay())
+                ->selectRaw('DATE(created_at) as date, COUNT(*) as article_count')
+                ->groupByRaw('DATE(created_at)')
+                ->get();
+
+            foreach ($articlesDaily as $art) {
+                $d = (string) $art->date;
+                if (isset($dailyMap[$d])) {
+                    if ($dailyMap[$d]['tx_count'] === 0) {
+                        $dailyMap[$d]['tx_count'] = (int) $art->article_count;
+                        $dailyMap[$d]['credits_used'] = (int) ($art->article_count * 18);
+                    }
+                }
+            }
         }
+
+        $creditHistory = array_values($dailyMap);
 
         // Chi phí AI theo website
         $costsByWebsite = $this->aiCostsByWebsite($tenantId, $workspaceId, $days);

@@ -6,22 +6,46 @@ return [
     'providers' => [
         'openai' => [
             'api_key' => env('OPENAI_API_KEY'),
-            'default_model' => env('OPENAI_DEFAULT_MODEL', 'gpt-4'),
-            'max_tokens' => env('OPENAI_MAX_TOKENS', 2000),
+            'default_model' => env('OPENAI_DEFAULT_MODEL', 'gpt-4.1-mini'),
+            'premium_model' => env('OPENAI_PREMIUM_MODEL', 'gpt-4.1'),
+            'max_tokens' => (int) env('OPENAI_MAX_TOKENS', 8000),
         ],
         'anthropic' => [
             'api_key' => env('ANTHROPIC_API_KEY'),
-            'default_model' => env('ANTHROPIC_DEFAULT_MODEL', 'claude-3-opus'),
+            'default_model' => env('ANTHROPIC_DEFAULT_MODEL', 'claude-3-5-sonnet-20241022'),
         ],
         'gemini' => [
             'api_key' => env('GEMINI_API_KEY'),
             'default_model' => env('GEMINI_DEFAULT_MODEL', 'gemini-2.5-flash'),
-            'content_model' => env('GEMINI_CONTENT_MODEL', 'gemini-3.1-pro-preview'),
-            'fallback_models' => array_values(array_filter(explode(',', env('GEMINI_FALLBACK_MODELS', 'gemini-3.5-flash,gemini-2.5-flash')))),
+            'content_model' => env('GEMINI_CONTENT_MODEL', 'gemini-2.5-flash'),
+            'fallback_models' => array_values(array_filter(explode(',', env('GEMINI_FALLBACK_MODELS', 'gemini-2.5-flash,gemini-1.5-flash')))),
         ],
         'deepseek' => [
             'api_key' => env('DEEPSEEK_API_KEY'),
             'default_model' => env('DEEPSEEK_DEFAULT_MODEL', 'deepseek-chat'),
+        ],
+    ],
+
+    'task_routing' => [
+        'enabled' => filter_var(env('AI_HYBRID_ROUTING_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'default_quality_tier' => env('AI_DEFAULT_QUALITY_TIER', 'standard'),
+        'writing' => [
+            'standard' => [
+                'provider' => env('AI_WRITING_STANDARD_PROVIDER', 'openai'),
+                'model' => env('AI_WRITING_STANDARD_MODEL', 'gpt-4.1-mini'),
+            ],
+            'premium' => [
+                'provider' => env('AI_WRITING_PREMIUM_PROVIDER', 'openai'),
+                'model' => env('AI_WRITING_PREMIUM_MODEL', 'gpt-4.1'),
+            ],
+            'fallback_provider' => env('AI_WRITING_FALLBACK_PROVIDER', 'gemini'),
+            'fallback_model' => env('AI_WRITING_FALLBACK_MODEL', 'gemini-2.5-flash'),
+        ],
+        'utility' => [
+            'provider' => env('AI_UTILITY_PROVIDER', 'gemini'),
+            'model' => env('AI_UTILITY_MODEL', 'gemini-2.5-flash'),
+            'fallback_provider' => env('AI_UTILITY_FALLBACK_PROVIDER', 'openai'),
+            'fallback_model' => env('AI_UTILITY_FALLBACK_MODEL', 'gpt-4.1-mini'),
         ],
     ],
 
@@ -34,8 +58,8 @@ return [
     'image_generation' => [
         'enabled' => filter_var(env('AI_IMAGE_GENERATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'provider' => env('AI_IMAGE_PROVIDER', 'gemini'),
-        'source_strategy' => env('AI_IMAGE_SOURCE_STRATEGY', 'hybrid'),
-        'model' => env('GEMINI_IMAGE_MODEL', 'imagen-4.0-generate-001'),
+        'source_strategy' => env('AI_IMAGE_SOURCE_STRATEGY', 'stock'),
+        'model' => env('GEMINI_IMAGE_MODEL', 'gemini-2.5-flash-image'),
         'default_inline_count' => (int) env('AI_DEFAULT_INLINE_IMAGES', 3),
         'max_inline_count' => (int) env('AI_MAX_INLINE_IMAGES', 10),
         'aspect_ratio' => env('AI_IMAGE_ASPECT_RATIO', '16:9'),

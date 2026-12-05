@@ -23,6 +23,9 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Image as ImageIcon,
+  Compass,
+  Briefcase,
+  Target,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -42,6 +45,7 @@ import { ChatInputBox } from '@/components/features/chatbot/ChatInputBox';
 import { UploadedImage } from '@/components/features/chatbot/ChatImageUploadDropzone';
 import { useAuthStore } from '@/stores/authStore';
 import { useWordPressSites } from '@/hooks/useWordPressSites';
+import { useBrandKnowledgeList } from '@/hooks/useBrandKnowledge';
 import apiClient from '@/lib/api/client';
 import { toast } from 'sonner';
 import Link from 'next/link';
@@ -78,6 +82,27 @@ const CONTENT_TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: 'service_landing_page', label: 'Trang đích dịch vụ (Service Landing Page)' },
   { value: 'local_seo_article', label: 'Bài viết SEO Địa phương (Local SEO)' },
   { value: 'faq_article', label: 'Bài giải đáp câu hỏi A-Z (FAQ Article)' },
+];
+
+export type ToneOfVoiceOption =
+  | 'auto'
+  | 'professional'
+  | 'friendly'
+  | 'authoritative'
+  | 'casual'
+  | 'inspirational'
+  | 'humorous'
+  | 'technical';
+
+export const TONE_OF_VOICE_OPTIONS: { value: ToneOfVoiceOption; label: string; shortLabel: string; desc: string }[] = [
+  { value: 'auto', label: 'Tự động (Theo Brand Knowledge)', shortLabel: 'Giọng văn: Mặc định', desc: 'AI lấy trực tiếp Tone of Voice đã khai báo trong Hồ sơ Doanh nghiệp' },
+  { value: 'professional', label: 'Chuyên nghiệp (Professional)', shortLabel: 'Chuyên nghiệp', desc: 'Chính xác, khách quan, đáng tin cậy, chuẩn mực doanh nghiệp' },
+  { value: 'friendly', label: 'Thân thiện & Gần gũi (Friendly)', shortLabel: 'Thân thiện', desc: 'Ấm áp, thấu cảm, xưng hô gần gũi, kết nối cảm xúc người đọc' },
+  { value: 'authoritative', label: 'Chuyên gia uy tín (Authoritative)', shortLabel: 'Chuyên gia', desc: 'Lập luận sắc bén, chiều sâu chuyên môn, dẫn chứng xác thực' },
+  { value: 'inspirational', label: 'Truyền cảm hứng (Inspirational)', shortLabel: 'Truyền cảm hứng', desc: 'Tích cực, khơi dậy động lực, khích lệ thay đổi mạnh mẽ' },
+  { value: 'humorous', label: 'Hài hước & Cuốn hút (Humorous)', shortLabel: 'Hài hước', desc: 'Hóm hỉnh, ví von sinh động, tạo sự thích thú nhưng vẫn chính xác' },
+  { value: 'technical', label: 'Kỹ thuật chuyên sâu (Technical)', shortLabel: 'Kỹ thuật', desc: 'Phân tích chi tiết, thuật ngữ chuyên ngành chuẩn xác, logic' },
+  { value: 'casual', label: 'Tự nhiên & Thoải mái (Casual)', shortLabel: 'Tự nhiên', desc: 'Ngôn từ dung dị như lời trò chuyện chia sẻ kinh nghiệm' },
 ];
 
 interface TaskWidgetInfo {
@@ -312,10 +337,20 @@ export default function ChatbotPage() {
   const [lastKeyword, setLastKeyword] = useState<string>('nha khoa smile uy tín');
   const [isHydrated, setIsHydrated] = useState(false);
 
-  // Cấu hình viết bài tuỳ chỉnh trong Chatbot (Bậc độ dài, Mật độ rải ảnh theo chữ/H2, Loại bài viết)
+  // Lấy danh sách Skill Doanh Nghiệp (Hồ Sơ Thương Hiệu & Ngành)
+  const { data: brandKnowledgeList } = useBrandKnowledgeList(undefined);
+  const [selectedSkillId, setSelectedSkillId] = useState<number | 'auto'>('auto');
+
+  const activeSkill = useMemo(() => {
+    if (selectedSkillId === 'auto') return null;
+    return brandKnowledgeList?.find((b) => b.id === selectedSkillId) || null;
+  }, [brandKnowledgeList, selectedSkillId]);
+
+  // Cấu hình viết bài tuỳ chỉnh trong Chatbot (Bậc độ dài, Mật độ rải ảnh theo chữ/H2, Loại bài viết, Phong cách viết)
   const [lengthTier, setLengthTier] = useState<LengthTierOption>('auto');
   const [imagePacing, setImagePacing] = useState<ImagePacingOption>('auto');
   const [contentType, setContentType] = useState<string>('auto');
+  const [toneOfVoice, setToneOfVoice] = useState<ToneOfVoiceOption>('auto');
 
   // Left Sidebar & Unified Overlay Hub visibility
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -391,7 +426,9 @@ export default function ChatbotPage() {
         if (parsedSettings.lengthTier) setLengthTier(parsedSettings.lengthTier);
         if (parsedSettings.imagePacing) setImagePacing(parsedSettings.imagePacing);
         if (parsedSettings.contentType) setContentType(parsedSettings.contentType);
+        if (parsedSettings.toneOfVoice) setToneOfVoice(parsedSettings.toneOfVoice);
         if (parsedSettings.selectedWebsiteId) setSelectedWebsiteId(parsedSettings.selectedWebsiteId);
+        if (parsedSettings.selectedSkillId) setSelectedSkillId(parsedSettings.selectedSkillId);
         if (typeof parsedSettings.isLeftSidebarOpen === 'boolean') {
           setIsLeftSidebarOpen(parsedSettings.isLeftSidebarOpen);
         }
@@ -443,14 +480,16 @@ export default function ChatbotPage() {
           lengthTier,
           imagePacing,
           contentType,
+          toneOfVoice,
           selectedWebsiteId,
+          selectedSkillId,
           isLeftSidebarOpen,
         })
       );
     } catch {
       // ignore
     }
-  }, [currentMode, lengthTier, imagePacing, contentType, selectedWebsiteId, isLeftSidebarOpen, isHydrated]);
+  }, [currentMode, lengthTier, imagePacing, contentType, toneOfVoice, selectedWebsiteId, isLeftSidebarOpen, isHydrated]);
 
   // 3. Tải danh sách hội thoại thực tế từ Backend Database nhưng GIỮ NGUYÊN hội thoại đang mở (không bị trôi sang hội thoại khác)
   useEffect(() => {
@@ -666,6 +705,8 @@ export default function ChatbotPage() {
         {
           content,
           website_id: selectedWebsiteId || 1,
+          brand_knowledge_id: selectedSkillId !== 'auto' ? selectedSkillId : undefined,
+          skill_id: selectedSkillId !== 'auto' ? selectedSkillId : undefined,
           mode: currentMode,
           last_keyword: detectedKw || lastKeyword,
           length_tier: lengthTier,
@@ -675,6 +716,8 @@ export default function ChatbotPage() {
             length_tier: lengthTier,
             image_pacing: imagePacing,
             content_type: contentType,
+            tone: toneOfVoice,
+            brand_knowledge_id: selectedSkillId !== 'auto' ? selectedSkillId : undefined,
           },
           images: images.map((img) => ({
             name: img.name,
@@ -691,6 +734,11 @@ export default function ChatbotPage() {
       if (resData?.assistant_message) {
         const srvMsg = resData.assistant_message;
         const aiMessage: ChatMessage = mapBackendMessageToChatMessage(srvMsg);
+
+        if (srvMsg.metadata?.actionType === 'skill_switched' && srvMsg.metadata?.skillId) {
+          setSelectedSkillId(Number(srvMsg.metadata.skillId));
+          toast.success(`🎯 Đã kích hoạt Skill: ${srvMsg.metadata.skillName || 'Doanh Nghiệp'}`);
+        }
 
         if (resData.article) {
           setActiveTasks((prev) => [
@@ -1151,6 +1199,12 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
       desc: 'Soạn bài 2.200 từ chuẩn EEAT',
     },
     {
+      label: 'Đổi Skill Doanh nghiệp',
+      prompt: 'Dùng skill Bất Động Sản',
+      icon: Briefcase,
+      desc: 'Chuyển góc nhìn & phong cách ngành',
+    },
+    {
       label: 'Phân tích Top 3 SERP',
       prompt: 'Phân tích Top 3 đối thủ cho từ khóa bọc răng sứ thẩm mỹ',
       icon: Search,
@@ -1188,6 +1242,8 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
     IMAGE_PACING_OPTIONS.find((o) => o.value === imagePacing)?.shortLabel || 'Ảnh: Rải đều theo chữ';
   const currentTypeLabel =
     CONTENT_TYPE_OPTIONS.find((o) => o.value === contentType)?.label || 'Tự động theo Search Intent';
+  const currentToneLabel =
+    TONE_OF_VOICE_OPTIONS.find((o) => o.value === toneOfVoice)?.shortLabel || 'Giọng văn: Mặc định';
 
   return (
     <div className="relative flex h-full flex-1 min-h-0 w-full overflow-hidden rounded-2xl border border-sky-100 bg-white shadow-sm">
@@ -1262,6 +1318,94 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                 <ChevronRight className="h-4 w-4 text-sky-600" />
               )}
             </Button>
+
+            {/* Skill Selector: Bộ chọn Hồ Sơ Doanh Nghiệp & Ngành Nghề */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={cn(
+                    'h-8.5 px-2.5 rounded-xl border text-xs font-semibold gap-1.5 transition-all cursor-pointer shadow-2xs',
+                    activeSkill
+                      ? 'border-purple-300 bg-purple-50/80 text-purple-800 hover:bg-purple-100/80 ring-2 ring-purple-400/20'
+                      : 'border-sky-200 bg-white text-slate-700 hover:bg-sky-50'
+                  )}
+                  title="Chọn Skill Doanh nghiệp (quy định góc nhìn, USPs, E-E-A-T và giọng văn bài viết)"
+                >
+                  <Briefcase className={cn('h-3.5 w-3.5', activeSkill ? 'text-purple-600' : 'text-sky-600')} />
+                  <span className="hidden sm:inline font-bold">Skill:</span>
+                  <span className="max-w-[120px] md:max-w-[150px] truncate">
+                    {activeSkill ? activeSkill.brand_name : 'Mặc định (Website)'}
+                  </span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-80 rounded-2xl p-2 shadow-xl border-sky-100 z-50">
+                <DropdownMenuLabel className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-2 py-1">
+                  🎯 Chọn Skill Doanh Nghiệp (Brand Knowledge)
+                </DropdownMenuLabel>
+                <DropdownMenuItem
+                  onClick={() => setSelectedSkillId('auto')}
+                  className={cn(
+                    'rounded-xl px-2.5 py-2 text-xs font-medium cursor-pointer flex items-center justify-between',
+                    selectedSkillId === 'auto'
+                      ? 'bg-sky-50 text-sky-800 font-bold'
+                      : 'text-slate-700 hover:bg-slate-50'
+                  )}
+                >
+                  <div>
+                    <p className="font-bold">Tự động (Theo Website)</p>
+                    <p className="text-[10px] text-slate-400">Dùng hồ sơ mặc định gắn với website</p>
+                  </div>
+                  {selectedSkillId === 'auto' && <CheckCircle2 className="h-4 w-4 text-sky-600" />}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="my-1 bg-slate-100" />
+                <div className="max-h-56 overflow-y-auto space-y-0.5">
+                  {brandKnowledgeList?.map((bk) => (
+                    <DropdownMenuItem
+                      key={bk.id}
+                      onClick={() => setSelectedSkillId(bk.id)}
+                      className={cn(
+                        'rounded-xl px-2.5 py-2 text-xs cursor-pointer flex items-center justify-between',
+                        selectedSkillId === bk.id
+                          ? 'bg-purple-50 text-purple-900 font-bold'
+                          : 'text-slate-700 hover:bg-slate-50'
+                      )}
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-bold truncate">{bk.brand_name}</p>
+                          {bk.is_default && (
+                            <span className="text-[9px] bg-sky-100 text-sky-700 font-bold px-1 rounded">
+                              Mặc định
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-slate-400 truncate">
+                          Ngành: {bk.industry_key || 'Chung'} • {bk.tone_of_voice || 'Chuyên nghiệp'}
+                        </p>
+                      </div>
+                      {selectedSkillId === bk.id && (
+                        <CheckCircle2 className="h-4 w-4 text-purple-600 shrink-0" />
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                  {(!brandKnowledgeList || brandKnowledgeList.length === 0) && (
+                    <p className="text-[11px] text-slate-400 p-2 text-center">
+                      Chưa có hồ sơ doanh nghiệp nào
+                    </p>
+                  )}
+                </div>
+                <DropdownMenuSeparator className="my-1 bg-slate-100" />
+                <Link
+                  href="/brand-knowledge"
+                  className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-bold text-sky-600 hover:bg-sky-50 transition-colors"
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  <span>+ Khai báo thêm Skill / Hồ sơ mới</span>
+                </Link>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
           {/* Right Header Control: Gom gọn Cấu hình viết bài + Chế độ Toàn diện + Trung tâm tác vụ SEO vào 1 cụm nút duy nhất */}
@@ -1276,6 +1420,11 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
               className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-sky-200/80 bg-sky-50/60 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-sky-300 hover:bg-sky-100/60 transition-all cursor-pointer"
               title="Bấm để mở nhanh Cấu hình viết bài & Chế độ AI"
             >
+              <span className="inline-flex items-center gap-1 text-purple-800 font-bold">
+                <Briefcase className="h-3 w-3 text-purple-600" />
+                {activeSkill ? activeSkill.brand_name : 'Skill: Mặc định'}
+              </span>
+              <span className="text-sky-300">|</span>
               <span className="inline-flex items-center gap-1 text-sky-800 font-bold">
                 <Sparkles className="h-3 w-3 text-sky-600" />
                 {modeLabels[currentMode]}
@@ -1407,6 +1556,59 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
               <div className="flex-1 min-h-0 overflow-y-auto p-4 text-xs">
                 {rightTab === 'config' && (
                   <div className="space-y-4">
+                    {/* 0. Skill Doanh Nghiệp (Brand Knowledge & Industry Profile) */}
+                    <div className="space-y-2 rounded-2xl border border-purple-200/80 bg-purple-50/40 p-3 shadow-2xs">
+                      <div className="flex items-center justify-between">
+                        <label className="flex items-center gap-1.5 text-[11px] font-extrabold text-purple-950">
+                          <Briefcase className="h-3.5 w-3.5 text-purple-600" />
+                          <span>Skill Doanh Nghiệp (Brand Profile)</span>
+                        </label>
+                        <Link
+                          href="/brand-knowledge"
+                          className="text-[10px] font-bold text-purple-700 hover:underline"
+                        >
+                          Quản lý hồ sơ →
+                        </Link>
+                      </div>
+                      <p className="text-[10px] text-slate-500 leading-tight">
+                        Quy định phong cách, USPs, E-E-A-T, từ cấm kỵ &amp; góc nhìn chuyên môn cho bài viết.
+                      </p>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-xl border border-purple-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:border-purple-300 hover:bg-purple-50/30 cursor-pointer shadow-2xs transition-colors">
+                          <span className="truncate font-bold text-purple-900">
+                            {activeSkill ? `${activeSkill.brand_name} (${activeSkill.industry_key || 'Chung'})` : 'Tự động (Theo Website)'}
+                          </span>
+                          <ChevronRight className="h-3.5 w-3.5 text-purple-400 rotate-90 shrink-0" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-80 border-purple-100 z-50">
+                          <DropdownMenuItem
+                            onClick={() => setSelectedSkillId('auto')}
+                            className="text-xs py-2 cursor-pointer font-medium"
+                          >
+                            <span>Tự động theo Website</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          {brandKnowledgeList?.map((bk) => (
+                            <DropdownMenuItem
+                              key={bk.id}
+                              onClick={() => setSelectedSkillId(bk.id)}
+                              className="flex items-center justify-between text-xs py-2 cursor-pointer"
+                            >
+                              <div className="min-w-0 pr-2">
+                                <p className="font-bold truncate">{bk.brand_name}</p>
+                                <p className="text-[10px] text-slate-400 truncate">
+                                  Ngành: {bk.industry_key || 'Chung'} • {bk.tone_of_voice || 'Chuyên nghiệp'}
+                                </p>
+                              </div>
+                              {selectedSkillId === bk.id && (
+                                <CheckCircle2 className="h-4 w-4 text-purple-600 shrink-0" />
+                              )}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+
                     {/* 1. Chế độ Trợ lý AI (Toàn diện / Nghiên cứu / Viết bài...) */}
                     <div className="space-y-2">
                       <label className="flex items-center justify-between text-[11px] font-extrabold text-slate-800">
@@ -1567,6 +1769,48 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
+
+                    {/* 5. Phong Cách & Giọng Văn (Tone of Voice) */}
+                    <div className="space-y-2 pt-1 border-t border-slate-100">
+                      <label className="flex items-center justify-between text-[11px] font-extrabold text-slate-800">
+                        <span className="flex items-center gap-1.5">
+                          <Compass className="h-3.5 w-3.5 text-purple-600" />
+                          5. Phong Cách &amp; Giọng Văn (Tone of Voice)
+                        </span>
+                        <span className="text-[10px] font-bold text-purple-700">
+                          {currentToneLabel}
+                        </span>
+                      </label>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:border-purple-300 hover:bg-purple-50/30 cursor-pointer shadow-2xs transition-colors">
+                          <span className="truncate">
+                            {TONE_OF_VOICE_OPTIONS.find((o) => o.value === toneOfVoice)?.label || 'Tự động (Theo Brand Knowledge)'}
+                          </span>
+                          <ChevronRight className="h-3.5 w-3.5 text-slate-400 rotate-90 shrink-0" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-80 border-sky-100 z-50">
+                          <DropdownMenuLabel className="text-xs text-sky-900">
+                            Chọn Phong Cách &amp; Giọng Văn Bài Viết
+                          </DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          {TONE_OF_VOICE_OPTIONS.map((opt) => (
+                            <DropdownMenuItem
+                              key={opt.value}
+                              onClick={() => setToneOfVoice(opt.value)}
+                              className="flex flex-col items-start py-2 cursor-pointer gap-0.5"
+                            >
+                              <div className="flex items-center justify-between w-full">
+                                <span className="font-semibold text-xs text-slate-900">{opt.label}</span>
+                                {toneOfVoice === opt.value && (
+                                  <span className="h-2 w-2 rounded-full bg-purple-600" />
+                                )}
+                              </div>
+                              <span className="text-[10px] text-slate-500">{opt.desc}</span>
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </div>
                 )}
 
@@ -1708,6 +1952,73 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
           onApproveAction={handleApproveAction}
           onRejectAction={handleRejectAction}
         />
+
+        {/* Skill Quick Selector Bar (Chọn Skill Doanh nghiệp 1-click) */}
+        <div className="shrink-0 border-t border-sky-100/80 bg-slate-50/80 px-3 py-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+            <span className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1 mr-1">
+              <Sparkles className="h-3 w-3 text-purple-600" />
+              Skill:
+            </span>
+
+            {/* Nút 1: Mặc định (Website) */}
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedSkillId('auto');
+                toast.info('🎯 Đã chuyển sang Skill mặc định theo hồ sơ Website.');
+              }}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer shadow-2xs',
+                selectedSkillId === 'auto'
+                  ? 'bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-sky-500/20 ring-2 ring-sky-300'
+                  : 'bg-white text-slate-700 border border-slate-200/90 hover:border-sky-300 hover:bg-sky-50/50'
+              )}
+            >
+              <span>⚙️ Mặc định (Website)</span>
+              {selectedSkillId === 'auto' && (
+                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+              )}
+            </button>
+
+            {/* Danh sách các Skill Brand Knowledge */}
+            {brandKnowledgeList?.map((bk) => {
+              const isSelected = selectedSkillId === bk.id;
+              const skillTitle = bk.brand_name || `Skill #${bk.id}`;
+              return (
+                <button
+                  key={bk.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedSkillId(bk.id);
+                    toast.success(`🎯 Đã kích hoạt Skill: ${skillTitle}`);
+                  }}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer shadow-2xs',
+                    isSelected
+                      ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-purple-500/25 ring-2 ring-purple-300 font-extrabold'
+                      : 'bg-white text-slate-700 border border-slate-200/90 hover:border-purple-300 hover:bg-purple-50/50'
+                  )}
+                  title={`${skillTitle} • ${bk.industry_key || 'Đa ngành'}`}
+                >
+                  <span>🌟 {skillTitle}</span>
+                  {isSelected && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                  )}
+                </button>
+              );
+            })}
+
+            {/* Nút cuối: + Thêm Skill */}
+            <Link
+              href="/brand-knowledge"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold text-sky-700 bg-sky-50 border border-dashed border-sky-300 hover:bg-sky-100 transition-colors shrink-0 cursor-pointer"
+              title="Mở trang Quản lý Hồ sơ Doanh nghiệp để thêm Skill mới"
+            >
+              <span>+ Thêm Skill</span>
+            </Link>
+          </div>
+        </div>
 
         {/* Input Box Bottom (Gọn gàng, tối đa diện tích đọc & chat) */}
         <div className="shrink-0 border-t border-sky-100 bg-white p-2.5 md:p-3.5">

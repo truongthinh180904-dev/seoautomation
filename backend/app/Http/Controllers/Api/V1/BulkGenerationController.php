@@ -69,9 +69,12 @@ class BulkGenerationController extends Controller
             'keyword_ids' => 'required_without:keywords|array',
             'keyword_ids.*' => 'integer',
             'tone' => 'nullable|string|max:50',
-            'target_word_count' => 'nullable|integer|min:300|max:10000',
+            'target_word_count' => 'nullable|integer|min:0|max:10000',
+            'length_tier' => 'nullable|string|max:50',
             'include_images' => 'nullable|boolean',
             'auto_publish' => 'nullable|boolean',
+            'auto_internal_links' => 'nullable|boolean',
+            'publish_mode' => 'nullable|string|max:50',
             'delay_seconds' => 'nullable|integer|min:0|max:60',
             'simulate_failure_indexes' => 'nullable|array',
         ]);

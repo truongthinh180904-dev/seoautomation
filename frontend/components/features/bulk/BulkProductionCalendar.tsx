@@ -82,6 +82,7 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
   const [keywords, setKeywords] = useState<KeywordItem[]>([]);
   const [isLoadingKeywords, setIsLoadingKeywords] = useState(false);
   const [isScheduling, setIsScheduling] = useState(false);
+  const [isStartingCampaign, setIsStartingCampaign] = useState(false);
 
   // Cadence configuration
   const [cadenceMode, setCadenceMode] = useState<'1_week' | '1_month' | 'custom'>('1_month');
@@ -270,6 +271,31 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
       toast.success(`Đã tự động phân chia ${eligible.length} từ khóa (mỗi ngày ${articlesPerDay} bài).`);
     } finally {
       setIsScheduling(false);
+    }
+  };
+
+  // Kích hoạt Chiến dịch chạy tự động theo lịch (Auto Scheduler Cadence)
+  const handleStartCampaignScheduler = async () => {
+    if (!selectedCampaignId) {
+      toast.error('Vui lòng chọn Chiến dịch.');
+      return;
+    }
+
+    setIsStartingCampaign(true);
+    try {
+      const res = await post<{ success: boolean; message: string; data?: any }>(
+        `/campaigns/${selectedCampaignId}/start`,
+        {}
+      );
+      toast.success(res?.message || 'Đã kích hoạt chiến dịch! Hệ thống sẽ tự động viết bài theo đúng lịch trình.');
+      setCampaigns((prev) =>
+        prev.map((c) => (c.id === selectedCampaignId ? { ...c, status: 'processing' } : c))
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Không thể kích hoạt chiến dịch';
+      toast.error(msg);
+    } finally {
+      setIsStartingCampaign(false);
     }
   };
 
@@ -463,7 +489,7 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
         </div>
 
         {/* Campaign Importer Dropdown */}
-        <div className="flex items-center gap-2.5 w-full lg:w-auto">
+        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
           <span className="text-xs font-medium text-slate-500 shrink-0">Chiến dịch:</span>
           <select
             value={selectedCampaignId || ''}
@@ -476,6 +502,19 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
               </option>
             ))}
           </select>
+          {selectedCampaign && (
+            <Badge
+              variant="outline"
+              className={cn(
+                'text-[11px] font-semibold px-2 py-0.5 rounded-lg shrink-0',
+                selectedCampaign.status === 'processing'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-slate-50 text-slate-600 border-slate-200'
+              )}
+            >
+              {selectedCampaign.status === 'processing' ? '● Đang tự động chạy' : '○ Chờ kích hoạt'}
+            </Badge>
+          )}
         </div>
       </div>
 
@@ -636,17 +675,34 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
             </span>
           </label>
 
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              type="button"
+              disabled={isStartingCampaign}
+              onClick={handleStartCampaignScheduler}
+              className="gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold px-3.5 py-1.5 rounded-xl shadow-xs"
+              title="Kích hoạt chiến dịch để hệ thống tự động viết bài theo đúng ngày giờ đã xếp"
+            >
+              {isStartingCampaign ? (
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Play className="h-3.5 w-3.5 fill-white text-white" />
+              )}
+              {selectedCampaign?.status === 'processing'
+                ? 'Đang Chạy Tự Động Theo Lịch'
+                : 'Kích Hoạt Tự Động Viết Bài Theo Lịch'}
+            </Button>
+
             {onStartFlowWithCampaign && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => selectedCampaign && onStartFlowWithCampaign(selectedCampaign, pendingKeywords.length || totalKeywords)}
-                className="gap-1.5 border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-xs font-semibold"
+                className="gap-1.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold rounded-xl"
               >
-                <Play className="h-3.5 w-3.5 text-emerald-600" />
-                Chạy Flow Tự Động Hóa Real-Time
+                <Zap className="h-3.5 w-3.5 text-blue-600" />
+                Chạy Flow Real-Time
               </Button>
             )}
           </div>

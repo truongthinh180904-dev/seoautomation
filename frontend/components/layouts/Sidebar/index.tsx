@@ -32,6 +32,7 @@ import {
   ChevronLeft,
   Users,
   Plus,
+  Cpu,
 } from 'lucide-react';
 
 interface NavItem {
@@ -72,7 +73,6 @@ const navGroups: NavGroup[] = [
       { title: 'Sản xuất Hàng loạt', href: '/bulk-generator', icon: Layers },
       { title: 'Liên kết Nội bộ (SILO)', href: '/internal-links', icon: Link2 },
       { title: 'Hồ sơ Thương hiệu', href: '/brand-knowledge', icon: BookOpen },
-      { title: 'Nhập từ khóa Excel', href: ROUTES.DASHBOARD.IMPORT_WIZARD, icon: FileSpreadsheet },
     ],
   },
   {
@@ -88,6 +88,7 @@ const navGroups: NavGroup[] = [
     label: 'Hệ thống & Kết nối',
     items: [
       { title: 'Websites & WordPress', href: ROUTES.DASHBOARD.WORDPRESS, icon: Globe },
+      { title: 'Cấu hình AI & API Keys', href: '/settings/ai-providers', icon: Cpu, badge: 'GPT', badgeColor: 'bg-emerald-100 text-emerald-700' },
       { title: 'Gói cước & Ví Credit', href: ROUTES.DASHBOARD.SUBSCRIPTION, icon: CreditCard },
       { title: 'Thông báo Hệ thống', href: ROUTES.DASHBOARD.NOTIFICATIONS, icon: Bell, badge: '3', badgeColor: 'bg-rose-100 text-rose-700' },
       { title: 'Cài đặt Chung', href: ROUTES.DASHBOARD.SETTINGS, icon: Settings },
