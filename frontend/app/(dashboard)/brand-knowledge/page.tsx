@@ -598,46 +598,86 @@ export default function BrandKnowledgePage() {
   const activeIndustryProfile = industryProfiles.find((p) => p.key === formData.industry_key);
 
   return (
-    <div className="container mx-auto space-y-6 p-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between bg-white p-5 rounded-3xl border border-slate-100 shadow-xs">
+    <div className="space-y-5 font-sans">
+      {/* Clean AuraSEO Header (#0060AF + 5px radius) */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between bg-white p-5 rounded-[5px] border border-[#CFEBFC] shadow-2xs">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="rounded-xl bg-blue-50 p-2 text-blue-600">
+            <div className="flex h-9 w-9 items-center justify-center rounded-[5px] bg-[#CFEBFC] text-[#0060AF]">
               <BookOpen className="h-5 w-5" />
             </div>
-            <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-800">Hồ Sơ Doanh Nghiệp &amp; Brand Knowledge</h1>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-[#0060AF]">
+                Kho Kiến Thức &amp; Hồ Sơ Thương Hiệu
+              </h1>
+              <p className="text-xs text-[#52718a] mt-0.5">
+                Biến website và tài liệu doanh nghiệp thành bộ não chuẩn E-E-A-T &amp; văn phong riêng cho AI Content Engine.
+              </p>
+            </div>
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Khai báo hồ sơ doanh nghiệp, chứng thực chuyên môn E-E-A-T, định hướng thương hiệu và Industry Profile đa ngành cho AI Content Engine.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant="outline"
             onClick={() => setIsQuickScanOpen(true)}
-            className="gap-2 border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100 rounded-xl text-xs font-semibold"
+            className="gap-1.5 bg-[#0060AF] hover:bg-[#005299] text-white rounded-[5px] text-xs font-semibold shadow-2xs"
           >
-            <Sparkles className="h-4 w-4" />
+            <Sparkles className="h-3.5 w-3.5 text-[#CFEBFC]" />
             Quét Web Tạo Nhanh
           </Button>
           <Button
             variant="outline"
             onClick={() => setIsStyleCloneOpen(true)}
-            className="gap-2 border-violet-200 bg-violet-50/70 text-violet-700 hover:bg-violet-100 rounded-xl text-xs font-semibold"
+            className="gap-1.5 border-[#9FD7F9] bg-[#f5faff] text-[#0060AF] hover:bg-[#CFEBFC]/50 rounded-[5px] text-xs font-semibold"
           >
-            <PenTool className="h-4 w-4" />
+            <PenTool className="h-3.5 w-3.5" />
             Copy Văn Phong
           </Button>
-          <Button onClick={openCreateDialog} className="gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs">
-            <Plus className="h-4 w-4" />
-            Thêm Hồ sơ Doanh nghiệp
+          <Button
+            variant="outline"
+            onClick={openCreateDialog}
+            className="gap-1.5 border-[#d9ecfa] text-[#334e68] hover:border-[#9FD7F9] hover:text-[#0060AF] rounded-[5px] text-xs font-semibold"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Tạo thủ công
           </Button>
         </div>
       </div>
 
+      {/* Archust-inspired 4 KPI Knowledge Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-[5px] border border-[#CFEBFC] bg-white p-4 shadow-2xs">
+          <p className="text-[11px] font-medium text-[#52718a]">Tổng hồ sơ kiến thức</p>
+          <p className="text-2xl font-bold text-[#0060AF] mt-1">{brandProfiles.length}</p>
+          <p className="text-[11px] text-[#627d98] mt-0.5">Hồ sơ doanh nghiệp &amp; Skill</p>
+        </div>
+        <div className="rounded-[5px] border border-[#CFEBFC] bg-white p-4 shadow-2xs">
+          <p className="text-[11px] font-medium text-[#52718a]">Sẵn sàng cho AI</p>
+          <p className="text-2xl font-bold text-emerald-600 mt-1">
+            {brandProfiles.filter((p) => p.is_default || Boolean(p.brand_name)).length}
+          </p>
+          <p className="text-[11px] text-[#627d98] mt-0.5">Tự động nạp vào bài viết</p>
+        </div>
+        <div className="rounded-[5px] border border-[#CFEBFC] bg-white p-4 shadow-2xs">
+          <p className="text-[11px] font-medium text-[#52718a]">Sản phẩm &amp; USP</p>
+          <p className="text-2xl font-bold text-[#0f2537] mt-1">
+            {brandProfiles.reduce(
+              (acc, p) => acc + (p.unique_selling_points?.length || 0) + (p.product_catalog?.length || 0),
+              0
+            )}
+          </p>
+          <p className="text-[11px] text-[#627d98] mt-0.5">Sự thật xác minh chống bịa</p>
+        </div>
+        <div className="rounded-[5px] border border-[#CFEBFC] bg-white p-4 shadow-2xs">
+          <p className="text-[11px] font-medium text-[#52718a]">Hồ sơ mặc định</p>
+          <p className="text-sm font-bold text-[#0060AF] mt-2 truncate">
+            {brandProfiles.find((p) => p.is_default)?.brand_name || 'Chưa chọn mặc định'}
+          </p>
+          <p className="text-[11px] text-[#627d98] mt-1">Áp dụng tự động cho AI Aura</p>
+        </div>
+      </div>
+
       {/* Control Bar: Website selector & Filters */}
-      <div className="flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-sm md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-3 rounded-[5px] border border-[#CFEBFC] bg-white p-3.5 shadow-2xs md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Globe className="h-4 w-4 text-muted-foreground" />
@@ -685,13 +725,19 @@ export default function BrandKnowledgePage() {
 
       {/* Main Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'profiles' | 'tester')}>
-        <TabsList className="grid w-full grid-cols-2 md:w-[440px]">
-          <TabsTrigger value="profiles" className="gap-2">
-            <BookOpen className="h-4 w-4" />
+        <TabsList className="bg-[#eef7fe] border border-[#CFEBFC] p-1 rounded-[5px] w-fit flex gap-1">
+          <TabsTrigger
+            value="profiles"
+            className="gap-1.5 rounded-[5px] px-3.5 text-xs font-semibold data-[state=active]:bg-[#0060AF] data-[state=active]:text-white"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
             Hồ sơ Doanh nghiệp ({brandProfiles.length})
           </TabsTrigger>
-          <TabsTrigger value="tester" className="gap-2">
-            <Sparkles className="h-4 w-4" />
+          <TabsTrigger
+            value="tester"
+            className="gap-1.5 rounded-[5px] px-3.5 text-xs font-semibold data-[state=active]:bg-[#0060AF] data-[state=active]:text-white"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
             Thử nghiệm Context &amp; Từ cấm
           </TabsTrigger>
         </TabsList>
@@ -730,35 +776,62 @@ export default function BrandKnowledgePage() {
                   (profile.eeat_credentials?.verified_achievements?.length || 0) +
                   (profile.eeat_credentials?.operating_license ? 1 : 0);
 
+                const completenessChecks = [
+                  Boolean(profile.brand_name),
+                  Boolean(profile.tagline || profile.business_profile?.company_intro),
+                  (profile.unique_selling_points?.length || 0) > 0,
+                  (profile.product_catalog?.length || 0) > 0,
+                  Boolean(profile.tone_of_voice),
+                  eeatCount > 0,
+                ];
+                const completenessPct = Math.round(
+                  (completenessChecks.filter(Boolean).length / completenessChecks.length) * 100
+                );
+
                 return (
                   <Card
                     key={profile.id}
-                    className={`relative flex flex-col justify-between transition-all hover:shadow-md ${
-                      profile.is_default ? 'border-primary shadow-sm ring-1 ring-primary/20' : ''
+                    className={`relative flex flex-col justify-between rounded-[5px] transition-all hover:shadow-md ${
+                      profile.is_default
+                        ? 'border-[#0060AF] shadow-xs ring-1 ring-[#0060AF]/20'
+                        : 'border-[#d9ecfa] hover:border-[#6EC2F7]'
                     }`}
                   >
                     <CardHeader className="pb-3">
                       <div className="flex items-start justify-between gap-2">
-                        <div>
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <CardTitle className="text-xl font-bold">{profile.brand_name}</CardTitle>
+                            <CardTitle className="text-base font-bold text-[#0060AF]">{profile.brand_name}</CardTitle>
                             {profile.is_default && (
-                              <Badge className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1">
+                              <Badge className="bg-[#0060AF] hover:bg-[#005299] text-white rounded-[5px] gap-1 text-[10px]">
                                 <Star className="h-3 w-3 fill-current" />
                                 Mặc định
                               </Badge>
                             )}
                             {profile.business_model && (
-                              <Badge variant="outline" className="text-xs font-semibold">
+                              <Badge variant="outline" className="text-[10px] font-semibold rounded-[5px] border-[#9FD7F9] text-[#0060AF]">
                                 {profile.business_model}
                               </Badge>
                             )}
                           </div>
                           {profile.tagline && (
-                            <CardDescription className="mt-1 font-medium italic text-foreground/80">
+                            <CardDescription className="mt-1 text-xs font-medium italic text-[#52718a]">
                               &ldquo;{profile.tagline}&rdquo;
                             </CardDescription>
                           )}
+
+                          {/* Profile Completeness Meter */}
+                          <div className="mt-2.5 flex items-center gap-2">
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-[5px] bg-[#CFEBFC]/60">
+                              <div
+                                className="h-full rounded-[5px] bg-[#0060AF] transition-all"
+                                style={{ width: `${completenessPct}%` }}
+                              />
+                            </div>
+                            <span className="text-[10px] font-bold text-[#0060AF] shrink-0">
+                              Hoàn thiện {completenessPct}%
+                            </span>
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-1">

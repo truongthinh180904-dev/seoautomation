@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\KeywordResearchController;
 use App\Http\Controllers\Api\V1\MediaAssetController;
 use App\Http\Controllers\Api\V1\EditorMediaController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\PublishingChannelController;
 use App\Http\Controllers\Api\V1\QueueStatusController;
 use App\Http\Controllers\Api\V1\ScheduleController;
 use App\Http\Controllers\Api\V1\SEO\RankTrackerController;
@@ -129,9 +130,18 @@ Route::prefix('v1')->group(function () {
                 Route::post('query', [Ga4IntegrationController::class, 'query']);
             });
 
-            // WordPress Sites
+            // WordPress Sites (legacy backward-compatible)
             Route::apiResource('wordpress-sites', WordPressSiteController::class);
             Route::post('wordpress-sites/{id}/test', [WordPressSiteController::class, 'test']);
+
+            // Multi-Platform Publishing Channels (WordPress, WordPress.com, Ghost, Webflow, Webhook, Shopify, Haravan)
+            Route::get('publishing-channels/catalog', [PublishingChannelController::class, 'catalog']);
+            Route::get('publishing-channels', [PublishingChannelController::class, 'index']);
+            Route::post('publishing-channels', [PublishingChannelController::class, 'store']);
+            Route::put('publishing-channels/{id}', [PublishingChannelController::class, 'update']);
+            Route::delete('publishing-channels/{id}', [PublishingChannelController::class, 'destroy']);
+            Route::post('publishing-channels/{id}/test', [PublishingChannelController::class, 'test']);
+            Route::post('articles/{articleId}/publish-channel', [PublishingChannelController::class, 'publishArticle']);
 
             // Campaigns — SEO campaign management
             Route::get('campaigns/{id}/stats', [CampaignController::class, 'stats']);

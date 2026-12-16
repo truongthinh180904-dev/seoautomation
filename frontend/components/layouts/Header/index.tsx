@@ -1,32 +1,34 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Menu,
   Search,
-  HelpCircle,
   Settings,
   Bell,
-  LayoutGrid,
-  UserCircle,
   Shield,
   CreditCard,
   LogOut,
   FileText,
   Key,
   Layers,
-  Sparkles,
   BotMessageSquare,
   BarChart3,
   TrendingUp,
-  Globe,
+  Send,
   PanelLeftOpen,
+  BookOpen,
+  Cpu,
+  Calendar,
+  ChevronRight,
+  Sparkles,
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Sidebar } from '../Sidebar';
 import { useAuth } from '@/hooks/useAuth';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,210 +45,326 @@ interface HeaderProps {
   onToggleSidebar?: () => void;
 }
 
+const ROUTE_TITLES: Record<string, string> = {
+  '/dashboard': 'Tổng quan',
+  '/articles': 'Kho nội dung',
+  '/chatbot': 'Trợ lý AI Aura',
+  '/analytics': 'SEO & Phân tích',
+  '/multi-channel': 'Xuất bản đa kênh',
+  '/wordpress': 'Xuất bản đa kênh',
+  '/bulk-generator': 'Sản xuất hàng loạt',
+  '/brand-knowledge': 'Hồ sơ & Kiến thức',
+  '/keywords': 'Từ khóa mục tiêu',
+  '/keywords/research': 'Khám phá từ khóa',
+  '/keywords/clusters': 'Cụm chủ đề',
+  '/competitor/serp': 'Đối thủ Top 3 SERP',
+  '/campaigns': 'Chiến dịch SEO',
+  '/internal-links': 'Liên kết nội bộ',
+  '/rank-tracker': 'Theo dõi thứ hạng',
+  '/queue': 'Hàng đợi tác vụ',
+  '/websites': 'Quản lý Websites',
+  '/settings': 'Cài đặt chung',
+  '/settings/ai-providers': 'Cấu hình AI & API Keys',
+  '/settings/schedules': 'Lịch chạy tự động',
+  '/settings/subscription': 'Gói dịch vụ & Ví Credit',
+  '/notifications': 'Thông báo',
+};
+
+const COMMAND_ITEMS = [
+  { title: 'Tạo bài viết mới bằng Trợ lý AI Aura', href: '/chatbot', icon: BotMessageSquare, group: 'Thao tác nhanh' },
+  { title: 'Sản xuất bài viết hàng loạt', href: '/bulk-generator', icon: Layers, group: 'Thao tác nhanh' },
+  { title: 'Kết nối kênh xuất bản đa nền tảng', href: '/multi-channel', icon: Send, group: 'Thao tác nhanh' },
+  { title: 'Quét website & tạo Hồ sơ thương hiệu', href: '/brand-knowledge', icon: BookOpen, group: 'Thao tác nhanh' },
+  { title: 'Tổng quan bảng điều khiển', href: '/dashboard', icon: Sparkles, group: 'Điều hướng' },
+  { title: 'Kho bài viết SEO', href: '/articles', icon: FileText, group: 'Điều hướng' },
+  { title: 'Quản lý từ khóa', href: '/keywords', icon: Key, group: 'Điều hướng' },
+  { title: 'Thống kê GSC & GA4', href: '/analytics', icon: BarChart3, group: 'Điều hướng' },
+  { title: 'Theo dõi thứ hạng từ khóa', href: '/rank-tracker', icon: TrendingUp, group: 'Điều hướng' },
+  { title: 'Lịch chạy tự động', href: '/settings/schedules', icon: Calendar, group: 'Điều hướng' },
+  { title: 'Cấu hình AI & API Keys', href: '/settings/ai-providers', icon: Cpu, group: 'Hệ thống' },
+  { title: 'Gói dịch vụ & Ví Credit', href: '/settings/subscription', icon: CreditCard, group: 'Hệ thống' },
+  { title: 'Cài đặt chung', href: '/settings', icon: Settings, group: 'Hệ thống' },
+];
+
 export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderProps) {
   const { logout, isLoggingOut } = useAuth();
   const user = useAuthStore((state) => state.user);
   const router = useRouter();
-  const [searchQuery, setSearchQuery] = useState('');
+  const pathname = usePathname();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const isSuperAdmin =
     user?.role === 'super_admin' ||
     Boolean((user as { is_platform_admin?: boolean } | null)?.is_platform_admin);
 
-  const getInitials = (name: string) => {
-    return name
+  const pageTitle = useMemo(() => {
+    if (ROUTE_TITLES[pathname]) return ROUTE_TITLES[pathname];
+    const match = Object.keys(ROUTE_TITLES)
+      .sort((a, b) => b.length - a.length)
+      .find((key) => pathname.startsWith(`${key}/`));
+    return match ? ROUTE_TITLES[match] : 'Tổng quan';
+  }, [pathname]);
+
+  const filteredCommands = useMemo(() => {
+    const q = commandQuery.trim().toLowerCase();
+    if (!q) return COMMAND_ITEMS;
+    return COMMAND_ITEMS.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q) ||
+        item.href.toLowerCase().includes(q)
+    );
+  }, [commandQuery]);
+
+  const getInitials = (name: string) =>
+    name
       .split(' ')
       .map((n) => n[0])
       .join('')
       .toUpperCase()
       .substring(0, 2);
+
+  const handleSelectCommand = (href: string) => {
+    setPaletteOpen(false);
+    setCommandQuery('');
+    router.push(href);
   };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      router.push(`/articles?search=${encodeURIComponent(searchQuery.trim())}`);
-    }
+  const handleSearchArticles = () => {
+    const q = commandQuery.trim();
+    if (!q) return;
+    setPaletteOpen(false);
+    setCommandQuery('');
+    router.push(`/articles?search=${encodeURIComponent(q)}`);
   };
-
-  // 9-dot app grid shortcuts
-  const appShortcuts = [
-    { title: 'Bài viết SEO', href: '/articles', icon: FileText, color: 'text-blue-600 bg-blue-50' },
-    { title: 'Từ khóa', href: '/keywords', icon: Key, color: 'text-emerald-600 bg-emerald-50' },
-    { title: 'Trợ lý AI', href: '/chatbot', icon: BotMessageSquare, color: 'text-purple-600 bg-purple-50' },
-    { title: 'Sản xuất loạt', href: '/bulk-generator', icon: Layers, color: 'text-amber-600 bg-amber-50' },
-    { title: 'Thứ hạng', href: '/rank-tracker', icon: TrendingUp, color: 'text-rose-600 bg-rose-50' },
-    { title: 'Phân tích', href: '/analytics', icon: BarChart3, color: 'text-cyan-600 bg-cyan-50' },
-    { title: 'WordPress', href: '/wordpress', icon: Globe, color: 'text-blue-700 bg-blue-50' },
-    { title: 'Ví Credit', href: '/settings/subscription', icon: CreditCard, color: 'text-indigo-600 bg-indigo-50' },
-    { title: 'Cài đặt', href: '/settings', icon: Settings, color: 'text-slate-600 bg-slate-100' },
-  ];
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between bg-white/95 backdrop-blur-md px-4 md:px-6 border-b border-slate-100 shadow-2xs font-sans">
-      {/* Left: Mobile trigger & Desktop Expand button */}
-      <div className="flex items-center gap-3">
-        {/* Mobile Hamburger */}
-        <div className="flex items-center md:hidden">
-          <Sheet>
-            <SheetTrigger className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer">
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Mở menu</span>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-68 p-0 border-r-slate-200 bg-white">
-              <SheetTitle className="sr-only">Menu Điều Hướng</SheetTitle>
-              <div className="h-full overflow-y-auto">
-                <Sidebar />
-              </div>
-            </SheetContent>
-          </Sheet>
+    <>
+      <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between gap-3 bg-white/90 backdrop-blur-md px-4 md:px-6 border-b border-[#CFEBFC] font-sans">
+        {/* Left: Mobile trigger, Collapse restore & Breadcrumb */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center md:hidden">
+            <Sheet>
+              <SheetTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#9FD7F9] bg-[#CFEBFC]/30 text-[#0b5fa5] hover:bg-[#CFEBFC]/60 cursor-pointer">
+                <Menu className="h-4 w-4" />
+                <span className="sr-only">Mở menu</span>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-64 p-0 border-r-[#CFEBFC] bg-white">
+                <SheetTitle className="sr-only">Menu Điều Hướng</SheetTitle>
+                <div className="h-full overflow-y-auto">
+                  <Sidebar />
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
+
+          {isSidebarCollapsed && onToggleSidebar && (
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              className="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#9FD7F9] bg-[#CFEBFC]/30 text-[#27A4F2] hover:bg-[#CFEBFC]/60 transition-colors cursor-pointer"
+              title="Mở thanh bên"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+            </button>
+          )}
+
+          {/* AuraSEO Breadcrumb */}
+          <nav className="flex items-center gap-1.5 text-xs text-[#52718a] truncate">
+            <Link
+              href="/dashboard"
+              className="font-bold text-[#0060AF] hover:text-[#27A4F2] transition-colors hidden sm:inline"
+            >
+              AuraSEO
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5 text-[#9FD7F9] hidden sm:inline shrink-0" />
+            <span className="font-bold text-[#0f2537] truncate">{pageTitle}</span>
+          </nav>
         </div>
 
-        {/* Desktop Expand Sidebar Button (when collapsed) */}
-        {isSidebarCollapsed && onToggleSidebar && (
+        {/* Center: Signature Ice-Blue Command Search Bar (5px radius) */}
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className="hidden sm:flex items-center justify-between gap-3 h-9 w-full max-w-sm px-3.5 rounded-[5px] border border-[#9FD7F9]/80 bg-[#CFEBFC]/25 hover:bg-[#CFEBFC]/45 text-xs text-[#52718a] transition-colors cursor-pointer"
+        >
+          <span className="flex items-center gap-2 truncate">
+            <Search className="h-3.5 w-3.5 text-[#0060AF] shrink-0" />
+            <span className="truncate">Tìm bài viết, từ khóa, công cụ...</span>
+          </span>
+          <kbd className="inline-flex items-center rounded-[5px] border border-[#9FD7F9] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#0060AF] shrink-0">
+            Ctrl K
+          </kbd>
+        </button>
+
+        {/* Right: Actions */}
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={onToggleSidebar}
-            className="hidden md:inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors"
-            title="Mở menu Workspace"
+            onClick={() => setPaletteOpen(true)}
+            className="flex sm:hidden h-8 w-8 items-center justify-center rounded-[5px] bg-[#CFEBFC]/40 text-[#0060AF] cursor-pointer"
+            title="Tìm kiếm nhanh"
           >
-            <PanelLeftOpen className="h-4 w-4 text-blue-600" />
-            <span>Workspace</span>
+            <Search className="h-4 w-4" />
           </button>
-        )}
-      </div>
 
-      {/* Center: Search Bar matching Google Workspace Style */}
-      <div className="flex-1 max-w-2xl px-2 md:px-6">
-        <form onSubmit={handleSearchSubmit} className="relative w-full">
-          <div className="relative flex items-center">
-            <Search className="absolute left-4 h-4 w-4 text-slate-400 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm kiếm tệp, email, sự kiện..."
-              className="w-full h-11 pl-11 pr-4 rounded-full bg-[#edf2fa] hover:bg-[#e4ebf7] focus:bg-white focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 border border-transparent text-sm text-slate-800 placeholder:text-slate-500 transition-all outline-hidden shadow-2xs"
-            />
-          </div>
-        </form>
-      </div>
+          <Link
+            href="/settings/ai-providers"
+            className="hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[5px] border border-[#9FD7F9]/80 bg-white hover:bg-[#CFEBFC]/35 text-[11px] font-semibold text-[#0060AF] transition-colors"
+            title="Cấu hình AI & API Keys"
+          >
+            <Cpu className="h-3.5 w-3.5 text-[#0060AF]" />
+            <span>AI Keys</span>
+          </Link>
 
-      {/* Right Action Icons matching reference screenshot */}
-      <div className="flex items-center gap-1 sm:gap-2">
-        {/* Help Icon */}
-        <Link
-          href="/chatbot"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-          title="Trợ giúp & Hỗ trợ"
-        >
-          <HelpCircle className="h-5 w-5" />
-        </Link>
+          <Link
+            href="/notifications"
+            className="relative flex h-8 w-8 items-center justify-center rounded-[5px] text-[#52718a] hover:bg-[#CFEBFC]/40 hover:text-[#0060AF] transition-colors"
+            title="Thông báo"
+          >
+            <Bell className="h-4 w-4" />
+          </Link>
 
-        {/* Settings Icon */}
-        <Link
-          href="/settings"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-          title="Cài đặt hệ thống"
-        >
-          <Settings className="h-5 w-5" />
-        </Link>
-
-        {/* Notifications Icon with Badge */}
-        <Link
-          href="/notifications"
-          className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-          title="Thông báo"
-        >
-          <Bell className="h-5 w-5" />
-          <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-blue-600 ring-2 ring-white" />
-        </Link>
-
-        {/* 9-dot Grid / Google-style App Launcher */}
-        <DropdownMenu>
-          <DropdownMenuTrigger className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors outline-hidden cursor-pointer">
-            <LayoutGrid className="h-5 w-5" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-72 p-3 rounded-2xl border-slate-200 shadow-xl" align="end">
-            <DropdownMenuLabel className="text-xs font-bold text-slate-500 uppercase tracking-wider px-2 pb-2">
-              Ứng dụng & Công cụ SEO
-            </DropdownMenuLabel>
-            <div className="grid grid-cols-3 gap-2">
-              {appShortcuts.map((app) => {
-                const Icon = app.icon;
-                return (
-                  <Link
-                    key={app.title}
-                    href={app.href}
-                    className="flex flex-col items-center justify-center p-2.5 rounded-xl hover:bg-slate-100 transition-all text-center group"
-                  >
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl mb-1.5 ${app.color} transition-transform group-hover:scale-110 shadow-2xs`}>
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <span className="text-[11px] font-semibold text-slate-700 leading-tight">
-                      {app.title}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {/* User Profile Avatar Dropdown */}
-        <DropdownMenu>
-          <DropdownMenuTrigger className="ml-1 outline-hidden cursor-pointer group">
-            <Avatar className="h-9 w-9 ring-2 ring-transparent group-hover:ring-blue-400/40 transition-all shadow-2xs">
-              <AvatarImage src={user?.avatar_url || ''} alt={user?.name || 'Mai'} />
-              <AvatarFallback className="bg-gradient-to-tr from-blue-600 to-indigo-600 text-white text-xs font-bold">
-                {user?.name ? getInitials(user.name) : 'M'}
-              </AvatarFallback>
-            </Avatar>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-60 rounded-2xl border-slate-200 shadow-xl" align="end">
-            <DropdownMenuLabel className="font-normal p-3">
-              <div className="flex flex-col space-y-1">
-                <p className="text-sm font-bold text-slate-900 leading-none">
-                  {user?.name || 'Mai (Nha Khoa Smile)'}
+          <DropdownMenu>
+            <DropdownMenuTrigger className="ml-0.5 outline-hidden cursor-pointer group">
+              <Avatar className="h-8 w-8 rounded-[5px] ring-1 ring-[#9FD7F9] group-hover:ring-[#0060AF] transition-all">
+                <AvatarImage src={user?.avatar_url || ''} alt={user?.name || 'User'} />
+                <AvatarFallback className="rounded-[5px] bg-[#0060AF] text-white text-[11px] font-bold">
+                  {user?.name ? getInitials(user.name) : 'U'}
+                </AvatarFallback>
+              </Avatar>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-56 rounded-xl border-[#9FD7F9] shadow-lg" align="end">
+              <DropdownMenuLabel className="font-normal p-2.5">
+                <p className="text-xs font-bold text-[#0f2537] leading-none truncate">
+                  {user?.name || 'Tài khoản'}
                 </p>
-                <p className="text-xs text-slate-500 leading-none mt-1">
-                  {user?.email || 'admin@example.com'}
+                <p className="text-[11px] text-[#52718a] leading-none mt-1 truncate">
+                  {user?.email || ''}
                 </p>
-              </div>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="p-0">
-              <Link
-                href="/settings/subscription"
-                className="flex items-center gap-2.5 px-3 py-2 w-full cursor-pointer text-xs font-medium text-slate-700 hover:text-blue-600"
-              >
-                <CreditCard className="w-4 h-4 text-blue-600" />
-                <span>Ví Credit & Gói cước</span>
-              </Link>
-            </DropdownMenuItem>
-            {isSuperAdmin && (
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
               <DropdownMenuItem className="p-0">
                 <Link
-                  href="/admin"
-                  className="flex items-center gap-2.5 px-3 py-2 w-full text-blue-700 cursor-pointer text-xs font-bold"
+                  href="/settings/ai-providers"
+                  className="flex items-center gap-2 px-2.5 py-2 w-full cursor-pointer text-xs text-[#334e68]"
                 >
-                  <Shield className="w-4 h-4" />
-                  <span>Trang Quản trị Admin</span>
+                  <Cpu className="w-3.5 h-3.5 text-[#27A4F2]" />
+                  <span>Cấu hình AI & API Keys</span>
                 </Link>
               </DropdownMenuItem>
+              <DropdownMenuItem className="p-0">
+                <Link
+                  href="/settings/subscription"
+                  className="flex items-center gap-2 px-2.5 py-2 w-full cursor-pointer text-xs text-[#334e68]"
+                >
+                  <CreditCard className="w-3.5 h-3.5 text-[#27A4F2]" />
+                  <span>Ví Credit & Gói cước</span>
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem className="p-0">
+                <Link
+                  href="/settings"
+                  className="flex items-center gap-2 px-2.5 py-2 w-full cursor-pointer text-xs text-[#334e68]"
+                >
+                  <Settings className="w-3.5 h-3.5 text-[#52718a]" />
+                  <span>Cài đặt chung</span>
+                </Link>
+              </DropdownMenuItem>
+              {isSuperAdmin && (
+                <DropdownMenuItem className="p-0">
+                  <Link
+                    href="/admin"
+                    className="flex items-center gap-2 px-2.5 py-2 w-full text-[#27A4F2] cursor-pointer text-xs font-semibold"
+                  >
+                    <Shield className="w-3.5 h-3.5" />
+                    <span>Trang Quản trị Admin</span>
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => logout()}
+                disabled={isLoggingOut}
+                className="text-rose-600 cursor-pointer focus:text-rose-600 flex items-center gap-2 px-2.5 py-2 text-xs font-medium"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Đăng xuất</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+
+      {/* Ctrl+K Command Palette */}
+      <Dialog open={paletteOpen} onOpenChange={setPaletteOpen}>
+        <DialogContent className="sm:max-w-lg p-0 overflow-hidden rounded-2xl border-[#9FD7F9] gap-0">
+          <DialogTitle className="sr-only">Tìm kiếm nhanh AuraSEO</DialogTitle>
+          <div className="flex items-center border-b border-[#CFEBFC] bg-[#f8fcff] px-3.5">
+            <Search className="h-4 w-4 text-[#27A4F2] shrink-0" />
+            <input
+              type="text"
+              autoFocus
+              value={commandQuery}
+              onChange={(e) => setCommandQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && filteredCommands.length === 0 && commandQuery.trim()) {
+                  handleSearchArticles();
+                } else if (e.key === 'Enter' && filteredCommands.length > 0) {
+                  handleSelectCommand(filteredCommands[0].href);
+                }
+              }}
+              placeholder="Đi tới trang, công cụ hoặc gõ từ khóa tìm bài viết..."
+              className="w-full h-12 px-3 text-sm text-[#0f2537] placeholder:text-[#627d98] outline-hidden bg-transparent"
+            />
+          </div>
+
+          <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+            {filteredCommands.map((item) => {
+              const IconComp = item.icon;
+              return (
+                <button
+                  key={item.href + item.title}
+                  type="button"
+                  onClick={() => handleSelectCommand(item.href)}
+                  className="flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[#334e68] hover:bg-[#CFEBFC]/45 hover:text-[#0b5fa5] transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <IconComp className="h-4 w-4 text-[#27A4F2] shrink-0" />
+                    <span className="truncate font-medium">{item.title}</span>
+                  </div>
+                  <span className="rounded-full bg-[#eef7fe] px-2 py-0.5 text-[10px] font-medium text-[#52718a] shrink-0">
+                    {item.group}
+                  </span>
+                </button>
+              );
+            })}
+
+            {commandQuery.trim() && (
+              <button
+                type="button"
+                onClick={handleSearchArticles}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[#0b5fa5] bg-[#CFEBFC]/60 hover:bg-[#CFEBFC] transition-colors cursor-pointer"
+              >
+                <Search className="h-4 w-4 text-[#27A4F2] shrink-0" />
+                <span>Tìm trong Kho bài viết: &ldquo;{commandQuery.trim()}&rdquo;</span>
+              </button>
             )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => logout()}
-              disabled={isLoggingOut}
-              className="text-rose-600 cursor-pointer focus:text-rose-600 flex items-center gap-2.5 px-3 py-2 text-xs font-semibold"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Đăng xuất</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </header>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

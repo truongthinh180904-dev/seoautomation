@@ -35,6 +35,7 @@ import { useArticles } from '@/hooks/useArticles';
 import { useKeywords } from '@/hooks/useKeywords';
 import { useCurrentSubscription } from '@/hooks/useBilling';
 import { useAnalyticsSummary, useUsageAnalytics, useAICosts } from '@/hooks/useAnalytics';
+import { OnboardingAndHealthBanner } from '@/components/features/dashboard/OnboardingAndHealthBanner';
 import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
@@ -404,6 +405,14 @@ export default function DashboardPage() {
           </Button>
         </div>
       )}
+
+      {/* Onboarding Checklist & Workspace Health (Archust-inspired) */}
+      <OnboardingAndHealthBanner
+        userName={userName}
+        totalArticles={Number(summary.data?.total ?? 0)}
+        publishedArticles={Number(summary.data?.by_status?.published ?? 0)}
+        totalKeywords={Number(summary.data?.total_keywords ?? 0)}
+      />
 
       {/* ========================================================= */}
       {/* 1. KHỐI THAY THẾ: BIỂU ĐỒ CỘT & BIỂU ĐỒ GỢN SÓNG (TABS)  */}
@@ -1121,16 +1130,16 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* 3. System Operational Status Card */}
-          <div className="rounded-3xl bg-slate-900 p-6 text-white space-y-4 shadow-xl border border-slate-800">
-            <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          {/* 3. System Operational Status Card (Clean White + #0060AF + 5px radius) */}
+          <div className="rounded-[5px] bg-white p-5 text-[#0f2537] space-y-4 shadow-2xs border border-[#CFEBFC]">
+            <h3 className="text-sm font-bold text-[#0060AF] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
               Trạng thái vận hành AuraSEO
             </h3>
-            <div className="space-y-3 pt-1">
-              <div className="flex items-center justify-between py-1 border-b border-slate-800 text-xs">
-                <span className="text-slate-400 font-normal">AI Horizon Workers</span>
-                <span className="flex items-center gap-1.5 font-medium text-emerald-400">
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center justify-between py-1.5 border-b border-[#eef7fe] text-xs">
+                <span className="text-[#52718a] font-medium">AI Horizon Workers</span>
+                <span className="flex items-center gap-1.5 font-semibold text-emerald-600">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
@@ -1138,9 +1147,9 @@ export default function DashboardPage() {
                   Active
                 </span>
               </div>
-              <div className="flex items-center justify-between py-1 border-b border-slate-800 text-xs">
-                <span className="text-slate-400 font-normal">Multi-Agent Pipeline</span>
-                <span className="flex items-center gap-1.5 font-medium text-emerald-400">
+              <div className="flex items-center justify-between py-1.5 border-b border-[#eef7fe] text-xs">
+                <span className="text-[#52718a] font-medium">Multi-Agent Pipeline</span>
+                <span className="flex items-center gap-1.5 font-semibold text-emerald-600">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
@@ -1148,18 +1157,20 @@ export default function DashboardPage() {
                   Operational
                 </span>
               </div>
-              <div className="flex items-center justify-between py-1 border-b border-slate-800 text-xs">
-                <span className="text-slate-400 font-normal">Credit Ledger</span>
-                <span className="inline-flex px-2 py-0.5 rounded bg-emerald-950 text-[10px] font-semibold text-emerald-300 border border-emerald-800">
+              <div className="flex items-center justify-between py-1.5 border-b border-[#eef7fe] text-xs">
+                <span className="text-[#52718a] font-medium">Credit Ledger</span>
+                <span className="inline-flex px-2 py-0.5 rounded-[5px] bg-emerald-50 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
                   Synchronized
                 </span>
               </div>
             </div>
-            <div className="pt-2">
-              <Button asChild variant="outline" className="w-full rounded-2xl border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-slate-200 text-xs font-semibold py-4 cursor-pointer">
-                <Link href="/queue">
-                  Theo dõi hàng đợi AI (Queue)
-                </Link>
+            <div className="pt-1">
+              <Button
+                asChild
+                variant="outline"
+                className="w-full rounded-[5px] border-[#9FD7F9] bg-[#f5faff] hover:bg-[#CFEBFC]/50 text-[#0060AF] text-xs font-semibold py-4 cursor-pointer"
+              >
+                <Link href="/queue">Theo dõi hàng đợi AI (Queue)</Link>
               </Button>
             </div>
           </div>

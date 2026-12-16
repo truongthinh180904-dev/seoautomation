@@ -9,7 +9,10 @@ import {
   Loader2,
   X,
   Sparkles,
+  Cpu,
 } from 'lucide-react';
+import api from '@/lib/api/client';
+import { toast } from 'sonner';
 import {
   ChatImageUploadDropzone,
   UploadedImage,
@@ -37,7 +40,47 @@ export function ChatInputBox({
   const [content, setContent] = useState('');
   const [images, setImages] = useState<UploadedImage[]>([]);
   const [showDropzone, setShowDropzone] = useState(false);
+  const [qualityTier, setQualityTier] = useState<'standard' | 'premium'>('standard');
+  const [imageMode, setImageMode] = useState<'stock' | 'hybrid' | 'ai'>('stock');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    api
+      .get<{
+        data?: {
+          writing_quality_tier?: 'standard' | 'premium';
+          image_source_strategy?: 'stock' | 'hybrid' | 'ai';
+        };
+      }>('/settings/ai-providers')
+      .then((res) => {
+        if (!mounted || !res.data?.data) return;
+        if (res.data.data.writing_quality_tier) setQualityTier(res.data.data.writing_quality_tier);
+        if (res.data.data.image_source_strategy) setImageMode(res.data.data.image_source_strategy);
+      })
+      .catch(() => {
+        // ignore if unconfigured
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const updateQuickConfig = async (
+    nextTier: 'standard' | 'premium',
+    nextImgMode: 'stock' | 'hybrid' | 'ai'
+  ) => {
+    setQualityTier(nextTier);
+    setImageMode(nextImgMode);
+    try {
+      await api.put('/settings/ai-providers', {
+        writing_quality_tier: nextTier,
+        image_source_strategy: nextImgMode,
+      });
+    } catch {
+      toast.error('Không thể đồng bộ cấu hình AI nhanh.');
+    }
+  };
 
   // Auto-resize textarea height as content changes
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -219,13 +262,45 @@ export function ChatInputBox({
           </div>
         </div>
 
-        {/* Hint footer */}
-        <div className="flex items-center justify-between border-t border-border/40 bg-muted/15 px-3 py-1 text-[11px] text-muted-foreground">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="h-3 w-3 text-sky-600" />
-            <span>Aura AI SEO Copilot • Tích hợp 10 Tools SEO Phase 1 & 2</span>
+        {/* Archust-inspired Quick Selector Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 bg-muted/15 px-3 py-1.5 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700">
+              <Cpu className="h-3 w-3 text-slate-500" />
+              <select
+                value={qualityTier}
+                onChange={(e) =>
+                  updateQuickConfig(e.target.value as 'standard' | 'premium', imageMode)
+                }
+                aria-label="Chế độ viết AI"
+                className="bg-transparent text-[11px] font-medium text-slate-800 outline-none cursor-pointer"
+              >
+                <option value="standard">GPT-4.1 mini · Tiêu chuẩn (~150đ)</option>
+                <option value="premium">GPT-4.1 · Pillar chuyên sâu</option>
+              </select>
+            </div>
+
+            <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700">
+              <ImageIcon className="h-3 w-3 text-slate-500" />
+              <select
+                value={imageMode}
+                onChange={(e) =>
+                  updateQuickConfig(qualityTier, e.target.value as 'stock' | 'hybrid' | 'ai')
+                }
+                aria-label="Chế độ ảnh"
+                className="bg-transparent text-[11px] font-medium text-slate-800 outline-none cursor-pointer"
+              >
+                <option value="stock">Ảnh: Stock (0đ)</option>
+                <option value="hybrid">Ảnh: Kết hợp</option>
+                <option value="ai">Ảnh: AI 100%</option>
+              </select>
+            </div>
           </div>
-          <span className="hidden sm:inline">Nhấn Enter để gửi, Shift + Enter để xuống dòng</span>
+
+          <span className="hidden sm:inline text-[11px] text-slate-400">
+            <Sparkles className="inline h-3 w-3 mr-1 text-blue-600" />
+            Enter gửi · Shift+Enter xuống dòng
+          </span>
         </div>
       </div>
     </div>

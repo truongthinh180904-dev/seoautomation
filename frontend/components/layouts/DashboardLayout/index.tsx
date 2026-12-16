@@ -18,27 +18,30 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   return (
     <div
       className={cn(
-        'flex flex-col bg-[#f0f4f9] text-slate-800 antialiased',
+        'flex flex-col bg-[#f5faff] text-[#0f2537] antialiased',
         isFixedViewportPage ? 'h-screen max-h-screen overflow-hidden' : 'min-h-screen'
       )}
     >
       <div className={cn('flex flex-1', isFixedViewportPage && 'min-h-0 overflow-hidden')}>
-        {/* Left Sidebar: Nền trắng thuần (bg-white) & Ẩn thanh cuộn (scrollbar-none) */}
+        {/* Left Sidebar: Full 256px or Mini Icon-Rail 68px when collapsed */}
         <aside
           className={cn(
-            'hidden flex-col border-r border-slate-200/80 bg-white transition-all duration-200 md:flex shrink-0 sticky top-0 h-screen max-h-screen overflow-hidden',
-            isSidebarCollapsed ? 'w-0 overflow-hidden border-r-0' : 'w-64'
+            'hidden flex-col border-r border-[#CFEBFC] bg-white transition-all duration-200 md:flex shrink-0 sticky top-0 h-screen max-h-screen overflow-hidden',
+            isSidebarCollapsed ? 'w-[68px]' : 'w-64'
           )}
         >
           <div className="flex-1 min-h-0 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-            <Sidebar onCollapse={() => setIsSidebarCollapsed(true)} />
+            <Sidebar
+              collapsed={isSidebarCollapsed}
+              onCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+            />
           </div>
         </aside>
 
         {/* Main Content Area */}
         <main
           className={cn(
-            'flex w-full flex-col flex-1 min-w-0 bg-[#f0f4f9]',
+            'flex w-full flex-col flex-1 min-w-0 bg-[#f5faff]',
             isFixedViewportPage && 'h-screen max-h-screen overflow-hidden'
           )}
         >

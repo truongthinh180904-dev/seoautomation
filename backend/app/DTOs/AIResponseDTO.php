@@ -20,34 +20,39 @@ class AIResponseDTO extends Data
 
     public function totalCostUsd(): float
     {
-        $model = strtolower($this->model);
+        $model = strtolower(trim($this->model));
+        $configuredModels = (array) config('ai_costs.models', []);
 
-        $inputPricePerM = 0;
-        $outputPricePerM = 0;
+        $inputPricePerM = null;
+        $outputPricePerM = null;
 
-        if (str_contains($model, 'gpt-4o-mini')) {
-            $inputPricePerM = 0.15;
-            $outputPricePerM = 0.60;
-        } elseif (str_contains($model, 'gpt-4o')) {
-            $inputPricePerM = 5.0;
-            $outputPricePerM = 15.0;
-        } elseif (str_contains($model, 'claude-3-5-sonnet')) {
-            $inputPricePerM = 3.0;
-            $outputPricePerM = 15.0;
-        } elseif (str_contains($model, 'gemini-2.5-flash')) {
-            $inputPricePerM = 0.30;
-            $outputPricePerM = 2.50;
-        } elseif (str_contains($model, 'gemini-1.5-flash')) {
-            $inputPricePerM = 0.075;
-            $outputPricePerM = 0.30;
-        } elseif (str_contains($model, 'gemini-1.5-pro')) {
-            $inputPricePerM = 1.25;
-            $outputPricePerM = 5.0;
-        } elseif (str_contains($model, 'deepseek-chat')) {
-            $inputPricePerM = 0.14;
-            $outputPricePerM = 0.28;
-        } else {
-            $fallback = config('ai_costs.fallback_model_rate', ['input' => 1.0, 'output' => 2.0]);
+        // 1. Exact match from config('ai_costs.models')
+        foreach ($configuredModels as $configKey => $rates) {
+            if (strtolower((string) $configKey) === $model && is_array($rates)) {
+                $inputPricePerM = (float) ($rates['input'] ?? 0);
+                $outputPricePerM = (float) ($rates['output'] ?? 0);
+                break;
+            }
+        }
+
+        // 2. Prefix / partial match (longest key first so gpt-4.1-mini matches before gpt-4.1)
+        if ($inputPricePerM === null) {
+            $keys = array_keys($configuredModels);
+            usort($keys, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+
+            foreach ($keys as $configKey) {
+                $lowerKey = strtolower((string) $configKey);
+                if ($lowerKey !== '' && str_contains($model, $lowerKey) && is_array($configuredModels[$configKey])) {
+                    $inputPricePerM = (float) ($configuredModels[$configKey]['input'] ?? 0);
+                    $outputPricePerM = (float) ($configuredModels[$configKey]['output'] ?? 0);
+                    break;
+                }
+            }
+        }
+
+        // 3. Fallback rate
+        if ($inputPricePerM === null) {
+            $fallback = (array) config('ai_costs.fallback_model_rate', ['input' => 1.0, 'output' => 2.0]);
             $inputPricePerM = (float) ($fallback['input'] ?? 1.0);
             $outputPricePerM = (float) ($fallback['output'] ?? 2.0);
         }

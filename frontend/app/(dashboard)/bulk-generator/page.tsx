@@ -85,6 +85,8 @@ export default function BulkGeneratorPage() {
   const [lengthTierOption, setLengthTierOption] = useState<'auto' | 'short' | 'standard' | 'comprehensive' | 'pillar' | 'custom'>('auto');
   const [customWordCount, setCustomWordCount] = useState<number>(1500);
   const [targetWordCount, setTargetWordCount] = useState<number>(1400);
+  const [qualityTier, setQualityTier] = useState<'standard' | 'premium'>('standard');
+  const [imageMode, setImageMode] = useState<'stock' | 'hybrid' | 'ai'>('stock');
   const [includeImages, setIncludeImages] = useState<boolean>(true);
   const [autoInternalLinks, setAutoInternalLinks] = useState<boolean>(true);
   const [publishMode, setPublishMode] = useState<'publish' | 'scheduled' | 'draft'>('scheduled');
@@ -348,6 +350,8 @@ export default function BulkGeneratorPage() {
         tone,
         target_word_count: computedWordCount,
         length_tier: lengthTierOption,
+        quality_tier: qualityTier,
+        image_mode: imageMode,
         include_images: includeImages,
         auto_publish: publishMode === 'publish',
         auto_internal_links: autoInternalLinks,
@@ -435,6 +439,8 @@ export default function BulkGeneratorPage() {
         tone,
         target_word_count: computedWordCount,
         length_tier: lengthTierOption,
+        quality_tier: qualityTier,
+        image_mode: imageMode,
         include_images: includeImages,
         auto_publish: publishMode === 'publish',
         auto_internal_links: autoInternalLinks,
@@ -500,28 +506,24 @@ export default function BulkGeneratorPage() {
 
       {/* Main Tabs Navigation */}
       <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)}>
-        <TabsList className="bg-slate-100 p-1 rounded-2xl flex flex-wrap gap-1">
-          <TabsTrigger value="calendar" className="flex items-center gap-1.5 text-xs font-medium rounded-xl">
-            <CalendarIcon className="w-3.5 h-3.5 text-blue-600" />
+        <TabsList className="bg-[#eef7fe] border border-[#CFEBFC] p-1 rounded-[5px] flex flex-wrap gap-1">
+          <TabsTrigger value="calendar" className="flex items-center gap-1.5 text-xs font-semibold rounded-[5px]">
+            <CalendarIcon className="w-3.5 h-3.5 text-[#0060AF]" />
             Lịch Sản Xuất Silo
           </TabsTrigger>
-          <TabsTrigger value="flow" className="flex items-center gap-1.5 text-xs font-medium rounded-xl">
-            <Zap className="w-3.5 h-3.5 text-amber-500" />
+          <TabsTrigger value="flow" className="flex items-center gap-1.5 text-xs font-semibold rounded-[5px]">
+            <Zap className="w-3.5 h-3.5 text-[#27A4F2]" />
             Flow Tự Động Hóa Real-Time
           </TabsTrigger>
-          <TabsTrigger value="create" className="flex items-center gap-1.5 text-xs font-medium rounded-xl">
-            <PlusCircle className="w-3.5 h-3.5 text-indigo-500" />
-            Sản Xuất Nhanh
-          </TabsTrigger>
-          <TabsTrigger value="monitor" className="flex items-center gap-1.5 text-xs font-medium rounded-xl">
-            <Clock className="w-3.5 h-3.5 text-sky-500" />
+          <TabsTrigger value="monitor" className="flex items-center gap-1.5 text-xs font-semibold rounded-[5px]">
+            <Clock className="w-3.5 h-3.5 text-[#0060AF]" />
             Tiến Độ Realtime
             {activeBatch && activeBatch.status === 'processing' && (
-              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse ml-0.5" />
+              <span className="w-2 h-2 rounded-full bg-[#0060AF] animate-pulse ml-0.5" />
             )}
           </TabsTrigger>
-          <TabsTrigger value="history" className="flex items-center gap-1.5 text-xs font-medium rounded-xl">
-            <History className="w-3.5 h-3.5 text-slate-500" />
+          <TabsTrigger value="history" className="flex items-center gap-1.5 text-xs font-semibold rounded-[5px]">
+            <History className="w-3.5 h-3.5 text-[#52718a]" />
             Lịch Sử Lô ({pastBatches.length})
           </TabsTrigger>
         </TabsList>
@@ -531,7 +533,7 @@ export default function BulkGeneratorPage() {
           <BulkProductionCalendar onStartFlowWithCampaign={handleStartFlowWithCampaign} />
         </TabsContent>
 
-        {/* TAB 2: FLOW TỰ ĐỘNG HÓA REAL-TIME (NODE CANVAS) */}
+        {/* TAB 2: FLOW TỰ ĐỘNG HÓA REAL-TIME */}
         <TabsContent value="flow" className="mt-5 space-y-6">
           <AutomationFlowCanvas
             campaignName={activeFlowCampaign}
@@ -706,6 +708,37 @@ export default function BulkGeneratorPage() {
                             <span className="text-xs text-slate-400">từ</span>
                           </div>
                         )}
+                      </div>
+                    </div>
+
+                    {/* Quick Selectors: Chế độ viết AI & Chế độ ảnh (0đ Stock / Hybrid / AI) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-slate-700">
+                          Chế độ viết AI (Model Routing)
+                        </label>
+                        <select
+                          value={qualityTier}
+                          onChange={(e) => setQualityTier(e.target.value as 'standard' | 'premium')}
+                          className="w-full h-9 px-3 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        >
+                          <option value="standard">Tiêu chuẩn — GPT-4.1 mini (~150đ/bài)</option>
+                          <option value="premium">Chuyên sâu Pillar — GPT-4.1 (~700đ/bài)</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-slate-700">
+                          Chế độ ảnh minh họa
+                        </label>
+                        <select
+                          value={imageMode}
+                          onChange={(e) => setImageMode(e.target.value as 'stock' | 'hybrid' | 'ai')}
+                          className="w-full h-9 px-3 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        >
+                          <option value="stock">Ảnh Stock miễn phí (0đ — Pexels/Unsplash/Wikimedia)</option>
+                          <option value="hybrid">Kết hợp Hybrid (Ưu tiên Stock, thiếu mới tạo AI)</option>
+                          <option value="ai">AI Tạo ảnh 100% (Gemini Image / OpenAI)</option>
+                        </select>
                       </div>
                     </div>
 

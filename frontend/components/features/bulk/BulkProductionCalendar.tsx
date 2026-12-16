@@ -114,6 +114,8 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
   const [newKeywordText, setNewKeywordText] = useState('');
   const [newTopicText, setNewTopicText] = useState('Nha khoa Thẩm mỹ');
   const [newTimeText, setNewTimeText] = useState('09:00');
+  const [newWriteTimeText, setNewWriteTimeText] = useState('08:30');
+  const [editWriteTimeText, setEditWriteTimeText] = useState('08:30');
   const [newIsPillar, setNewIsPillar] = useState(false);
 
   // Load campaigns
@@ -918,30 +920,35 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700">Ngày xuất bản</label>
                   <input
                     type="date"
                     value={editingItem.date}
                     onChange={(e) => setEditingItem({ ...editingItem, date: e.target.value })}
-                    className="h-9 w-full rounded-xl border border-slate-200 px-3 text-xs"
+                    className="h-9 w-full rounded-[5px] border border-[#9FD7F9] px-3 text-xs"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Khung giờ đăng</label>
-                  <select
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Giờ viết bài AI</label>
+                  <input
+                    type="time"
+                    value={editWriteTimeText}
+                    onChange={(e) => setEditWriteTimeText(e.target.value)}
+                    className="h-9 w-full rounded-[5px] border border-[#9FD7F9] px-3 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Giờ đăng bài</label>
+                  <input
+                    type="time"
                     value={editingItem.time}
                     onChange={(e) => setEditingItem({ ...editingItem, time: e.target.value })}
-                    className="h-9 w-full rounded-xl border border-slate-200 px-3 text-xs"
-                  >
-                    <option value="09:00">09:00 (Sáng)</option>
-                    <option value="11:30">11:30 (Trưa)</option>
-                    <option value="14:00">14:00 (Đầu chiều)</option>
-                    <option value="16:00">16:00 (Cuối chiều)</option>
-                    <option value="20:00">20:00 (Tối vàng)</option>
-                  </select>
+                    className="h-9 w-full rounded-[5px] border border-[#9FD7F9] px-3 text-xs"
+                  />
                 </div>
               </div>
 
@@ -1029,30 +1036,35 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">Ngày xuất bản</label>
                 <input
                   type="date"
                   value={targetAddDate}
                   onChange={(e) => setTargetAddDate(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-slate-200 px-3 text-xs"
+                  className="h-9 w-full rounded-[5px] border border-[#9FD7F9] px-3 text-xs"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Khung giờ đăng</label>
-                <select
+                <label className="mb-1 block text-xs font-medium text-slate-700">Giờ viết bài AI</label>
+                <input
+                  type="time"
+                  value={newWriteTimeText}
+                  onChange={(e) => setNewWriteTimeText(e.target.value)}
+                  className="h-9 w-full rounded-[5px] border border-[#9FD7F9] px-3 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Giờ đăng bài</label>
+                <input
+                  type="time"
                   value={newTimeText}
                   onChange={(e) => setNewTimeText(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-slate-200 px-3 text-xs"
-                >
-                  <option value="09:00">09:00 (Sáng)</option>
-                  <option value="11:30">11:30 (Trưa)</option>
-                  <option value="14:00">14:00 (Đầu chiều)</option>
-                  <option value="16:00">16:00 (Cuối chiều)</option>
-                  <option value="20:00">20:00 (Tối vàng)</option>
-                </select>
+                  className="h-9 w-full rounded-[5px] border border-[#9FD7F9] px-3 text-xs"
+                />
               </div>
             </div>
 

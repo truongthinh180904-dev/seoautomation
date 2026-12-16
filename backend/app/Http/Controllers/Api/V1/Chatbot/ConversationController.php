@@ -17,6 +17,7 @@ use App\Models\Workspace;
 use App\Services\Chatbot\AiOrchestratorService;
 use App\Services\Chatbot\ConversationService;
 use App\Services\Chatbot\IntentParserService;
+use App\Services\Chatbot\SmartCopilotService;
 use App\Services\Media\ImageOptimizationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -523,7 +524,10 @@ class ConversationController extends Controller
             }
         }
 
-        $isOtherToolCommand = (bool) preg_match('/(chấm điểm|audit|đăng bài|wordpress|publish|search console|gsc|ga4|thứ hạng|rank|làm mới|refresh|top 3|đối thủ)/ui', $lower);
+        $smartCopilot = app(SmartCopilotService::class);
+        $isAdvisoryOrControl = $smartCopilot->isAdvisoryOrSystemControl($content, $validated['mode'] ?? null);
+
+        $isOtherToolCommand = $isAdvisoryOrControl || (bool) preg_match('/(chấm điểm|audit|đăng bài|wordpress|publish|search console|gsc|ga4|thứ hạng|rank|làm mới|refresh|top 3|đối thủ)/ui', $lower);
         $isWriteModeDirectTopic = (($validated['mode'] ?? '') === 'writing' && ! $isOtherToolCommand && mb_strlen($content, 'UTF-8') >= 4 && mb_strlen($content, 'UTF-8') <= 140);
         if (! $extractedKeyword && ($isWriteModeDirectTopic || str_contains($lower, 'tạo bài') || str_contains($lower, 'viết bài') || str_contains($lower, 'soạn bài') || str_contains($lower, 'lên bài'))) {
             $candidate = preg_replace('/^(?:hãy\s+|giúp tôi\s+|cho tôi\s+)?(?:tạo bài viết|viết bài chuẩn seo|viết bài seo|viết bài|soạn bài|tạo bài|lên bài)\s*(?:về|cho|theo)?\s*(?:từ khóa|từ khoá|chủ đề)?\s*[:\-]?\s*/iu', '', $content) ?? $content;
@@ -627,13 +631,24 @@ class ConversationController extends Controller
         } elseif ($intent->intent === UserIntentDTO::INTENT_ARTICLE_WRITE && empty($extractedKeyword)) {
             $replyContent = 'Bạn muốn mình tạo bài viết chuẩn SEO cho **từ khóa chính** nào? Hãy nhập trực tiếp từ khóa (ví dụ: *"viết bài về nha khoa smile uy tín"* hoặc *"tạo bài viết bọc răng sứ giá bao nhiêu"*), mình sẽ lập tức phân tích Top 3 SERP và khởi tạo bài viết hoàn chỉnh ngay cho bạn!';
         } else {
-            // Sử dụng Gemini 3.1 Pro để phân tích sâu và trả lời mượt mà giữ ngữ cảnh lịch sử
-            $replyContent = $this->generateConversationalAiReply(
-                userPrompt: $content,
-                historyContext: $historyContextText,
-                website: $website,
-                workspace: $workspace
-            );
+            // Luồng thông minh riêng: 1) Điều khiển hệ thống/tự động hóa ngay trong chat -> 2) Suy luận tư vấn & phân tích GSC/GA4 thật
+            $cmdResult = $smartCopilot->tryExecuteSystemCommand($content, $workspace, $website);
+
+            if ($cmdResult['handled']) {
+                $replyContent = (string) ($cmdResult['reply'] ?? '');
+                $toolCalls = $cmdResult['tool_calls'] ?? [];
+                $metadata = array_merge($metadata, $cmdResult['metadata'] ?? []);
+            } else {
+                $smartResult = $smartCopilot->generateSmartAdvisoryReply(
+                    userPrompt: $content,
+                    historyContext: $historyContextText,
+                    workspace: $workspace,
+                    website: $website
+                );
+                $replyContent = $smartResult['reply'];
+                $toolCalls = $smartResult['tool_calls'];
+                $metadata = array_merge($metadata, $smartResult['metadata']);
+            }
 
             if (! empty($extractedKeyword)) {
                 $metadata['keyword'] = $extractedKeyword;
