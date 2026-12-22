@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { ensureRenderableHtml } from '@/lib/utils/html';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ContentDiffData } from '@/hooks/useContentOptimization';
@@ -250,7 +251,7 @@ export const ContentDiffViewer: React.FC<ContentDiffViewerProps> = ({
             <CardContent className="p-4 flex-1 overflow-y-auto">
               <div
                 className="prose prose-sm max-w-none text-slate-700"
-                dangerouslySetInnerHTML={{ __html: originalContent }}
+                dangerouslySetInnerHTML={{ __html: ensureRenderableHtml(originalContent) }}
               />
             </CardContent>
           </Card>
@@ -271,7 +272,7 @@ export const ContentDiffViewer: React.FC<ContentDiffViewerProps> = ({
             <CardContent className="p-4 flex-1 overflow-y-auto">
               <div
                 className="prose prose-sm max-w-none text-slate-900"
-                dangerouslySetInnerHTML={{ __html: proposedContent }}
+                dangerouslySetInnerHTML={{ __html: ensureRenderableHtml(proposedContent) }}
               />
             </CardContent>
           </Card>

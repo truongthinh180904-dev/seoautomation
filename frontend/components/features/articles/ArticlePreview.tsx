@@ -1,32 +1,16 @@
 import React, { useMemo } from 'react';
 import ArticlePipelineStatus from './ArticlePipelineStatus';
+import { ensureRenderableHtml } from '@/lib/utils/html';
 
 interface ArticlePreviewProps {
   article: Article;
-}
-
-function sanitizeHtmlContent(html: string): string {
-  if (!html) return '<p>No content generated yet.</p>';
-
-  return html
-    // Loại bỏ thẻ script, iframe, object, embed, form, input
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
-    .replace(/<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi, '')
-    .replace(/<embed\b[^<]*(?:(?!<\/embed>)<[^<]*)*<\/embed>/gi, '')
-    .replace(/<form\b[^<]*(?:(?!<\/form>)<[^<]*)*<\/form>/gi, '')
-    // Loại bỏ các thuộc tính event handler như onclick, onload, onerror...
-    .replace(/\s+on\w+\s*=\s*(?:'[^']*'|"[^"]*"|[^\s>]+)/gi, '')
-    // Loại bỏ giao thức javascript: trong href hoặc src
-    .replace(/href\s*=\s*['"]?javascript:[^'"]*['"]?/gi, 'href="#"')
-    .replace(/src\s*=\s*['"]?javascript:[^'"]*['"]?/gi, 'src=""');
 }
 
 export default function ArticlePreview({ article }: ArticlePreviewProps) {
   const quality = article.quality_report;
 
   const sanitizedContent = useMemo(() => {
-    return sanitizeHtmlContent(article.content || '');
+    return ensureRenderableHtml(article.content || '') || '<p>No content generated yet.</p>';
   }, [article.content]);
 
   return (

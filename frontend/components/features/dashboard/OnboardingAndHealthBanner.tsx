@@ -7,7 +7,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { AuraWorkflowCanvas } from '@/components/features/workflow/AuraWorkflowCanvas';
 import { MultiPlatformPublishersGrid } from '@/components/features/publishing/MultiPlatformPublishersGrid';
 import {
   Dialog,
@@ -30,7 +29,6 @@ import {
   Send,
   ChevronDown,
   ChevronUp,
-  Layers,
   ShieldCheck,
   Loader2,
   Globe,
@@ -49,7 +47,6 @@ type StepModalId = 'brand' | 'ai' | 'publisher' | 'article' | 'publish' | null;
 const COLLAPSE_KEY = 'auraseo_onboarding_collapsed_v1';
 
 export function OnboardingAndHealthBanner({
-  userName,
   totalArticles,
   publishedArticles,
   totalKeywords,
@@ -277,54 +274,7 @@ export function OnboardingAndHealthBanner({
   return (
     <>
       <div className="space-y-4">
-        {/* AuraSEO Signature Deep-Blue Hero Strip (#0060AF -> #27A4F2, 5px radius) */}
-        <div className="relative overflow-hidden rounded-[5px] bg-gradient-to-r from-[#0060AF] via-[#137fd0] to-[#27A4F2] p-5 sm:p-6 text-white shadow-sm">
-          <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#6EC2F7]/20 blur-2xl" />
-          <div className="pointer-events-none absolute right-24 -bottom-16 h-36 w-36 rounded-full bg-[#CFEBFC]/20 blur-2xl" />
-
-          <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h1 className="text-lg sm:text-[22px] font-semibold tracking-tight leading-snug text-white">
-                Xin chào {userName}, hôm nay mình sản xuất nội dung gì?
-              </h1>
-              <p className="text-xs sm:text-[13px] font-normal text-[#CFEBFC]/95 max-w-2xl">
-                Kết hợp phân tích Top 3 SERP, chống bịa 3 lớp và xuất bản đa nền tảng chỉ trong một luồng gọn nhẹ.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Link
-                href="/bulk-generator"
-                className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/30 px-3.5 py-2 text-xs font-semibold text-white transition-colors"
-              >
-                <Layers className="h-3.5 w-3.5" />
-                <span>Sản xuất hàng loạt</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => setActiveModal('publisher')}
-                className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/30 px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>Xuất bản đa kênh</span>
-              </button>
-              <Link
-                href="/chatbot"
-                className="inline-flex items-center gap-1.5 rounded-[5px] bg-white text-[#0060AF] hover:bg-[#CFEBFC] px-4 py-2 text-xs font-bold shadow-xs transition-colors"
-              >
-                <BotMessageSquare className="h-3.5 w-3.5 text-[#0060AF]" />
-                <span>Mở Trợ lý AI Aura</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Interactive @xyflow/react Automation Pipeline Showcase with generous top/bottom spacing */}
-          <div className="relative mt-5">
-            <AuraWorkflowCanvas compact isRunning />
-          </div>
-        </div>
-
-        {/* AuraSEO Stepper & Readiness Strip (click any step -> opens in-place action modal!) */}
+        {/* AuraSeo Stepper & Readiness Strip (click any step -> opens in-place action modal!) */}
         <div className="rounded-[5px] border border-[#CFEBFC] bg-white p-4 sm:p-5 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">

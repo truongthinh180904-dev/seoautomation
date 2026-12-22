@@ -18,6 +18,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { ensureRenderableHtml } from '@/lib/utils/html';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { InChatInlineToolbar } from './InChatInlineToolbar';
@@ -312,7 +313,7 @@ export function InChatArticleCard({
           >
             {article.content ? (
               <div
-                dangerouslySetInnerHTML={{ __html: article.content }}
+                dangerouslySetInnerHTML={{ __html: ensureRenderableHtml(article.content) }}
                 className="prose prose-xs max-w-none text-foreground"
               />
             ) : (

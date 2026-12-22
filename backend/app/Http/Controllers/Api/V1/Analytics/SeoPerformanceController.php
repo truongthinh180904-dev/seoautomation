@@ -31,6 +31,13 @@ class SeoPerformanceController extends Controller
             ], 400);
         }
 
+        if ($request->has('compare') && is_string($request->input('compare'))) {
+            $normalizedCompare = filter_var($request->input('compare'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            if ($normalizedCompare !== null) {
+                $request->merge(['compare' => $normalizedCompare]);
+            }
+        }
+
         $validated = $request->validate([
             'website_id' => 'nullable|integer',
             'date_from' => 'nullable|date_format:Y-m-d',

@@ -2,8 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
+import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/lib/constants/routes';
 import { useAuthStore } from '@/stores/authStore';
@@ -46,14 +45,11 @@ import {
   TrendingUp,
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
-  Plus,
   Cpu,
   Check,
   Send,
   LogOut,
   Shield,
-  Sparkles,
   SlidersHorizontal,
 } from 'lucide-react';
 
@@ -101,18 +97,16 @@ interface SidebarProps {
 
 export function Sidebar({ className, collapsed = false, onCollapse }: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
-  const activeWorkspaceId = useAuthStore((state) => state.activeWorkspaceId);
-  const setActiveWorkspaceId = useAuthStore((state) => state.setActiveWorkspaceId);
   const { logout, isLoggingOut } = useAuth();
   const subQuery = useCurrentSubscription();
 
+  const [mounted, setMounted] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<string[]>(DEFAULT_PINNED_IDS);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
@@ -152,10 +146,6 @@ export function Sidebar({ className, collapsed = false, onCollapse }: SidebarPro
     [pinnedIds]
   );
 
-  const workspaces = user?.workspaces ?? [];
-  const currentWorkspace =
-    workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0] ?? null;
-
   const isSuperAdmin =
     user?.role === 'super_admin' ||
     Boolean((user as { is_platform_admin?: boolean } | null)?.is_platform_admin);
@@ -166,12 +156,6 @@ export function Sidebar({ className, collapsed = false, onCollapse }: SidebarPro
     100,
     Math.round((availableCredits / Math.max(cycleGranted, 1)) * 100)
   );
-
-  const handleSwitchWorkspace = (workspaceId: number) => {
-    setActiveWorkspaceId(workspaceId);
-    queryClient.invalidateQueries();
-    router.refresh();
-  };
 
   const isRouteActive = (href: string) => {
     if (href === ROUTES.DASHBOARD.KEYWORDS) {
@@ -196,49 +180,48 @@ export function Sidebar({ className, collapsed = false, onCollapse }: SidebarPro
       .toUpperCase()
       .slice(0, 2);
 
+  const displayUserName = mounted && user?.name ? user.name : 'Tài khoản';
+  const displayUserEmail = mounted && user?.email ? user.email : '';
+  const displayInitials = mounted && user?.name ? getInitials(user.name) : 'U';
+
   // Collapsed Icon-Rail Mode (68px wide, stays visible with crisp icons)
   if (collapsed) {
     return (
       <nav
         className={cn(
-          'flex flex-col h-full justify-between items-center select-none py-4 px-2 font-sans bg-gradient-to-b from-[#f8fcff] via-white to-white',
+          'flex flex-col h-full justify-between items-center select-none font-sans bg-gradient-to-b from-[#f8fcff] via-white to-white',
           className
         )}
       >
-        <div className="flex flex-col items-center gap-3 w-full">
-          <Link
-            href="/dashboard"
-            title="AuraSEO"
-            className="flex h-9 w-9 items-center justify-center rounded-[5px] bg-[#0060AF] p-1 shadow-xs"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.png"
-              alt="AuraSEO"
-              className="h-full w-full object-contain rounded-[3px] bg-white/95 p-0.5"
-            />
-          </Link>
-
-          {onCollapse && (
-            <button
-              type="button"
-              onClick={onCollapse}
-              title="Mở rộng thanh bên"
-              className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#CFEBFC] bg-[#f5faff] text-[#0060AF] hover:bg-[#CFEBFC]/60 transition-colors cursor-pointer"
+        <div className="flex flex-col items-center w-full">
+          <div className="flex h-14 w-full items-center justify-center border-b border-[#CFEBFC] bg-white shrink-0">
+            <Link
+              href="/dashboard"
+              title="AuraSeo"
+              className="flex h-9 w-9 items-center justify-center rounded-full"
             >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          )}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo.png"
+                alt="AuraSeo"
+                className="h-9 w-9 object-contain"
+              />
+            </Link>
+          </div>
 
-          <Link
-            href="/chatbot"
-            title="Viết bài SEO với AI"
-            className="flex h-9 w-9 items-center justify-center rounded-[5px] bg-[#0060AF] hover:bg-[#005299] text-white shadow-xs transition-colors"
-          >
-            <Sparkles className="h-4 w-4 text-[#CFEBFC]" />
-          </Link>
+          <div className="flex flex-col items-center gap-3 w-full px-2 py-3">
+            {onCollapse && (
+              <button
+                type="button"
+                onClick={onCollapse}
+                title="Mở rộng thanh bên"
+                className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#CFEBFC] bg-[#f5faff] text-[#0060AF] hover:bg-[#CFEBFC]/60 transition-colors cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            )}
 
-          <div className="flex flex-col items-center gap-1 w-full pt-2 border-t border-[#CFEBFC]">
+            <div className="flex flex-col items-center gap-1 w-full pt-2 border-t border-[#CFEBFC]">
             {PRIMARY_NAV.map((item) => {
               const active = isRouteActive(item.href);
               const IconComp = item.icon;
@@ -287,9 +270,10 @@ export function Sidebar({ className, collapsed = false, onCollapse }: SidebarPro
               );
             })}
           </div>
+          </div>
         </div>
 
-        <div className="flex flex-col items-center gap-2 pt-3 border-t border-[#CFEBFC] w-full">
+        <div className="flex flex-col items-center gap-2 py-3 px-2 border-t border-[#CFEBFC] w-full">
           <Link
             href="/settings/subscription"
             title={`${availableCredits.toLocaleString()} Credits khả dụng`}
@@ -299,10 +283,10 @@ export function Sidebar({ className, collapsed = false, onCollapse }: SidebarPro
           </Link>
           <Link
             href="/settings"
-            title={user?.name || 'Cài đặt tài khoản'}
+            title={displayUserName}
             className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-[#0060AF] text-white text-[11px] font-bold"
           >
-            {user?.name ? getInitials(user.name) : 'U'}
+            {displayInitials}
           </Link>
         </div>
       </nav>
@@ -313,28 +297,26 @@ export function Sidebar({ className, collapsed = false, onCollapse }: SidebarPro
     <>
       <nav
         className={cn(
-          'flex flex-col h-full justify-between select-none px-3 py-4 font-sans bg-gradient-to-b from-[#f8fcff] via-white to-white',
+          'flex flex-col h-full justify-between select-none font-sans bg-gradient-to-b from-[#f8fcff] via-white to-white',
           className
         )}
       >
-        <div className="space-y-4">
+        <div>
           {/* Brand Header */}
-          <div className="flex items-center justify-between px-1.5">
+          <div className="flex h-14 items-center justify-between px-4 border-b border-[#CFEBFC] bg-white">
             <Link href="/dashboard" className="flex items-center gap-2.5 group min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#0060AF] p-1 shadow-xs">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/logo.png"
-                  alt="AuraSEO"
-                  className="h-full w-full object-contain rounded-[3px] bg-white/95 p-0.5"
-                />
-              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo.png"
+                alt="AuraSeo"
+                className="h-9 w-9 shrink-0 object-contain"
+              />
               <div className="flex flex-col min-w-0">
-                <span className="text-[15px] font-extrabold tracking-tight text-[#0060AF] leading-none">
-                  Aura<span className="text-[#27A4F2]">SEO</span>
+                <span className="text-[18px] font-bold tracking-tight text-[#0f172a] leading-tight">
+                  AuraSeo
                 </span>
-                <span className="text-[10px] font-medium text-[#52718a] mt-1 truncate">
-                  AI Content Suite
+                <span className="text-[11px] font-normal text-[#64748b] leading-tight truncate">
+                  Designed by auraweb.vn
                 </span>
               </div>
             </Link>
@@ -343,7 +325,7 @@ export function Sidebar({ className, collapsed = false, onCollapse }: SidebarPro
               <button
                 type="button"
                 onClick={onCollapse}
-                className="rounded-[5px] p-1.5 text-[#52718a] hover:bg-[#CFEBFC]/50 hover:text-[#0060AF] transition-colors shrink-0 cursor-pointer"
+                className="rounded-[5px] p-1 text-[#64748b] hover:bg-[#CFEBFC]/50 hover:text-[#0060AF] transition-colors shrink-0 cursor-pointer"
                 title="Thu gọn thành thanh icon"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -351,66 +333,7 @@ export function Sidebar({ className, collapsed = false, onCollapse }: SidebarPro
             )}
           </div>
 
-          {/* Workspace Selector */}
-          <DropdownMenu>
-            <DropdownMenuTrigger className="flex w-full items-center justify-between gap-2 rounded-[5px] border border-[#9FD7F9]/80 bg-[#CFEBFC]/35 hover:bg-[#CFEBFC]/55 px-3 py-2 text-left transition-colors outline-hidden cursor-pointer">
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#0060AF]">
-                  Workspace
-                </p>
-                <p className="text-xs font-semibold text-[#0f2537] truncate mt-0.5">
-                  {currentWorkspace?.name || 'Workspace mặc định'}
-                </p>
-              </div>
-              <ChevronDown className="h-3.5 w-3.5 text-[#0060AF] shrink-0" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-60 rounded-[5px] border-[#9FD7F9] shadow-lg">
-              <DropdownMenuLabel className="text-[11px] font-semibold text-[#52718a] uppercase tracking-wider">
-                Chuyển không gian làm việc
-              </DropdownMenuLabel>
-              {workspaces.length > 0 ? (
-                workspaces.map((ws) => (
-                  <DropdownMenuItem
-                    key={ws.id}
-                    onClick={() => handleSwitchWorkspace(ws.id)}
-                    className="flex items-center justify-between gap-2 cursor-pointer text-xs py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-semibold text-[#0f2537] truncate">{ws.name}</p>
-                      <p className="text-[10px] text-[#52718a] truncate">{ws.slug}</p>
-                    </div>
-                    {ws.id === currentWorkspace?.id && (
-                      <Check className="h-3.5 w-3.5 text-[#0060AF] shrink-0" />
-                    )}
-                  </DropdownMenuItem>
-                ))
-              ) : (
-                <DropdownMenuItem disabled className="text-xs text-[#52718a]">
-                  Workspace mặc định
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="p-0">
-                <Link
-                  href="/websites"
-                  className="flex items-center gap-2 px-2 py-1.5 w-full text-xs font-semibold text-[#0060AF]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Quản lý Websites</span>
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Primary CTA */}
-          <Link
-            href="/chatbot"
-            className="flex w-full items-center justify-center gap-2 rounded-[5px] bg-[#0060AF] hover:bg-[#005299] px-3.5 py-2.5 text-xs font-semibold text-white shadow-xs transition-all"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-[#CFEBFC]" />
-            <span>Viết bài SEO với AI</span>
-          </Link>
-
+          <div className="space-y-4 px-3 py-3">
           {/* Primary Navigation */}
           <div className="space-y-1">
             {PRIMARY_NAV.map((item) => {
@@ -508,10 +431,11 @@ export function Sidebar({ className, collapsed = false, onCollapse }: SidebarPro
               })}
             </div>
           </div>
+          </div>
         </div>
 
         {/* Bottom: Credits + User Menu */}
-        <div className="space-y-2.5 pt-4 mt-4 border-t border-[#CFEBFC]">
+        <div className="space-y-2.5 px-3 py-4 mt-4 border-t border-[#CFEBFC]">
           <div className="rounded-[5px] bg-gradient-to-br from-[#CFEBFC]/55 via-[#eef8ff] to-white border border-[#9FD7F9]/80 p-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-[#0060AF] flex items-center gap-1.5">
@@ -540,14 +464,14 @@ export function Sidebar({ className, collapsed = false, onCollapse }: SidebarPro
           <DropdownMenu>
             <DropdownMenuTrigger className="flex w-full items-center gap-2.5 rounded-[5px] px-2 py-1.5 hover:bg-[#CFEBFC]/35 transition-colors outline-hidden cursor-pointer">
               <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] bg-[#0060AF] text-white text-[11px] font-bold">
-                {user?.name ? getInitials(user.name) : 'U'}
+                {displayInitials}
               </div>
               <div className="flex-1 min-w-0 text-left">
                 <p className="text-xs font-semibold text-[#0f2537] truncate leading-tight">
-                  {user?.name || 'Tài khoản'}
+                  {displayUserName}
                 </p>
                 <p className="text-[10px] text-[#52718a] truncate leading-tight">
-                  {user?.email || ''}
+                  {displayUserEmail}
                 </p>
               </div>
               <Settings className="h-3.5 w-3.5 text-[#52718a] shrink-0" />
@@ -622,7 +546,7 @@ export function Sidebar({ className, collapsed = false, onCollapse }: SidebarPro
         <DialogContent className="sm:max-w-lg rounded-[5px] border-[#9FD7F9]">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-[#0060AF]">
-              Tùy chỉnh công cụ ghim trên AuraSEO
+              Tùy chỉnh công cụ ghim trên AuraSeo
             </DialogTitle>
             <DialogDescription className="text-xs text-[#52718a]">
               Chọn các công cụ bạn hay sử dụng để hiển thị gọn gàng trên thanh điều hướng.

@@ -83,15 +83,49 @@ RateLimiter::for('integrations', function (Request $request) {
     return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
 });
 
+RateLimiter::for('auth_login', function (Request $request) {
+    if (app()->environment('testing')) {
+        return Limit::none();
+    }
+
+    $email = strtolower((string) $request->input('email', ''));
+
+    return Limit::perMinute(10)->by($email.'|'.$request->ip());
+});
+
+RateLimiter::for('auth_register', function (Request $request) {
+    if (app()->environment('testing')) {
+        return Limit::none();
+    }
+
+    return Limit::perMinute(5)->by($request->ip());
+});
+
+RateLimiter::for('public_review', function (Request $request) {
+    if (app()->environment('testing')) {
+        return Limit::none();
+    }
+
+    return Limit::perMinute(30)->by($request->ip());
+});
+
 Event::listen(SeoAnomalyDetectedEvent::class, SendSeoAlertNotification::class);
 
 Route::prefix('v1')->group(function () {
 
-    // Public Authentication routes
-    Route::post('/auth/register', RegisterController::class)->name('register');
-    Route::post('/auth/login', LoginController::class)->name('login');
-    Route::post('/auth/forgot-password', ForgotPasswordController::class)->name('password.forgot');
-    Route::post('/auth/reset-password', ResetPasswordController::class)->name('password.reset');
+    // Public Authentication routes (rate-limited to prevent brute-force & abuse)
+    Route::post('/auth/register', RegisterController::class)
+        ->middleware('throttle:auth_register')
+        ->name('register');
+    Route::post('/auth/login', LoginController::class)
+        ->middleware('throttle:auth_login')
+        ->name('login');
+    Route::post('/auth/forgot-password', ForgotPasswordController::class)
+        ->middleware('throttle:auth_login')
+        ->name('password.forgot');
+    Route::post('/auth/reset-password', ResetPasswordController::class)
+        ->middleware('throttle:auth_login')
+        ->name('password.reset');
 
     // Authenticated routes
     Route::middleware(['auth:sanctum', 'active_account'])->group(function () {
@@ -441,9 +475,11 @@ Route::prefix('v1')->group(function () {
         });
     });
 
-    // Public article review — no auth, standard token-based review
-    Route::get('articles/review/{token}', [ArticleController::class, 'reviewByToken']);
-    Route::post('articles/review/{token}/action', [ArticleController::class, 'reviewAction']);
+    // Public article review — no auth, token-based review with rate limiting
+    Route::middleware('throttle:public_review')->group(function () {
+        Route::get('articles/review/{token}', [ArticleController::class, 'reviewByToken']);
+        Route::post('articles/review/{token}/action', [ArticleController::class, 'reviewAction']);
+    });
 });
 
 if (app()->environment('testing') || app()->runningUnitTests()) {

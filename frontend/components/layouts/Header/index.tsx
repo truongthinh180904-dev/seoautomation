@@ -187,7 +187,7 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
               href="/dashboard"
               className="font-bold text-[#0060AF] hover:text-[#27A4F2] transition-colors hidden sm:inline"
             >
-              AuraSEO
+              AuraSeo
             </Link>
             <ChevronRight className="h-3.5 w-3.5 text-[#9FD7F9] hidden sm:inline shrink-0" />
             <span className="font-bold text-[#0f2537] truncate">{pageTitle}</span>
@@ -311,7 +311,7 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
       {/* Ctrl+K Command Palette */}
       <Dialog open={paletteOpen} onOpenChange={setPaletteOpen}>
         <DialogContent className="sm:max-w-lg p-0 overflow-hidden rounded-2xl border-[#9FD7F9] gap-0">
-          <DialogTitle className="sr-only">Tìm kiếm nhanh AuraSEO</DialogTitle>
+          <DialogTitle className="sr-only">Tìm kiếm nhanh AuraSeo</DialogTitle>
           <div className="flex items-center border-b border-[#CFEBFC] bg-[#f8fcff] px-3.5">
             <Search className="h-4 w-4 text-[#27A4F2] shrink-0" />
             <input

@@ -33,6 +33,7 @@ import FloatingBubbleMenuPlugin from './plugins/FloatingBubbleMenuPlugin';
 import PasteCleanPlugin from './plugins/PasteCleanPlugin';
 import StatusBarPlugin from './plugins/StatusBarPlugin';
 import { compactHtmlForVisual, formatHtml } from './htmlFormatter';
+import { ensureRenderableHtml } from '@/lib/utils/html';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -123,13 +124,14 @@ export default function ArticleEditor({
   hideSeoPanel = false,
   onValuesChange,
 }: ArticleEditorProps) {
-  const [content, setContent] = useState(initialContent);
+  const normalizedInitialHtml = ensureRenderableHtml(initialContent || '');
+  const [content, setContent] = useState(normalizedInitialHtml);
   const [title, setTitle] = useState(initialTitle);
   const [metaDescription, setMetaDescription] = useState(initialMetaDescription);
 
   // Chế độ Visual ⇄ HTML (Code View)
   const [isCodeView, setIsCodeView] = useState(false);
-  const [htmlCode, setHtmlCode] = useState(initialContent || '');
+  const [htmlCode, setHtmlCode] = useState(normalizedInitialHtml);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -274,10 +276,16 @@ export default function ArticleEditor({
             ...editorConfig,
             editorState: (editor) => {
               try {
-                const dom = new DOMParser().parseFromString(initialContent || '', 'text/html');
+                const dom = new DOMParser().parseFromString(compactHtmlForVisual(normalizedInitialHtml), 'text/html');
                 const nodes = $generateNodesFromDOM(editor, dom);
+                const validNodes = nodes.filter((node) => {
+                  const text = node.getTextContent();
+                  return node.getType() !== 'text' || text.trim() !== '';
+                });
                 $getRoot().select();
-                $insertNodes(nodes);
+                if (validNodes.length > 0) {
+                  $insertNodes(validNodes);
+                }
               } catch (err) {
                 console.error('Lỗi khởi tạo nội dung ArticleEditor:', err);
               }
