@@ -64,8 +64,8 @@ class WritingAgent extends BaseAgent
         if ($brandContext !== '') {
             $systemPrompt .= "\n\n".$brandContext;
         }
-
-        $universalRules = "\n\n".app(GoogleSeoPolicyService::class)->writingPolicyBlock(
+        // Keep static editorial policy in system prompt to maximize Anthropic/OpenAI prompt cache hits
+        $systemPrompt .= "\n\n".app(GoogleSeoPolicyService::class)->writingPolicyBlock(
             $targetWordCount,
             $minWordCount,
             $maxWordCount
@@ -81,11 +81,13 @@ class WritingAgent extends BaseAgent
         if ($styleBlueprintBlock !== '') {
             $userPrompt .= "\n\n".$styleBlueprintBlock;
         }
-        $userPrompt .= $universalRules;
 
         $preferredModel = config('ai.task_routing.enabled', true)
             ? ''
             : (string) config('ai.providers.gemini.content_model', 'gemini-2.5-flash');
+
+        // Scale output token budget to target word count (Vietnamese HTML + JSON ~3.5-4.0 tokens/word)
+        $dynamicMaxTokens = max(4096, min(14000, (int) round($targetWordCount * 3.8) + 1200));
 
         $request = new AIRequestDTO(
             systemPrompt: $systemPrompt,
@@ -93,7 +95,8 @@ class WritingAgent extends BaseAgent
             model: $preferredModel,
             agentType: $this->getType(),
             tenantId: $tenantId,
-            maxTokens: 16000,
+            maxTokens: $dynamicMaxTokens,
+            temperature: 0.65,
             articleId: $context['article_id'] ?? null,
             keywordId: $context['keyword_id'] ?? null,
             promptVersion: $promptData['version'],
@@ -124,7 +127,8 @@ class WritingAgent extends BaseAgent
             return AgentResultDTO::failure($this->getType(), 'Article validation failed: Missing title or content');
         }
 
-        if (mb_stripos($title, $keyword, 0, 'UTF-8') === false) {
+        // Preserve natural People-First titles if they already cover the core keyword semantically
+        if (! $this->titleCoversKeyword($title, $keyword) && mb_strlen("{$keyword}: {$title}") <= 85) {
             $title = "{$keyword}: {$title}";
         }
 
@@ -187,5 +191,37 @@ class WritingAgent extends BaseAgent
         }
 
         return null;
+    }
+
+    /**
+     * Check whether the generated title already covers the keyword naturally
+     * (exact match OR at least 75% of meaningful keyword tokens present).
+     */
+    protected function titleCoversKeyword(string $title, string $keyword): bool
+    {
+        $titleLower = mb_strtolower($title, 'UTF-8');
+        $keywordLower = mb_strtolower(trim($keyword), 'UTF-8');
+
+        if ($keywordLower === '' || mb_stripos($titleLower, $keywordLower, 0, 'UTF-8') !== false) {
+            return true;
+        }
+
+        $tokens = array_values(array_filter(
+            preg_split('/[\s\-_,.:;!?]+/u', $keywordLower) ?: [],
+            fn (string $t) => mb_strlen($t, 'UTF-8') >= 2
+        ));
+
+        if (empty($tokens)) {
+            return true;
+        }
+
+        $matched = 0;
+        foreach ($tokens as $token) {
+            if (mb_stripos($titleLower, $token, 0, 'UTF-8') !== false) {
+                $matched++;
+            }
+        }
+
+        return ($matched / count($tokens)) >= 0.75;
     }
 }

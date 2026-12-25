@@ -52,12 +52,12 @@ class OutlineAgent extends BaseAgent
         if ($brandContext !== '') {
             $systemPrompt .= "\n\n".$brandContext;
         }
+        $systemPrompt .= "\n\n".app(GoogleSeoPolicyService::class)->outlinePolicyBlock();
 
         $userPrompt = $promptData['user_prompt'];
         if ($strategyBlock !== '') {
             $userPrompt .= "\n\n".$strategyBlock;
         }
-        $userPrompt .= "\n\n".app(GoogleSeoPolicyService::class)->outlinePolicyBlock();
 
         $preferredModel = config('ai.task_routing.enabled', true)
             ? ''
@@ -69,6 +69,8 @@ class OutlineAgent extends BaseAgent
             model: $preferredModel,
             agentType: $this->getType(),
             tenantId: $tenantId,
+            maxTokens: 2500,
+            temperature: 0.4,
             articleId: $context['article_id'] ?? null,
             keywordId: $context['keyword_id'] ?? null,
             promptVersion: $promptData['version'],

@@ -77,13 +77,25 @@ class AnthropicProvider implements AIProviderInterface
         $endpoint = $this->buildMessagesEndpoint($baseUrl);
         $lastResponse = null;
         $usedModel = $candidateModels[0] ?? 'claude-sonnet-4-6';
+        $isOfficialEndpoint = str_contains(strtolower($baseUrl), 'api.anthropic.com');
+        $usePromptCaching = $isOfficialEndpoint
+            && (bool) config('ai.providers.anthropic.prompt_caching', true)
+            && mb_strlen($request->systemPrompt) >= 1500;
+
+        $systemPayload = $usePromptCaching
+            ? [[
+                'type' => 'text',
+                'text' => $request->systemPrompt,
+                'cache_control' => ['type' => 'ephemeral'],
+            ]]
+            : $request->systemPrompt;
 
         try {
             foreach ($candidateModels as $index => $candidateModel) {
                 $usedModel = $candidateModel;
                 $payload = [
                     'model' => $candidateModel,
-                    'system' => $request->systemPrompt,
+                    'system' => $systemPayload,
                     'messages' => [
                         ['role' => 'user', 'content' => $request->userPrompt],
                     ],
@@ -160,11 +172,20 @@ class AnthropicProvider implements AIProviderInterface
         }
         $content = implode("\n", $textParts);
 
+        $baseInputTokens = (int) ($data['usage']['input_tokens'] ?? 0);
+        $cacheCreationTokens = (int) ($data['usage']['cache_creation_input_tokens'] ?? 0);
+        $cacheReadTokens = (int) ($data['usage']['cache_read_input_tokens'] ?? 0);
+        // Reflect Anthropic's 90% discount on cached input reads in effective prompt token billing
+        $effectivePromptTokens = $baseInputTokens
+            + (int) round($cacheCreationTokens * 1.25)
+            + (int) round($cacheReadTokens * 0.10);
+        $completionTokens = (int) ($data['usage']['output_tokens'] ?? 0);
+
         return new AIResponseDTO(
             content: $content,
-            promptTokens: (int) ($data['usage']['input_tokens'] ?? 0),
-            completionTokens: (int) ($data['usage']['output_tokens'] ?? 0),
-            totalTokens: (int) ($data['usage']['input_tokens'] ?? 0) + (int) ($data['usage']['output_tokens'] ?? 0),
+            promptTokens: $effectivePromptTokens,
+            completionTokens: $completionTokens,
+            totalTokens: $effectivePromptTokens + $completionTokens,
             provider: $this->getProvider(),
             model: (string) ($data['model'] ?? $model),
             latencyMs: $latencyMs,

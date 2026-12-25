@@ -25,9 +25,12 @@ class SEOOptimizationAgent extends BaseAgent
             throw new \InvalidArgumentException('Missing required context fields.');
         }
 
+        // Strip HTML markup to reduce input tokens by ~40-50% while preserving full semantic text
+        $cleanArticleText = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $articleContent)));
+
         $promptData = $this->promptBuilderService->build($this->getType(), [
             'keyword' => $keyword,
-            'article_content' => mb_substr($articleContent, 0, 20000),
+            'article_content' => mb_substr($cleanArticleText, 0, 10000),
         ], $tenantId);
 
         $systemPrompt = $promptData['system_prompt']
@@ -40,6 +43,8 @@ class SEOOptimizationAgent extends BaseAgent
             model: '',
             agentType: $this->getType(),
             tenantId: $tenantId,
+            maxTokens: 1200,
+            temperature: 0.3,
             articleId: $context['article_id'] ?? null,
             keywordId: $context['keyword_id'] ?? null,
             promptVersion: $promptData['version'],

@@ -24,18 +24,30 @@ class QAValidationAgent extends BaseAgent
             throw new \InvalidArgumentException('Missing required context fields.');
         }
 
+        // Separate compact metadata from full body text to prevent duplicating 14k+ chars in the prompt
+        $fullContent = (string) ($articleData['full_content'] ?? $articleData['content_excerpt'] ?? '');
+        $metadataOnly = $articleData;
+        unset($metadataOnly['full_content'], $metadataOnly['content_excerpt']);
+        $metadataJson = json_encode($metadataOnly, JSON_UNESCAPED_UNICODE) ?: '{}';
+
         $promptData = $this->promptBuilderService->build($this->getType(), [
-            'article_data' => json_encode($articleData, JSON_UNESCAPED_UNICODE),
-            'article_content' => (string) ($articleData['full_content'] ?? $articleData['content_excerpt'] ?? ''),
+            'article_data' => $metadataJson,
+            'article_content' => $fullContent,
         ], $tenantId);
 
         $systemPrompt = $promptData['system_prompt']
             ."\n\n".app(GoogleSeoPolicyService::class)->qaAuditPolicyBlock()
             ."\n\nYou MUST return the response ONLY as a JSON object with this exact structure: {\"passed\": boolean, \"score\": number, \"checks\": [{\"name\": \"string\", \"passed\": boolean, \"message\": \"string\"}]}. Do not include markdown formatting.";
 
-        $userPrompt = $promptData['user_prompt']
-            ."\n\nDữ liệu kiểm duyệt chi tiết (JSON):\n"
-            .json_encode($articleData, JSON_UNESCAPED_UNICODE);
+        $userPrompt = $promptData['user_prompt'];
+        // Append metadata/content only if the active prompt template did not already substitute them
+        if (! str_contains($userPrompt, '"structure"')) {
+            $userPrompt .= "\n\nChỉ số cấu trúc & On-Page SEO (JSON):\n".$metadataJson;
+        }
+        $contentSample = mb_substr($fullContent, 0, 120);
+        if ($contentSample !== '' && ! str_contains($userPrompt, $contentSample)) {
+            $userPrompt .= "\n\nNội dung bài viết cần kiểm duyệt:\n".$fullContent;
+        }
 
         $preferredModel = config('ai.task_routing.enabled', true)
             ? ''
@@ -47,6 +59,8 @@ class QAValidationAgent extends BaseAgent
             model: $preferredModel,
             agentType: $this->getType(),
             tenantId: $tenantId,
+            maxTokens: 2000,
+            temperature: 0.2,
             articleId: $context['article_id'] ?? null,
             keywordId: $context['keyword_id'] ?? null,
             promptVersion: $promptData['version'],

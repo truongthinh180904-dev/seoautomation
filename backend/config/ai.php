@@ -17,8 +17,9 @@ return [
             'fallback_api_key' => env('ANTHROPIC_OFFICIAL_API_KEY'),
             'default_model' => env('ANTHROPIC_DEFAULT_MODEL', 'claude-sonnet-4-6'),
             'premium_model' => env('ANTHROPIC_PREMIUM_MODEL', 'claude-sonnet-4-6'),
-            'fallback_models' => array_values(array_filter(explode(',', env('ANTHROPIC_FALLBACK_MODELS', 'claude-sonnet-4-6,claude-sonnet-5')))),
+            'fallback_models' => array_values(array_filter(explode(',', env('ANTHROPIC_FALLBACK_MODELS', 'claude-sonnet-4-6,claude-sonnet-5,claude-sonnet-4-20250514')))),
             'max_tokens' => (int) env('ANTHROPIC_MAX_TOKENS', 12000),
+            'prompt_caching' => filter_var(env('ANTHROPIC_PROMPT_CACHING', true), FILTER_VALIDATE_BOOLEAN),
         ],
         'gemini' => [
             'api_key' => env('GEMINI_API_KEY'),

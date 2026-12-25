@@ -54,9 +54,11 @@ TXT;
 - Trả về DUY NHẤT JSON hợp lệ gồm 3 khóa: title, content, excerpt (không bọc markdown ```json).
 - content phải là HTML sạch chuẩn WordPress: chỉ dùng <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <blockquote>, <table>, <thead>, <tbody>, <tr>, <th>, <td>.
 - KHÔNG dùng thẻ <h1> trong content (vì title đã lưu riêng) và KHÔNG lặp lại title ở đầu content.
+- Với các bước/ý con nằm dưới một <h2> (ví dụ "Bước 1", "Bước 2", từng tiêu chí), PHẢI dùng thẻ <h3> thay vì <p><strong>...</strong> để phân cấp heading chuẩn.
 - Đoạn văn ngắn gọn 2–4 câu; dùng danh sách gạch đầu dòng (<ul>/<ol>) và ít nhất 1 bảng so sánh hoặc bảng tóm tắt tiêu chí (<table>) khi phù hợp để người đọc quét nhanh.
 - Chèn Internal Links tự nhiên với anchor text giàu ngữ nghĩa nếu có trong danh sách cơ hội liên kết; chỉ trích dẫn External Link nếu là nguồn uy tín đã được cung cấp trong dữ liệu (không tự bịa URL).
 - Cuối bài có mục <h2>Câu hỏi thường gặp</h2> (trả lời thẳng, ngắn gọn, chính xác từng câu) và mục <h2>Kết luận</h2> kèm CTA tự nhiên, đúng mục đích trang.
+- Xuất HTML gọn sạch (không chèn HTML comment, inline style hay khoảng trắng thừa) để tối ưu tốc độ tải trang và tiết kiệm output token.
 TXT;
     }
 
@@ -89,6 +91,13 @@ TXT;
 8. Readability & Scannability: Đoạn văn ngắn 2–4 câu, có danh sách/bảng biểu giúp dễ đọc trên di động không?
 9. Internal/External Links & Image ALT: Liên kết tự nhiên (không nhồi/không link rác), hình ảnh (nếu có) có ALT mô tả đúng ngữ cảnh không?
 10. FAQ & CTA: Có giải đáp thắc mắc thực tế và kết luận/CTA phù hợp mục đích trang không?
+
+QUY TẮC CHẤM ĐIỂM (BẮT BUỘC, ĐỂ KẾT QUẢ NHẤT QUÁN):
+- Mỗi tiêu chí tối đa 10 điểm; bắt đầu từ 10 và CHỈ trừ điểm khi chỉ ra được lỗi cụ thể, có thể kiểm chứng trong nội dung/chỉ số. Không trừ điểm theo cảm tính.
+- Nội dung bài được gửi dưới dạng văn bản trơn: marker [H2]/[H3] đánh dấu thẻ heading thật. Dùng chỉ số "structure" (h2_count, h3_count, table_count, list_count...) làm nguồn sự thật về cấu trúc; TUYỆT ĐỐI không báo thiếu heading/bảng/danh sách nếu chỉ số structure cho thấy đã có.
+- Không trừ điểm vì thiếu Internal Link hoặc hình ảnh nếu link_count/image_count = 0 (hai phần này được chèn ở bước sau của pipeline); chỉ trừ nếu ảnh đã có mà thiếu ALT.
+- Không trừ điểm chỉ vì bài dài/ngắn hơn mục tiêu trong khoảng ±15%.
+- "passed" = true khi score >= 90 và không có lỗi nghiêm trọng (bịa số liệu, nhồi từ khóa, sai thông tin, thiếu direct answer). Mỗi check không đạt phải nêu lý do cụ thể và cách sửa trong "message".
 TXT;
     }
 }

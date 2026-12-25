@@ -423,9 +423,10 @@ class ArticleController extends Controller
                     'keyword' => $primaryKeyword,
                 ],
                 [
+                    'user_id' => $request->user()->id,
                     'campaign_id' => $validated['campaign_id'] ?? null,
                     'wordpress_site_id' => $validated['wordpress_site_id'] ?? null,
-                    'intent' => $validated['search_intent'] ?? 'informational',
+                    'search_intent' => $validated['search_intent'] ?? 'informational',
                     'language' => $validated['content_language'] ?? 'vi',
                     'status' => KeywordStatus::PENDING,
                 ]

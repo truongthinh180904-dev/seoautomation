@@ -47,6 +47,10 @@ class QAValidationJob implements ShouldQueue
         $rawHtml = (string) ($article->content ?? '');
         $plainText = trim(strip_tags($rawHtml));
         $contentLower = mb_strtolower($plainText);
+
+        // Giữ marker heading để QA không "nhìn nhầm" thiếu H2/H3 sau khi strip_tags.
+        $markedHtml = (string) preg_replace('/<h([23])\b[^>]*>(.*?)<\/h\1>/is', "\n[H$1] $2\n", $rawHtml);
+        $qaText = trim(strip_tags($markedHtml));
         if (! empty($keyword) && $wordCount > 0) {
             $keywordCount = substr_count($contentLower, mb_strtolower($keyword));
             $density = ($keywordCount / $wordCount) * 100;
@@ -81,7 +85,7 @@ class QAValidationJob implements ShouldQueue
                 'image_count' => $imgCount,
                 'images_missing_alt' => max(0, $imgCount - $imgWithAltCount),
             ],
-            'full_content' => mb_substr($plainText, 0, 24000),
+            'full_content' => mb_substr(trim((string) preg_replace('/[ \t\r\f\v]+/u', ' ', preg_replace('/\n\s*\n+/u', "\n", $qaText))), 0, 14000),
         ];
 
         $context = [

@@ -957,7 +957,8 @@ SYS;
         if (preg_match('/(?:phong cách|giọng văn|văn phong|tone|tone of voice)\s*[:\-]?\s*["\']?([^"\',.;!?\n]{3,60})["\']?/ui', $lower, $matches)) {
             $matchedTone = trim($matches[1]);
             if (! in_array($matchedTone, ['viết', 'bài', 'seo', 'chuẩn seo', 'nào', 'gì', 'cho tôi'], true)) {
-                return $matchedTone;
+                // Chuẩn hóa các biến thể "chuyên gia y khoa/pháp lý..." về nhãn tone chuẩn "chuyên gia"
+                return str_starts_with($matchedTone, 'chuyên gia') ? 'chuyên gia' : $matchedTone;
             }
         }
 

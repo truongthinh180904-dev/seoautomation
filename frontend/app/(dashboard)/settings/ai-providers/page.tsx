@@ -284,7 +284,7 @@ export default function AIProvidersSettingsPage() {
             Phân vai Multi-Model AI &amp; Tối ưu Chi phí
           </CardTitle>
           <CardDescription>
-            Tự động chia việc: Gemini xử lý tác vụ nặng dữ liệu (Quét web, SERP Top 3, Fact Sheet, Outline, QA) — ChatGPT đảm nhận viết bài chính.
+            Tự động chia việc thông minh: Gemini 2.5 Flash xử lý tác vụ nặng dữ liệu (Quét web, SERP, Fact Sheet, Outline, SEO Metadata, QA siêu rẻ) — Claude Sonnet / OpenAI tập trung viết bài chính.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -292,7 +292,7 @@ export default function AIProvidersSettingsPage() {
             <div>
               <p className="text-sm font-semibold text-[#172B4D]">Bật Hybrid Multi-Model Routing (Khuyên dùng)</p>
               <p className="text-xs text-[#667085] mt-0.5">
-                Tự động dùng OpenAI cho bước Viết bài và Gemini 2.5 Flash cho bước Research/Outline/QA. Nếu thiếu 1 key sẽ tự fallback an toàn.
+                Tự động dùng Claude Sonnet / OpenAI cho bước Viết bài và Gemini 2.5 Flash cho bước Research/Outline/SEO/QA. Nếu thiếu 1 key sẽ tự fallback an toàn.
               </p>
             </div>
             <input
@@ -319,7 +319,7 @@ export default function AIProvidersSettingsPage() {
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="font-semibold text-sm text-[#172B4D]">Claude Sonnet</span>
-                  <Badge className="bg-[#EAF3FF] text-[#2583E9] hover:bg-[#EAF3FF] text-[10px]">Khuyên dùng</Badge>
+                  <Badge className="bg-[#EAF3FF] text-[#2583E9] hover:bg-[#EAF3FF] text-[10px]">~900–1.150đ / bài</Badge>
                 </div>
                 <p className="text-xs text-[#667085] mt-1">
                   Văn phong tiếng Việt tự nhiên nhất như người thật, né dấu vết AI, giữ logic chuẩn Google People-First.

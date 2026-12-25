@@ -15,6 +15,7 @@ use App\Services\Brand\BrandKnowledgeService;
 use App\Services\Brand\IndustryProfileRegistry;
 use App\Services\Quality\ContentQualityScoringService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class MultiIndustryContentEngineTest extends TestCase
@@ -125,17 +126,29 @@ class MultiIndustryContentEngineTest extends TestCase
     }
 
     /**
-     * @dataProvider multiIndustryCasesProvider
      */
+    #[DataProvider('multiIndustryCasesProvider')]
     public function test_multi_industry_content_engine_strategy_review_and_19_field_packaging(
-        string $brandName,
-        string $primaryIndustry,
-        string $businessModel,
-        string $keywordText,
-        string $expectedIndustryKey,
-        string $expectedYmyl,
-        string $sampleContent
+        string $brand_name,
+        string $primary_industry,
+        string $business_model,
+        string $keyword,
+        string $expected_industry_key,
+        string $expected_ymyl,
+        string $sample_content
     ): void {
+        // Data provider dùng khóa snake_case (named args) nên ánh xạ lại sang biến camelCase của test.
+        $brandName = $brand_name;
+        $primaryIndustry = $primary_industry;
+        $businessModel = $business_model;
+        $keywordText = $keyword;
+        $expectedIndustryKey = $expected_industry_key;
+        $expectedYmyl = $expected_ymyl;
+        // Content Editor yêu cầu tối thiểu 600 từ và 4 đoạn <p>; bổ sung phần mở rộng trung tính để mẫu đạt chuẩn biên tập.
+        $fillerParagraph = '<p>Khi cân nhắc phương án phù hợp, người đọc nên đối chiếu nhu cầu thực tế, ngân sách dự kiến, thời gian triển khai và các điều kiện áp dụng cụ thể. Việc so sánh nhiều lựa chọn dựa trên tiêu chí rõ ràng giúp đưa ra quyết định chính xác, hạn chế rủi ro phát sinh và đảm bảo kết quả ổn định về lâu dài.</p>';
+        $sampleContent = $sample_content
+            .str_repeat($fillerParagraph, 12)
+            .'<p>Liên hệ tư vấn để được đối chiếu nhu cầu thực tế và nhận phương án phù hợp.</p>';
         $tenant = Tenant::factory()->create();
         $user = User::factory()->create(['tenant_id' => $tenant->id]);
         $workspace = Workspace::create([
@@ -227,7 +240,7 @@ class MultiIndustryContentEngineTest extends TestCase
         $scoringService = app(ContentQualityScoringService::class);
         $evaluation = $scoringService->evaluateAndPackage($article, true);
 
-        $this->assertTrue($evaluation['review_pipeline']['overall_passed']);
+        $this->assertTrue($evaluation['review_pipeline']['overall_passed'], json_encode($evaluation['review_pipeline'], JSON_UNESCAPED_UNICODE));
         $this->assertGreaterThanOrEqual(85, $evaluation['scoring']['total_score']);
         $this->assertSame('PASS', $evaluation['scoring']['gate_status']);
         $this->assertFalse($evaluation['scoring']['critical_error_gate_triggered']);
