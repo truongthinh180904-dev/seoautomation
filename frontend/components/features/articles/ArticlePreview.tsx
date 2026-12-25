@@ -15,33 +15,33 @@ export default function ArticlePreview({ article }: ArticlePreviewProps) {
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="p-6 border-b border-slate-200 bg-slate-50/50">
-          <div className="flex flex-wrap gap-4 items-center justify-between mb-4">
-            <h1 className="text-2xl font-bold text-slate-900">{article.title || 'Untitled Article'}</h1>
+      <div className="bg-white rounded-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.03)] border border-[#E8EDF3] overflow-hidden">
+        <div className="p-6 border-b border-[#E8EDF3] bg-[#F8FAFC]">
+          <div className="flex flex-wrap gap-3 items-center justify-between mb-4">
+            <h1 className="text-2xl font-semibold text-[#172B4D] tracking-tight">{article.title || 'Untitled Article'}</h1>
             <div className="flex gap-2">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#EAF3FF] text-[#2583E9]">
                 SEO Score: {article.seo_score ?? 'N/A'}
               </span>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-white text-[#667085] border border-[#E8EDF3]">
                 Word Count: {article.word_count ?? 0}
               </span>
             </div>
           </div>
           
-          <div className="text-sm text-slate-600 mb-2">
-            <strong className="text-slate-800">Keyword:</strong> {article.keyword?.keyword || 'N/A'}
+          <div className="text-sm text-[#667085] mb-2">
+            <strong className="text-[#172B4D]">Keyword:</strong> {article.keyword?.keyword || 'N/A'}
           </div>
           
           {article.seo_description && (
-            <div className="text-sm text-slate-600">
-              <strong className="text-slate-800">Meta Description:</strong> {article.seo_description}
+            <div className="text-sm text-[#667085]">
+              <strong className="text-[#172B4D]">Meta Description:</strong> {article.seo_description}
             </div>
           )}
         </div>
         
         <div 
-          className="p-8 font-sans prose prose-slate max-w-none prose-headings:font-bold prose-a:text-blue-600 prose-p:leading-8" 
+          className="p-8 font-sans prose prose-slate max-w-none prose-headings:font-semibold prose-headings:text-[#172B4D] prose-a:text-[#2583E9] prose-p:leading-8 prose-p:text-[#172B4D]/90" 
           dangerouslySetInnerHTML={{ __html: sanitizedContent }} 
         />
       </div>
@@ -49,8 +49,8 @@ export default function ArticlePreview({ article }: ArticlePreviewProps) {
       <aside className="space-y-4">
         <ArticlePipelineStatus pipeline={article.pipeline_status} />
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-black text-slate-900">SEO QA</h2>
+        <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <h2 className="text-base font-semibold text-[#172B4D]">SEO QA</h2>
           {quality ? (
             <div className="mt-4 space-y-3">
               {[
@@ -60,29 +60,29 @@ export default function ArticlePreview({ article }: ArticlePreviewProps) {
                 ['WordPress', quality.wordpress_readiness_score ?? 0],
               ].map(([label, value]) => (
                 <div key={label}>
-                  <div className="mb-1 flex justify-between text-sm font-bold text-slate-600">
+                  <div className="mb-1 flex justify-between text-xs font-medium text-[#667085]">
                     <span>{label}</span>
-                    <span>{value}</span>
+                    <span className="font-semibold text-[#172B4D]">{value}</span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100">
-                    <div className="h-2 rounded-full bg-blue-600" style={{ width: `${Number(value)}%` }} />
+                  <div className="h-2 rounded-full bg-[#F1F5F9]">
+                    <div className="h-2 rounded-full bg-[#2583E9]" style={{ width: `${Number(value)}%` }} />
                   </div>
                 </div>
               ))}
-              <div className="rounded-xl bg-slate-50 p-4 text-center">
-                <div className="text-xs font-bold uppercase tracking-widest text-slate-400">Total score</div>
-                <div className="mt-1 text-3xl font-black text-slate-900">{quality.total_score ?? article.seo_score ?? 0}</div>
+              <div className="rounded-[12px] border border-[#E8EDF3] bg-[#F8FAFC] p-4 text-center">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3]">Total score</div>
+                <div className="mt-1 text-3xl font-bold text-[#172B4D]">{quality.total_score ?? article.seo_score ?? 0}</div>
               </div>
             </div>
           ) : (
-            <p className="mt-3 text-sm text-slate-500">Chưa có quality report.</p>
+            <p className="mt-3 text-sm text-[#667085]">Chưa có quality report.</p>
           )}
         </div>
 
         {quality?.warnings && quality.warnings.length > 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
-            <h3 className="font-black text-amber-900">Warnings</h3>
-            <div className="mt-3 space-y-2 text-sm font-medium text-amber-800">
+          <div className="rounded-[14px] border border-[#E9A23B]/30 bg-[#FEF6E7] p-5">
+            <h3 className="text-sm font-semibold text-[#172B4D]">Warnings</h3>
+            <div className="mt-3 space-y-2 text-xs font-medium text-[#667085]">
               {quality.warnings.slice(0, 6).map((warning, index) => (
                 <div key={index}>{warning}</div>
               ))}

@@ -275,16 +275,16 @@ export function OnboardingAndHealthBanner({
     <>
       <div className="space-y-4">
         {/* AuraSeo Stepper & Readiness Strip (click any step -> opens in-place action modal!) */}
-        <div className="rounded-[5px] border border-[#CFEBFC] bg-white p-4 sm:p-5 shadow-2xs">
+        <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-4 sm:p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#0060AF]" />
-                <span className="text-sm font-bold text-[#0060AF]">
+                <ShieldCheck className="h-4 w-4 text-[#2583E9]" />
+                <span className="text-sm font-semibold text-[#172B4D]">
                   Lộ trình thiết lập nhanh
                 </span>
               </div>
-              <span className="rounded-[5px] bg-[#CFEBFC]/70 px-2.5 py-0.5 text-[11px] font-bold text-[#0060AF]">
+              <span className="rounded-full bg-[#EAF3FF] px-2.5 py-0.5 text-[11px] font-medium text-[#2583E9]">
                 {completedSteps}/{steps.length} bước · Sức khỏe {readyHealthCount}/4
               </span>
             </div>
@@ -294,16 +294,16 @@ export function OnboardingAndHealthBanner({
                 <button
                   type="button"
                   onClick={() => setActiveModal(nextStep.id)}
-                  className="inline-flex items-center gap-1 rounded-[5px] bg-[#0060AF] hover:bg-[#005299] px-3.5 py-1.5 text-[11px] font-semibold text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-[9px] bg-[#2583E9] hover:bg-[#1474D4] px-3.5 py-1.5 text-xs font-medium text-white transition-colors cursor-pointer"
                 >
                   <span>Tiếp tục: {nextStep.title}</span>
-                  <ArrowRight className="h-3 w-3" />
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               )}
               <button
                 type="button"
                 onClick={toggleCollapse}
-                className="rounded-[5px] p-1.5 text-[#52718a] hover:bg-[#CFEBFC]/40 hover:text-[#0060AF] transition-colors cursor-pointer"
+                className="rounded-[8px] p-1.5 text-[#667085] hover:bg-[#F1F5F9] hover:text-[#172B4D] transition-colors cursor-pointer"
                 title={collapsed ? 'Mở rộng lộ trình' : 'Thu gọn lộ trình'}
               >
                 {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
@@ -311,9 +311,9 @@ export function OnboardingAndHealthBanner({
             </div>
           </div>
 
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-[5px] bg-[#CFEBFC]/60">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
             <div
-              className="h-full rounded-[5px] bg-gradient-to-r from-[#0060AF] via-[#27A4F2] to-[#6EC2F7] transition-all duration-500"
+              className="h-full rounded-full bg-[#2583E9] transition-all duration-500"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -329,22 +329,22 @@ export function OnboardingAndHealthBanner({
                     type="button"
                     onClick={() => setActiveModal(step.id)}
                     className={cn(
-                      'group relative flex items-start gap-2.5 rounded-[5px] border p-3 text-left transition-all cursor-pointer',
+                      'group relative flex items-start gap-2.5 rounded-[12px] border p-3 text-left transition-all cursor-pointer',
                       step.done
-                        ? 'border-[#9FD7F9]/80 bg-[#CFEBFC]/25 hover:bg-[#CFEBFC]/45'
+                        ? 'border-[#E8EDF3] bg-[#F8FAFC] hover:bg-[#EAF3FF]/40'
                         : isNext
-                          ? 'border-[#0060AF] bg-[#f5faff] ring-1 ring-[#0060AF]/25'
-                          : 'border-[#e4f2fc] bg-white hover:border-[#9FD7F9] hover:bg-[#f8fcff]'
+                          ? 'border-[#2583E9] bg-[#EAF3FF]/45'
+                          : 'border-[#E8EDF3] bg-white hover:border-[#D0D9E4] hover:bg-[#F8FAFC]'
                     )}
                   >
                     <div
                       className={cn(
-                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] text-xs font-bold',
+                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-xs font-semibold',
                         step.done
-                          ? 'bg-[#0060AF] text-white'
+                          ? 'bg-[#ECFDF5] text-[#16A36A]'
                           : isNext
-                            ? 'bg-[#CFEBFC] text-[#0060AF]'
-                            : 'bg-[#eef7fe] text-[#52718a]'
+                            ? 'bg-[#2583E9] text-white'
+                            : 'bg-[#F1F5F9] text-[#667085]'
                       )}
                     >
                       {step.done ? (
@@ -355,17 +355,17 @@ export function OnboardingAndHealthBanner({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#0060AF]">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#98A2B3]">
                           0{idx + 1}
                         </span>
                         {step.done && (
-                          <span className="text-[10px] font-semibold text-[#0060AF]">Xong</span>
+                          <span className="text-[10px] font-medium text-[#16A36A]">Xong</span>
                         )}
                       </div>
-                      <p className="text-xs font-bold text-[#0f2537] leading-snug mt-0.5 truncate">
+                      <p className="text-[13px] font-semibold text-[#172B4D] leading-snug mt-0.5 truncate">
                         {step.title}
                       </p>
-                      <p className="text-[11px] text-[#52718a] line-clamp-1 mt-0.5">
+                      <p className="text-[11px] text-[#667085] line-clamp-1 mt-0.5">
                         {step.subtitle}
                       </p>
                     </div>
@@ -381,19 +381,19 @@ export function OnboardingAndHealthBanner({
 
       {/* Modal 01: Quét Website & Tạo Hồ sơ Thương hiệu */}
       <Dialog open={activeModal === 'brand'} onOpenChange={(o) => !o && setActiveModal(null)}>
-        <DialogContent className="sm:max-w-lg rounded-[5px] border-[#9FD7F9]">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-[#0060AF] flex items-center gap-2">
-              <Globe className="h-4 w-4" />
+            <DialogTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+              <Globe className="h-4 w-4 text-[#2583E9]" />
               Bước 01 · Quét Website & Tạo Hồ sơ Thương hiệu
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#52718a]">
+            <DialogDescription className="text-xs text-[#667085]">
               Nhập đường dẫn trang chủ doanh nghiệp — AI sẽ tự động quét giới thiệu, dịch vụ, USP, hotline và sitemap Internal Link để lưu thành Kho kiến thức.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleQuickScanWebsite} className="space-y-4 py-2">
             <div>
-              <label className="block text-xs font-semibold text-[#0f2537] mb-1.5">
+              <label className="block text-xs font-medium text-[#172B4D] mb-1.5">
                 Đường dẫn Website doanh nghiệp *
               </label>
               <Input
@@ -406,7 +406,7 @@ export function OnboardingAndHealthBanner({
             <DialogFooter className="flex items-center justify-between sm:justify-between gap-2">
               <Link
                 href="/brand-knowledge"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0060AF] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#2583E9] hover:underline"
               >
                 <span>Mở trang Kho kiến thức đầy đủ</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -415,7 +415,7 @@ export function OnboardingAndHealthBanner({
                 <Button type="button" variant="outline" onClick={() => setActiveModal(null)} className="text-xs">
                   Đóng
                 </Button>
-                <Button type="submit" disabled={isScanning} className="bg-[#0060AF] hover:bg-[#005299] text-white text-xs">
+                <Button type="submit" disabled={isScanning} className="text-xs">
                   {isScanning ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Sparkles className="h-3.5 w-3.5 mr-1.5" />}
                   Quét & Tạo ngay
                 </Button>
@@ -427,19 +427,19 @@ export function OnboardingAndHealthBanner({
 
       {/* Modal 02: Cấu hình nhanh AI Hybrid & Ảnh 0đ */}
       <Dialog open={activeModal === 'ai'} onOpenChange={(o) => !o && setActiveModal(null)}>
-        <DialogContent className="sm:max-w-lg rounded-[5px] border-[#9FD7F9]">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-[#0060AF] flex items-center gap-2">
-              <Cpu className="h-4 w-4" />
+            <DialogTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+              <Cpu className="h-4 w-4 text-[#2583E9]" />
               Bước 02 · Cấu hình nhanh AI Hybrid & Ảnh 0đ
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#52718a]">
+            <DialogDescription className="text-xs text-[#667085]">
               Chỉnh nhanh mô hình viết bài và chiến lược ảnh minh họa cho toàn Workspace ngay tại đây.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveQuickAiConfig} className="space-y-4 py-2">
             <div>
-              <label className="block text-xs font-semibold text-[#0f2537] mb-1.5">
+              <label className="block text-xs font-medium text-[#172B4D] mb-1.5">
                 Chế độ viết bài AI (Model Routing)
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -454,21 +454,21 @@ export function OnboardingAndHealthBanner({
                     type="button"
                     onClick={() => setQualityTier(opt.value)}
                     className={cn(
-                      'rounded-[5px] border p-3 text-left transition-all cursor-pointer',
+                      'rounded-[10px] border p-3 text-left transition-all cursor-pointer',
                       qualityTier === opt.value
-                        ? 'border-[#0060AF] bg-[#CFEBFC]/35'
-                        : 'border-[#d9ecfa] hover:border-[#9FD7F9]'
+                        ? 'border-[#2583E9] bg-[#EAF3FF]/60'
+                        : 'border-[#E8EDF3] hover:border-[#D0D9E4]'
                     )}
                   >
-                    <p className="text-xs font-bold text-[#0060AF]">{opt.title}</p>
-                    <p className="text-[11px] text-[#52718a] mt-0.5">{opt.desc}</p>
+                    <p className="text-xs font-semibold text-[#172B4D]">{opt.title}</p>
+                    <p className="text-[11px] text-[#667085] mt-0.5">{opt.desc}</p>
                   </button>
                 ))}
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#0f2537] mb-1.5">
+              <label className="block text-xs font-medium text-[#172B4D] mb-1.5">
                 Chiến lược ảnh minh họa
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -484,10 +484,10 @@ export function OnboardingAndHealthBanner({
                     type="button"
                     onClick={() => setImageStrategy(opt.value)}
                     className={cn(
-                      'rounded-[5px] border px-2.5 py-2 text-xs font-semibold transition-all cursor-pointer',
+                      'rounded-[9px] border px-2.5 py-2 text-xs font-medium transition-all cursor-pointer',
                       imageStrategy === opt.value
-                        ? 'border-[#0060AF] bg-[#0060AF] text-white'
-                        : 'border-[#d9ecfa] text-[#334e68] hover:bg-[#CFEBFC]/30'
+                        ? 'border-[#2583E9] bg-[#2583E9] text-white'
+                        : 'border-[#E8EDF3] text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D]'
                     )}
                   >
                     {opt.label}
@@ -499,7 +499,7 @@ export function OnboardingAndHealthBanner({
             <DialogFooter className="flex items-center justify-between sm:justify-between gap-2 pt-2">
               <Link
                 href="/settings/ai-providers"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0060AF] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#2583E9] hover:underline"
               >
                 <span>Quản lý API Keys</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -508,7 +508,7 @@ export function OnboardingAndHealthBanner({
                 <Button type="button" variant="outline" onClick={() => setActiveModal(null)} className="text-xs">
                   Hủy
                 </Button>
-                <Button type="submit" disabled={isSavingAi} className="bg-[#0060AF] hover:bg-[#005299] text-white text-xs">
+                <Button type="submit" disabled={isSavingAi} className="text-xs">
                   {isSavingAi && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
                   Lưu cấu hình
                 </Button>
@@ -520,13 +520,13 @@ export function OnboardingAndHealthBanner({
 
       {/* Modal 03: Kết nối Kênh xuất bản đa nền tảng ngay tại Dashboard */}
       <Dialog open={activeModal === 'publisher'} onOpenChange={(o) => !o && setActiveModal(null)}>
-        <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto rounded-[5px] border-[#9FD7F9]">
+        <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-[#0060AF] flex items-center gap-2">
-              <Send className="h-4 w-4" />
+            <DialogTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+              <Send className="h-4 w-4 text-[#2583E9]" />
               Bước 03 · Kết nối Kênh xuất bản đa nền tảng (7 kênh)
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#52718a]">
+            <DialogDescription className="text-xs text-[#667085]">
               Kết nối ngay WordPress, WordPress.com, Ghost, Webflow, Shopify, Haravan hoặc Webhook tùy chỉnh.
             </DialogDescription>
           </DialogHeader>
@@ -538,19 +538,19 @@ export function OnboardingAndHealthBanner({
 
       {/* Modal 04: Tạo bài viết nhanh với AI Aura */}
       <Dialog open={activeModal === 'article'} onOpenChange={(o) => !o && setActiveModal(null)}>
-        <DialogContent className="sm:max-w-lg rounded-[5px] border-[#9FD7F9]">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-[#0060AF] flex items-center gap-2">
-              <BotMessageSquare className="h-4 w-4" />
+            <DialogTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+              <BotMessageSquare className="h-4 w-4 text-[#2583E9]" />
               Bước 04 · Tạo bài viết SEO với Trợ lý AI Aura
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#52718a]">
+            <DialogDescription className="text-xs text-[#667085]">
               Nhập từ khóa chính muốn lên Top Google — Trợ lý AI Aura sẽ phân tích Top 3 SERP, áp dụng Hồ sơ thương hiệu và soạn bài hoàn chỉnh.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleQuickWriteRedirect} className="space-y-4 py-2">
             <div>
-              <label className="block text-xs font-semibold text-[#0f2537] mb-1.5">
+              <label className="block text-xs font-medium text-[#172B4D] mb-1.5">
                 Từ khóa mục tiêu *
               </label>
               <Input
@@ -564,7 +564,7 @@ export function OnboardingAndHealthBanner({
               <Button type="button" variant="outline" onClick={() => setActiveModal(null)} className="text-xs">
                 Hủy
               </Button>
-              <Button type="submit" className="bg-[#0060AF] hover:bg-[#005299] text-white text-xs">
+              <Button type="submit" className="text-xs">
                 <Sparkles className="h-3.5 w-3.5 mr-1.5" />
                 Mở AI Aura & Viết ngay
               </Button>
@@ -575,24 +575,24 @@ export function OnboardingAndHealthBanner({
 
       {/* Modal 05: Xuất bản 1-Click từ bài viết gần nhất */}
       <Dialog open={activeModal === 'publish'} onOpenChange={(o) => !o && setActiveModal(null)}>
-        <DialogContent className="sm:max-w-lg rounded-[5px] border-[#9FD7F9]">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-[#0060AF] flex items-center gap-2">
-              <FileText className="h-4 w-4" />
+            <DialogTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+              <FileText className="h-4 w-4 text-[#2583E9]" />
               Bước 05 · Duyệt & Xuất bản bài viết gần đây
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#52718a]">
+            <DialogDescription className="text-xs text-[#667085]">
               Chọn nhanh bài viết để mở trình soạn thảo Gutenberg và xuất bản 1-click.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2 max-h-72 overflow-y-auto">
             {recentArticlesQuery.isLoading ? (
-              <div className="flex items-center justify-center py-6 text-xs text-[#52718a]">
-                <Loader2 className="h-4 w-4 animate-spin mr-2 text-[#0060AF]" />
+              <div className="flex items-center justify-center py-6 text-xs text-[#667085]">
+                <Loader2 className="h-4 w-4 animate-spin mr-2 text-[#2583E9]" />
                 Đang tải bài viết...
               </div>
             ) : (recentArticlesQuery.data ?? []).length === 0 ? (
-              <p className="text-xs text-[#52718a] text-center py-4">
+              <p className="text-xs text-[#667085] text-center py-4">
                 Chưa có bài viết nào. Hãy tạo bài đầu tiên ở Bước 04!
               </p>
             ) : (
@@ -601,15 +601,15 @@ export function OnboardingAndHealthBanner({
                   key={art.id}
                   href={`/articles/${art.id}/edit`}
                   onClick={() => setActiveModal(null)}
-                  className="flex items-center justify-between gap-2 rounded-[5px] border border-[#d9ecfa] p-2.5 hover:border-[#0060AF] hover:bg-[#f5faff] transition-colors"
+                  className="flex items-center justify-between gap-2 rounded-[10px] border border-[#E8EDF3] p-2.5 hover:border-[#2583E9] hover:bg-[#EAF3FF]/40 transition-colors"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#0f2537] truncate">{art.title}</p>
-                    <p className="text-[11px] text-[#52718a]">
+                    <p className="text-xs font-semibold text-[#172B4D] truncate">{art.title}</p>
+                    <p className="text-[11px] text-[#667085]">
                       Trạng thái: {art.status} · Điểm SEO: {art.seo_score ?? 0}/100
                     </p>
                   </div>
-                  <ArrowUpRight className="h-4 w-4 text-[#0060AF] shrink-0" />
+                  <ArrowUpRight className="h-4 w-4 text-[#2583E9] shrink-0" />
                 </Link>
               ))
             )}
@@ -618,7 +618,7 @@ export function OnboardingAndHealthBanner({
             <Link
               href="/articles"
               onClick={() => setActiveModal(null)}
-              className="inline-flex items-center gap-1 rounded-[5px] bg-[#0060AF] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#005299]"
+              className="inline-flex items-center gap-1 rounded-[9px] bg-[#2583E9] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1474D4]"
             >
               <span>Mở toàn bộ Kho nội dung</span>
               <ArrowUpRight className="h-3.5 w-3.5" />

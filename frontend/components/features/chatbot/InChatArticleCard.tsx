@@ -183,37 +183,37 @@ export function InChatArticleCard({
   return (
     <div
       className={cn(
-        'w-full max-w-3xl overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-md transition-all',
+        'w-full max-w-3xl overflow-hidden rounded-[14px] border border-[#E8EDF3] bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-all',
         className
       )}
     >
       {/* Top Banner / Header */}
-      <div className="border-b border-border/80 bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-purple-50/80 p-4 dark:from-slate-900 dark:via-indigo-950/30 dark:to-purple-950/30">
+      <div className="border-b border-[#E8EDF3] bg-[#F8FAFC] p-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="space-y-1.5 flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <Badge
                 variant="outline"
-                className="gap-1 border-blue-200 bg-blue-100/60 text-blue-700 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-300 text-[11px] font-semibold"
+                className="gap-1 border-[#2583E9]/20 bg-[#EAF3FF] text-[#2583E9] text-[11px] font-medium"
               >
                 <FileText className="h-3 w-3" />
                 Bản nháp bài viết SEO
               </Badge>
               {article.status && (
-                <Badge variant="secondary" className="text-[10px] uppercase font-mono tracking-wider">
+                <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider border-[#E8EDF3] bg-white text-[#667085]">
                   {article.status}
                 </Badge>
               )}
             </div>
 
-            <h3 className="text-base font-bold text-foreground leading-snug line-clamp-2">
+            <h3 className="text-base font-semibold text-[#172B4D] leading-snug line-clamp-2">
               {article.title}
             </h3>
 
             {article.focus_keyword && (
-              <p className="text-xs text-muted-foreground flex items-center gap-1">
+              <p className="text-xs text-[#667085] flex items-center gap-1">
                 <span>Từ khóa chính:</span>
-                <strong className="text-foreground font-semibold">
+                <strong className="text-[#172B4D] font-semibold">
                   {article.focus_keyword}
                 </strong>
               </p>
@@ -224,19 +224,19 @@ export function InChatArticleCard({
           <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
             <div
               className={cn(
-                'flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border shadow-2xs',
+                'flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border',
                 seoScore >= 80
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+                  ? 'bg-[#ECFDF5] text-[#16A36A] border-[#16A36A]/25'
                   : seoScore >= 60
-                  ? 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800'
-                  : 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800'
+                  ? 'bg-[#FEF6E7] text-[#E9A23B] border-[#E9A23B]/25'
+                  : 'bg-[#FEF2F2] text-[#E35D5B] border-[#E35D5B]/25'
               )}
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>SEO {seoScore}/100</span>
             </div>
 
-            <span className="text-[11px] text-muted-foreground font-mono">
+            <span className="text-[11px] text-[#667085] font-mono">
               {wordCount.toLocaleString()} từ
             </span>
           </div>
@@ -244,17 +244,17 @@ export function InChatArticleCard({
       </div>
 
       {/* Action Command Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/30 px-4 py-2.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8EDF3] bg-white px-4 py-2.5 text-xs">
         <div className="flex items-center gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handleCopyFullArticle}
-            className="h-7 text-xs gap-1.5"
+            className="h-7 text-xs gap-1.5 rounded-[9px]"
             title="Sao chép toàn bộ nội dung"
           >
-            {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+            {copied ? <Check className="h-3 w-3 text-[#16A36A]" /> : <Copy className="h-3 w-3" />}
             <span>{copied ? 'Đã sao chép' : 'Sao chép'}</span>
           </Button>
 
@@ -264,7 +264,7 @@ export function InChatArticleCard({
             size="sm"
             disabled={isRunningPipeline}
             onClick={handleRunImagePipeline}
-            className="h-7 text-xs gap-1.5 text-purple-700 border-purple-200 hover:bg-purple-50 dark:border-purple-900 dark:text-purple-300"
+            className="h-7 text-xs gap-1.5 rounded-[9px] text-[#2583E9] border-[#2583E9]/25 hover:bg-[#EAF3FF]"
             title="Tự động xử lý ảnh 3 tầng: Ảnh người dùng -> Stock miễn phí -> AI Imagen"
           >
             <RefreshCw className={cn('h-3 w-3', isRunningPipeline && 'animate-spin')} />
@@ -274,7 +274,7 @@ export function InChatArticleCard({
 
         <Link
           href={`/content-studio/${article.id}`}
-          className="inline-flex items-center gap-1.5 text-primary hover:text-primary/80 font-semibold hover:underline text-xs"
+          className="inline-flex items-center gap-1.5 text-[#2583E9] hover:text-[#1474D4] font-semibold hover:underline text-xs"
         >
           <span>Mở trong Content Studio</span>
           <ExternalLink className="h-3 w-3" />
@@ -308,7 +308,7 @@ export function InChatArticleCard({
 
         {headings.length === 0 ? (
           <div
-            className="rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground leading-relaxed cursor-text selection:bg-purple-200 selection:text-purple-900"
+            className="rounded-[12px] border border-dashed border-[#E8EDF3] p-4 text-xs text-[#667085] leading-relaxed cursor-text selection:bg-[#EAF3FF] selection:text-[#2583E9]"
             onMouseUp={() => handleTextSelection()}
           >
             {article.content ? (
@@ -382,7 +382,7 @@ export function InChatArticleCard({
                     <div className="p-3 border-t border-border/60 space-y-3">
                       {/* Section Text Preview with Selection Hook */}
                       <div
-                        className="text-xs leading-relaxed text-muted-foreground p-2 rounded-lg bg-muted/20 cursor-text selection:bg-purple-200 selection:text-purple-950"
+                        className="text-xs leading-relaxed text-[#667085] p-2.5 rounded-[9px] bg-[#F8FAFC] cursor-text selection:bg-[#EAF3FF] selection:text-[#2583E9]"
                         onMouseUp={() => handleTextSelection(sec.heading)}
                       >
                         {sec.preview_text || 'Đoạn phân tích nội dung chuẩn SEO cho tiêu đề này.'}
@@ -457,7 +457,7 @@ export function InChatArticleCard({
                             setActiveHeadingForEdit(sec.heading);
                             setShowInlineToolbar(true);
                           }}
-                          className="h-6 text-[11px] text-purple-700 hover:text-purple-800 hover:bg-purple-50 dark:text-purple-300 dark:hover:bg-purple-950/40 gap-1"
+                          className="h-6 text-[11px] text-[#2583E9] hover:text-[#1474D4] hover:bg-[#EAF3FF] gap-1"
                         >
                           <Wand2 className="h-3 w-3" />
                           <span>Biên tập đoạn này</span>

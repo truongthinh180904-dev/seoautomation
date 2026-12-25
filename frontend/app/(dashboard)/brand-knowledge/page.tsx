@@ -598,19 +598,19 @@ export default function BrandKnowledgePage() {
   const activeIndustryProfile = industryProfiles.find((p) => p.key === formData.industry_key);
 
   return (
-    <div className="space-y-5 font-sans">
-      {/* Clean AuraSEO Header (#0060AF + 5px radius) */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between bg-white p-5 rounded-[5px] border border-[#CFEBFC] shadow-2xs">
+    <div className="space-y-6 font-sans">
+      {/* Header */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between bg-white p-6 rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-[5px] bg-[#CFEBFC] text-[#0060AF]">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#EAF3FF] text-[#2583E9]">
               <BookOpen className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-[#0060AF]">
+              <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-[#172B4D]">
                 Kho Kiến Thức &amp; Hồ Sơ Thương Hiệu
               </h1>
-              <p className="text-xs text-[#52718a] mt-0.5">
+              <p className="text-xs text-[#667085] mt-0.5">
                 Biến website và tài liệu doanh nghiệp thành bộ não chuẩn E-E-A-T &amp; văn phong riêng cho AI Content Engine.
               </p>
             </div>
@@ -619,15 +619,15 @@ export default function BrandKnowledgePage() {
         <div className="flex flex-wrap items-center gap-2">
           <Button
             onClick={() => setIsQuickScanOpen(true)}
-            className="gap-1.5 bg-[#0060AF] hover:bg-[#005299] text-white rounded-[5px] text-xs font-semibold shadow-2xs"
+            className="gap-1.5 bg-[#2583E9] hover:bg-[#1474D4] text-white rounded-[9px] text-xs font-semibold"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#CFEBFC]" />
+            <Sparkles className="h-3.5 w-3.5" />
             Quét Web Tạo Nhanh
           </Button>
           <Button
             variant="outline"
             onClick={() => setIsStyleCloneOpen(true)}
-            className="gap-1.5 border-[#9FD7F9] bg-[#f5faff] text-[#0060AF] hover:bg-[#CFEBFC]/50 rounded-[5px] text-xs font-semibold"
+            className="gap-1.5 border-[#2583E9]/30 bg-[#EAF3FF] text-[#2583E9] hover:bg-[#2583E9] hover:text-white rounded-[9px] text-xs font-semibold"
           >
             <PenTool className="h-3.5 w-3.5" />
             Copy Văn Phong
@@ -635,7 +635,7 @@ export default function BrandKnowledgePage() {
           <Button
             variant="outline"
             onClick={openCreateDialog}
-            className="gap-1.5 border-[#d9ecfa] text-[#334e68] hover:border-[#9FD7F9] hover:text-[#0060AF] rounded-[5px] text-xs font-semibold"
+            className="gap-1.5 border-[#E8EDF3] text-[#172B4D] hover:border-[#2583E9]/40 hover:text-[#2583E9] rounded-[9px] text-xs font-semibold"
           >
             <Plus className="h-3.5 w-3.5" />
             Tạo thủ công
@@ -643,49 +643,49 @@ export default function BrandKnowledgePage() {
         </div>
       </div>
 
-      {/* Archust-inspired 4 KPI Knowledge Cards */}
+      {/* 4 KPI Knowledge Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-[5px] border border-[#CFEBFC] bg-white p-4 shadow-2xs">
-          <p className="text-[11px] font-medium text-[#52718a]">Tổng hồ sơ kiến thức</p>
-          <p className="text-2xl font-bold text-[#0060AF] mt-1">{brandProfiles.length}</p>
-          <p className="text-[11px] text-[#627d98] mt-0.5">Hồ sơ doanh nghiệp &amp; Skill</p>
+        <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <p className="text-[11px] font-medium text-[#667085]">Tổng hồ sơ kiến thức</p>
+          <p className="text-2xl font-bold text-[#2583E9] mt-1">{brandProfiles.length}</p>
+          <p className="text-[11px] text-[#98A2B3] mt-0.5">Hồ sơ doanh nghiệp &amp; Skill</p>
         </div>
-        <div className="rounded-[5px] border border-[#CFEBFC] bg-white p-4 shadow-2xs">
-          <p className="text-[11px] font-medium text-[#52718a]">Sẵn sàng cho AI</p>
-          <p className="text-2xl font-bold text-emerald-600 mt-1">
+        <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <p className="text-[11px] font-medium text-[#667085]">Sẵn sàng cho AI</p>
+          <p className="text-2xl font-bold text-[#16A36A] mt-1">
             {brandProfiles.filter((p) => p.is_default || Boolean(p.brand_name)).length}
           </p>
-          <p className="text-[11px] text-[#627d98] mt-0.5">Tự động nạp vào bài viết</p>
+          <p className="text-[11px] text-[#98A2B3] mt-0.5">Tự động nạp vào bài viết</p>
         </div>
-        <div className="rounded-[5px] border border-[#CFEBFC] bg-white p-4 shadow-2xs">
-          <p className="text-[11px] font-medium text-[#52718a]">Sản phẩm &amp; USP</p>
-          <p className="text-2xl font-bold text-[#0f2537] mt-1">
+        <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <p className="text-[11px] font-medium text-[#667085]">Sản phẩm &amp; USP</p>
+          <p className="text-2xl font-bold text-[#172B4D] mt-1">
             {brandProfiles.reduce(
               (acc, p) => acc + (p.unique_selling_points?.length || 0) + (p.product_catalog?.length || 0),
               0
             )}
           </p>
-          <p className="text-[11px] text-[#627d98] mt-0.5">Sự thật xác minh chống bịa</p>
+          <p className="text-[11px] text-[#98A2B3] mt-0.5">Sự thật xác minh chống bịa</p>
         </div>
-        <div className="rounded-[5px] border border-[#CFEBFC] bg-white p-4 shadow-2xs">
-          <p className="text-[11px] font-medium text-[#52718a]">Hồ sơ mặc định</p>
-          <p className="text-sm font-bold text-[#0060AF] mt-2 truncate">
+        <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <p className="text-[11px] font-medium text-[#667085]">Hồ sơ mặc định</p>
+          <p className="text-sm font-semibold text-[#2583E9] mt-2 truncate">
             {brandProfiles.find((p) => p.is_default)?.brand_name || 'Chưa chọn mặc định'}
           </p>
-          <p className="text-[11px] text-[#627d98] mt-1">Áp dụng tự động cho AI Aura</p>
+          <p className="text-[11px] text-[#98A2B3] mt-1">Áp dụng tự động cho AI Aura</p>
         </div>
       </div>
 
       {/* Control Bar: Website selector & Filters */}
-      <div className="flex flex-col gap-3 rounded-[5px] border border-[#CFEBFC] bg-white p-3.5 shadow-2xs md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-3 rounded-[14px] border border-[#E8EDF3] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm font-medium">Website:</span>
+            <Globe className="h-4 w-4 text-[#98A2B3]" />
+            <span className="text-xs font-semibold text-[#172B4D]">Website:</span>
             <select
               value={selectedWebsiteId || ''}
               onChange={(e) => setSelectedWebsiteId(Number(e.target.value))}
-              className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="h-9 rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-1 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-none"
             >
               {websites.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -696,11 +696,11 @@ export default function BrandKnowledgePage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Giọng văn:</span>
+            <span className="text-xs text-[#667085]">Giọng văn:</span>
             <select
               value={toneFilter}
               onChange={(e) => setToneFilter(e.target.value)}
-              className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="h-9 rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-1 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-none"
             >
               <option value="all">Tất cả phong cách</option>
               {TONE_OPTIONS.map((t) => (
@@ -713,29 +713,29 @@ export default function BrandKnowledgePage() {
         </div>
 
         <div className="relative w-full md:w-64">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#98A2B3]" />
           <Input
             placeholder="Tìm theo tên, tagline..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8"
+            className="pl-9 rounded-[9px] text-xs"
           />
         </div>
       </div>
 
       {/* Main Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'profiles' | 'tester')}>
-        <TabsList className="bg-[#eef7fe] border border-[#CFEBFC] p-1 rounded-[5px] w-fit flex gap-1">
+        <TabsList className="bg-[#F8FAFC] border border-[#E8EDF3] p-1 rounded-[10px] w-fit flex gap-1">
           <TabsTrigger
             value="profiles"
-            className="gap-1.5 rounded-[5px] px-3.5 text-xs font-semibold data-[state=active]:bg-[#0060AF] data-[state=active]:text-white"
+            className="gap-1.5 rounded-[8px] px-3.5 text-xs font-semibold text-[#667085] data-[state=active]:bg-[#2583E9] data-[state=active]:text-white"
           >
             <BookOpen className="h-3.5 w-3.5" />
             Hồ sơ Doanh nghiệp ({brandProfiles.length})
           </TabsTrigger>
           <TabsTrigger
             value="tester"
-            className="gap-1.5 rounded-[5px] px-3.5 text-xs font-semibold data-[state=active]:bg-[#0060AF] data-[state=active]:text-white"
+            className="gap-1.5 rounded-[8px] px-3.5 text-xs font-semibold text-[#667085] data-[state=active]:bg-[#2583E9] data-[state=active]:text-white"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Thử nghiệm Context &amp; Từ cấm
@@ -746,28 +746,28 @@ export default function BrandKnowledgePage() {
         <TabsContent value="profiles" className="mt-6 space-y-4">
           {isLoading ? (
             <div className="grid gap-4 md:grid-cols-2">
-              <Skeleton className="h-64 rounded-xl" />
-              <Skeleton className="h-64 rounded-xl" />
+              <Skeleton className="h-64 rounded-[14px]" />
+              <Skeleton className="h-64 rounded-[14px]" />
             </div>
           ) : brandProfiles.length === 0 ? (
-            <Card className="border-dashed py-12 text-center">
+            <Card className="rounded-[14px] border-dashed border-[#E8EDF3] bg-white py-12 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
               <CardContent className="space-y-4">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF3FF] text-[#2583E9]">
                   <Building2 className="h-6 w-6" />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="font-semibold text-lg">Chưa có Hồ sơ Doanh nghiệp</h3>
-                  <p className="text-sm text-muted-foreground">
+                  <h3 className="font-semibold text-base text-[#172B4D]">Chưa có Hồ sơ Doanh nghiệp</h3>
+                  <p className="text-xs text-[#667085] max-w-md mx-auto">
                     Khai báo thông tin doanh nghiệp, chuyên môn E-E-A-T và định hướng thương hiệu để tái sử dụng cho mọi bài viết SEO.
                   </p>
                 </div>
-                <Button onClick={openCreateDialog} className="gap-2">
+                <Button onClick={openCreateDialog} className="gap-2 rounded-[9px] bg-[#2583E9] hover:bg-[#1474D4] text-white text-xs font-semibold">
                   <Plus className="h-4 w-4" /> Khai báo Hồ sơ Doanh nghiệp
                 </Button>
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="grid gap-5 md:grid-cols-2">
               {brandProfiles.map((profile) => {
                 const indProfile = profile.industry_profile;
                 const eeatCount =
@@ -791,44 +791,44 @@ export default function BrandKnowledgePage() {
                 return (
                   <Card
                     key={profile.id}
-                    className={`relative flex flex-col justify-between rounded-[5px] transition-all hover:shadow-md ${
+                    className={`relative flex flex-col justify-between rounded-[14px] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors ${
                       profile.is_default
-                        ? 'border-[#0060AF] shadow-xs ring-1 ring-[#0060AF]/20'
-                        : 'border-[#d9ecfa] hover:border-[#6EC2F7]'
+                        ? 'border-[#2583E9] ring-1 ring-[#2583E9]/15'
+                        : 'border-[#E8EDF3] hover:border-[#2583E9]/40'
                     }`}
                   >
                     <CardHeader className="pb-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <CardTitle className="text-base font-bold text-[#0060AF]">{profile.brand_name}</CardTitle>
+                            <CardTitle className="text-base font-semibold text-[#172B4D]">{profile.brand_name}</CardTitle>
                             {profile.is_default && (
-                              <Badge className="bg-[#0060AF] hover:bg-[#005299] text-white rounded-[5px] gap-1 text-[10px]">
+                              <Badge className="bg-[#EAF3FF] hover:bg-[#EAF3FF] text-[#2583E9] rounded-full gap-1 text-[10px]">
                                 <Star className="h-3 w-3 fill-current" />
                                 Mặc định
                               </Badge>
                             )}
                             {profile.business_model && (
-                              <Badge variant="outline" className="text-[10px] font-semibold rounded-[5px] border-[#9FD7F9] text-[#0060AF]">
+                              <Badge variant="outline" className="text-[10px] font-semibold rounded-full border-[#E8EDF3] text-[#667085]">
                                 {profile.business_model}
                               </Badge>
                             )}
                           </div>
                           {profile.tagline && (
-                            <CardDescription className="mt-1 text-xs font-medium italic text-[#52718a]">
+                            <CardDescription className="mt-1 text-xs font-medium italic text-[#667085]">
                               &ldquo;{profile.tagline}&rdquo;
                             </CardDescription>
                           )}
 
                           {/* Profile Completeness Meter */}
                           <div className="mt-2.5 flex items-center gap-2">
-                            <div className="h-1.5 flex-1 overflow-hidden rounded-[5px] bg-[#CFEBFC]/60">
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#F8FAFC] border border-[#E8EDF3]">
                               <div
-                                className="h-full rounded-[5px] bg-[#0060AF] transition-all"
+                                className="h-full rounded-full bg-[#2583E9] transition-all"
                                 style={{ width: `${completenessPct}%` }}
                               />
                             </div>
-                            <span className="text-[10px] font-bold text-[#0060AF] shrink-0">
+                            <span className="text-[10px] font-semibold text-[#2583E9] shrink-0">
                               Hoàn thiện {completenessPct}%
                             </span>
                           </div>
@@ -840,6 +840,7 @@ export default function BrandKnowledgePage() {
                             size="icon"
                             onClick={() => openEditDialog(profile)}
                             title="Chỉnh sửa"
+                            className="rounded-[9px] text-[#667085] hover:text-[#2583E9] hover:bg-[#EAF3FF]"
                           >
                             <Edit3 className="h-4 w-4" />
                           </Button>
@@ -847,7 +848,7 @@ export default function BrandKnowledgePage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleDelete(profile)}
-                            className="text-destructive hover:bg-destructive/10"
+                            className="rounded-[9px] text-[#E35D5B] hover:bg-[#FEF2F2]"
                             title="Xóa hồ sơ"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -860,20 +861,20 @@ export default function BrandKnowledgePage() {
                       {/* Industry Profile & Tone of Voice */}
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         {indProfile && (
-                          <Badge variant="secondary" className="gap-1 font-medium">
-                            <Briefcase className="h-3 w-3" />
+                          <Badge variant="secondary" className="rounded-full bg-[#F8FAFC] border border-[#E8EDF3] text-[#172B4D] gap-1 font-medium">
+                            <Briefcase className="h-3 w-3 text-[#667085]" />
                             {indProfile.name}
                           </Badge>
                         )}
                         {indProfile?.ymyl_level === 'high' && (
-                          <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                          <Badge variant="outline" className="rounded-full border-[#E9A23B]/30 bg-[#FEF6E7] text-[#E9A23B]">
                             YMYL Cao (Kiểm duyệt chặt)
                           </Badge>
                         )}
-                        <Badge variant="outline" className="font-medium">
+                        <Badge variant="outline" className="rounded-full border-[#E8EDF3] text-[#667085] font-medium">
                           Giọng văn: {profile.tone_of_voice}
                         </Badge>
-                        <Badge variant="outline" className="gap-1 border-blue-200 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                        <Badge variant="outline" className="rounded-full gap-1 border-[#2583E9]/20 bg-[#EAF3FF] text-[#2583E9]">
                           <Award className="h-3 w-3" />
                           E-E-A-T: {eeatCount} dữ liệu xác thực
                         </Badge>
@@ -881,13 +882,13 @@ export default function BrandKnowledgePage() {
 
                       {/* Personas */}
                       {profile.target_personas && profile.target_personas.length > 0 && (
-                        <div className="space-y-1">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <div className="space-y-1.5">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3]">
                             Khách hàng mục tiêu ({profile.target_personas.length}):
                           </span>
                           <div className="flex flex-wrap gap-1.5">
                             {profile.target_personas.map((persona, idx) => (
-                              <Badge key={idx} variant="outline" className="text-xs">
+                              <Badge key={idx} variant="outline" className="rounded-full border-[#E8EDF3] text-[#172B4D] text-xs">
                                 {persona}
                               </Badge>
                             ))}
@@ -897,8 +898,8 @@ export default function BrandKnowledgePage() {
 
                       {/* USPs */}
                       {profile.unique_selling_points && profile.unique_selling_points.length > 0 && (
-                        <div className="space-y-1">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <div className="space-y-1.5">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3]">
                             Lợi thế cạnh tranh (USPs):
                           </span>
                           <div className="flex flex-wrap gap-1.5">
@@ -906,7 +907,7 @@ export default function BrandKnowledgePage() {
                               <Badge
                                 key={idx}
                                 variant="outline"
-                                className="bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800 text-xs"
+                                className="rounded-full bg-[#ECFDF5] text-[#16A36A] border-[#16A36A]/20 text-xs"
                               >
                                 ✓ {usp}
                               </Badge>
@@ -918,40 +919,40 @@ export default function BrandKnowledgePage() {
                       {/* Taboo Words & Preferred */}
                       <div className="grid grid-cols-2 gap-3 pt-1">
                         <div>
-                          <span className="text-xs font-semibold text-destructive flex items-center gap-1">
+                          <span className="text-xs font-semibold text-[#E35D5B] flex items-center gap-1">
                             <ShieldAlert className="h-3.5 w-3.5" />
                             Từ cấm ({profile.taboo_words?.length || 0}):
                           </span>
-                          <div className="mt-1 flex flex-wrap gap-1">
+                          <div className="mt-1.5 flex flex-wrap gap-1">
                             {profile.taboo_words && profile.taboo_words.length > 0 ? (
                               profile.taboo_words.slice(0, 4).map((w, i) => (
-                                <Badge key={i} variant="destructive" className="text-[11px] px-1.5 py-0">
+                                <Badge key={i} className="rounded-full bg-[#FEF2F2] text-[#E35D5B] hover:bg-[#FEF2F2] text-[11px] px-2 py-0">
                                   {w}
                                 </Badge>
                               ))
                             ) : (
-                              <span className="text-xs text-muted-foreground">Không có</span>
+                              <span className="text-xs text-[#98A2B3]">Không có</span>
                             )}
                             {profile.taboo_words && profile.taboo_words.length > 4 && (
-                              <span className="text-xs text-muted-foreground">+{profile.taboo_words.length - 4} từ</span>
+                              <span className="text-xs text-[#98A2B3]">+{profile.taboo_words.length - 4} từ</span>
                             )}
                           </div>
                         </div>
 
                         <div>
-                          <span className="text-xs font-semibold text-primary flex items-center gap-1">
+                          <span className="text-xs font-semibold text-[#2583E9] flex items-center gap-1">
                             <ShieldCheck className="h-3.5 w-3.5" />
                             Từ ưu tiên ({profile.preferred_terms?.length || 0}):
                           </span>
-                          <div className="mt-1 flex flex-wrap gap-1">
+                          <div className="mt-1.5 flex flex-wrap gap-1">
                             {profile.preferred_terms && profile.preferred_terms.length > 0 ? (
                               profile.preferred_terms.slice(0, 4).map((w, i) => (
-                                <Badge key={i} variant="secondary" className="text-[11px] px-1.5 py-0">
+                                <Badge key={i} variant="secondary" className="rounded-full bg-[#EAF3FF] text-[#2583E9] text-[11px] px-2 py-0">
                                   {w}
                                 </Badge>
                               ))
                             ) : (
-                              <span className="text-xs text-muted-foreground">Không có</span>
+                              <span className="text-xs text-[#98A2B3]">Không có</span>
                             )}
                           </div>
                         </div>
@@ -959,8 +960,8 @@ export default function BrandKnowledgePage() {
 
                       {/* Custom Rules preview */}
                       {profile.custom_rules && (
-                        <div className="rounded-md bg-muted/50 p-2.5 text-xs text-muted-foreground">
-                          <span className="font-semibold text-foreground">Quy tắc riêng: </span>
+                        <div className="rounded-[10px] bg-[#F8FAFC] border border-[#E8EDF3] p-2.5 text-xs text-[#667085]">
+                          <span className="font-semibold text-[#172B4D]">Quy tắc riêng: </span>
                           {profile.custom_rules.length > 120
                             ? `${profile.custom_rules.substring(0, 120)}...`
                             : profile.custom_rules}
@@ -968,8 +969,8 @@ export default function BrandKnowledgePage() {
                       )}
                     </CardContent>
 
-                    <div className="border-t bg-muted/20 px-6 py-3 flex items-center justify-between">
-                      <span className="text-xs text-muted-foreground">
+                    <div className="border-t border-[#E8EDF3] bg-[#F8FAFC]/70 px-6 py-3 flex items-center justify-between rounded-b-[14px]">
+                      <span className="text-xs text-[#98A2B3]">
                         Cập nhật: {new Date(profile.updated_at).toLocaleDateString('vi-VN')}
                       </span>
                       {!profile.is_default && (
@@ -978,7 +979,7 @@ export default function BrandKnowledgePage() {
                           size="sm"
                           onClick={() => handleSetDefault(profile)}
                           disabled={isSubmitting}
-                          className="text-xs h-8"
+                          className="text-xs h-8 rounded-[9px] border-[#E8EDF3] text-[#172B4D] hover:bg-[#EAF3FF] hover:text-[#2583E9]"
                         >
                           Đặt làm mặc định
                         </Button>
@@ -995,26 +996,27 @@ export default function BrandKnowledgePage() {
         <TabsContent value="tester" className="mt-6 space-y-6">
           <div className="grid gap-6 md:grid-cols-2">
             {/* Context Injector Simulator */}
-            <Card>
+            <Card className="rounded-[14px] border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
               <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-primary" />
+                <CardTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-[#2583E9]" />
                   Mô phỏng nhúng ngữ cảnh Prompt
                 </CardTitle>
-                <CardDescription>
+                <CardDescription className="text-xs text-[#667085]">
                   Xem trước cách hệ thống tự động đưa Hồ sơ Doanh nghiệp, E-E-A-T &amp; Industry Profile vào Prompt hệ thống.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Câu Prompt mẫu:</label>
+                  <label className="text-xs font-semibold text-[#172B4D]">Câu Prompt mẫu:</label>
                   <Textarea
                     rows={4}
                     value={testPrompt}
                     onChange={(e) => setTestPrompt(e.target.value)}
                     placeholder="Nhập prompt mẫu chứa {{brand_context}}..."
+                    className="rounded-[9px]"
                   />
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-[#667085]">
                     Sử dụng biến placeholder <code>&#123;&#123;brand_context&#125;&#125;</code> để AI tự điền thông tin.
                   </span>
                 </div>
@@ -1022,7 +1024,7 @@ export default function BrandKnowledgePage() {
                 <Button
                   onClick={handleTestInjectContext}
                   disabled={isSubmitting || injectMutation.isPending}
-                  className="gap-2"
+                  className="gap-2 rounded-[9px] bg-[#2583E9] hover:bg-[#1474D4] text-white text-xs font-semibold"
                 >
                   {(isSubmitting || injectMutation.isPending) && <Loader2 className="h-4 w-4 animate-spin" />}
                   Sinh Prompt hoàn chỉnh
@@ -1031,18 +1033,18 @@ export default function BrandKnowledgePage() {
                 {previewContext && (
                   <div className="space-y-2 pt-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-muted-foreground">Kết quả nhúng ngữ cảnh:</span>
+                      <span className="text-xs font-semibold text-[#667085]">Kết quả nhúng ngữ cảnh:</span>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={handleCopyContext}
-                        className="h-7 text-xs gap-1"
+                        className="h-7 text-xs gap-1 rounded-[9px] text-[#2583E9] hover:bg-[#EAF3FF]"
                       >
-                        {isCopied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                        {isCopied ? <Check className="h-3.5 w-3.5 text-[#16A36A]" /> : <Copy className="h-3.5 w-3.5" />}
                         {isCopied ? 'Đã chép' : 'Sao chép'}
                       </Button>
                     </div>
-                    <pre className="max-h-72 overflow-y-auto rounded-md bg-muted p-3 text-xs leading-relaxed whitespace-pre-wrap font-mono">
+                    <pre className="max-h-72 overflow-y-auto rounded-[10px] border border-[#E8EDF3] bg-[#F8FAFC] p-3 text-xs text-[#172B4D] leading-relaxed whitespace-pre-wrap font-mono">
                       {previewContext}
                     </pre>
                   </div>
@@ -1051,24 +1053,25 @@ export default function BrandKnowledgePage() {
             </Card>
 
             {/* Taboo Words Scanner */}
-            <Card>
+            <Card className="rounded-[14px] border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
               <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <ShieldAlert className="h-5 w-5 text-destructive" />
+                <CardTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+                  <ShieldAlert className="h-5 w-5 text-[#E35D5B]" />
                   Quét phát hiện Từ ngữ cấm kỵ (Taboo Words)
                 </CardTitle>
-                <CardDescription>
+                <CardDescription className="text-xs text-[#667085]">
                   Dán nội dung bài viết vào đây để kiểm tra xem có vô tình xuất hiện các từ ngữ bị cấm hay không.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Đoạn văn bản kiểm tra:</label>
+                  <label className="text-xs font-semibold text-[#172B4D]">Đoạn văn bản kiểm tra:</label>
                   <Textarea
                     rows={6}
                     value={testContent}
                     onChange={(e) => setTestContent(e.target.value)}
                     placeholder="Dán nội dung bài viết cần rà soát từ ngữ cấm kỵ..."
+                    className="rounded-[9px]"
                   />
                 </div>
 
@@ -1076,29 +1079,29 @@ export default function BrandKnowledgePage() {
                   onClick={handleTestTabooValidation}
                   variant="outline"
                   disabled={isSubmitting || validateTabooMutation.isPending}
-                  className="gap-2"
+                  className="gap-2 rounded-[9px] border-[#E8EDF3] text-[#172B4D] hover:bg-[#EAF3FF] hover:text-[#2583E9] text-xs font-semibold"
                 >
                   {(isSubmitting || validateTabooMutation.isPending) && (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   )}
-                  <ShieldCheck className="h-4 w-4" />
+                  <ShieldCheck className="h-4 w-4 text-[#2583E9]" />
                   Quét rà soát từ cấm
                 </Button>
 
                 {tabooViolations !== null && (
                   <div className="pt-2">
                     {Object.keys(tabooViolations).length === 0 ? (
-                      <div className="flex items-center gap-2 rounded-md bg-emerald-50 p-3 text-sm text-emerald-800 border border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800">
-                        <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-shrink-0" />
+                      <div className="flex items-center gap-2 rounded-[10px] bg-[#ECFDF5] p-3 text-xs text-[#16A36A] border border-[#16A36A]/20">
+                        <CheckCircle2 className="h-4 w-4 text-[#16A36A] flex-shrink-0" />
                         <span>Nội dung hoàn toàn sạch sẽ, không vi phạm bất kỳ từ ngữ cấm kỵ nào.</span>
                       </div>
                     ) : (
-                      <div className="space-y-2 rounded-md bg-destructive/10 p-3 text-sm border border-destructive/30">
-                        <div className="flex items-center gap-2 font-semibold text-destructive">
-                          <AlertTriangle className="h-5 w-5 flex-shrink-0" />
+                      <div className="space-y-2 rounded-[10px] bg-[#FEF2F2] p-3 text-xs border border-[#E35D5B]/20">
+                        <div className="flex items-center gap-2 font-semibold text-[#E35D5B]">
+                          <AlertTriangle className="h-4 w-4 flex-shrink-0" />
                           <span>Phát hiện {Object.keys(tabooViolations).length} loại từ cấm kỵ vi phạm:</span>
                         </div>
-                        <ul className="list-inside list-disc space-y-1 text-xs text-destructive">
+                        <ul className="list-inside list-disc space-y-1 text-xs text-[#E35D5B]">
                           {Object.entries(tabooViolations).map(([word, count]) => (
                             <li key={word}>
                               Từ &ldquo;<strong>{word}</strong>&rdquo; xuất hiện <strong>{count}</strong> lần
@@ -1117,17 +1120,17 @@ export default function BrandKnowledgePage() {
 
       {/* Modal Dialog: Khai báo / Chỉnh sửa Hồ sơ Doanh nghiệp (Phần I: 3.1 - 3.5) */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto w-[96vw] sm:max-w-4xl lg:max-w-5xl rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200/80 bg-white">
-          <DialogHeader className="space-y-1.5 pb-2 border-b border-slate-100">
+        <DialogContent className="max-h-[90vh] overflow-y-auto w-[96vw] sm:max-w-4xl lg:max-w-5xl rounded-[16px] p-6 sm:p-7 border border-[#E8EDF3] bg-white">
+          <DialogHeader className="space-y-1.5 pb-3 border-b border-[#E8EDF3]">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#EAF3FF] text-[#2583E9]">
                 <Building2 className="h-5 w-5" />
               </div>
               <div>
-                <DialogTitle className="text-base sm:text-lg font-bold text-slate-900">
+                <DialogTitle className="text-base sm:text-lg font-semibold text-[#172B4D]">
                   {editingId ? 'Chỉnh sửa Hồ sơ Doanh nghiệp & Thương hiệu' : 'Khai báo Hồ sơ Doanh nghiệp mới'}
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">
+                <DialogDescription className="text-xs text-[#667085]">
                   Thông tin doanh nghiệp được lưu trữ và tái sử dụng cho các lần viết bài tiếp theo. AI tuyệt đối không tự suy diễn thông tin chưa được xác minh.
                 </DialogDescription>
               </div>
@@ -1135,33 +1138,33 @@ export default function BrandKnowledgePage() {
           </DialogHeader>
 
           <Tabs value={dialogTab} onValueChange={(v) => setDialogTab(v as 'basic' | 'operations' | 'eeat' | 'brand')} className="w-full">
-            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto p-1.5 gap-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/70">
+            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto p-1 gap-1 bg-[#F8FAFC] rounded-[10px] border border-[#E8EDF3]">
               <TabsTrigger
                 value="basic"
-                className="h-10 px-2.5 py-2 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-xs transition-all text-slate-600 hover:text-slate-900 cursor-pointer"
+                className="h-9 px-2.5 py-2 text-xs font-semibold rounded-[8px] flex items-center justify-center gap-1.5 data-[state=active]:bg-[#2583E9] data-[state=active]:text-white transition-colors text-[#667085] hover:text-[#172B4D] cursor-pointer"
               >
-                <Building2 className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                <Building2 className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">1. Cơ bản &amp; Ngành nghề</span>
               </TabsTrigger>
               <TabsTrigger
                 value="operations"
-                className="h-10 px-2.5 py-2 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-xs transition-all text-slate-600 hover:text-slate-900 cursor-pointer"
+                className="h-9 px-2.5 py-2 text-xs font-semibold rounded-[8px] flex items-center justify-center gap-1.5 data-[state=active]:bg-[#2583E9] data-[state=active]:text-white transition-colors text-[#667085] hover:text-[#172B4D] cursor-pointer"
               >
-                <Briefcase className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                <Briefcase className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">2. Hoạt động &amp; Sản phẩm</span>
               </TabsTrigger>
               <TabsTrigger
                 value="eeat"
-                className="h-10 px-2.5 py-2 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 data-[state=active]:bg-white data-[state=active]:text-amber-700 data-[state=active]:shadow-xs transition-all text-slate-600 hover:text-slate-900 cursor-pointer"
+                className="h-9 px-2.5 py-2 text-xs font-semibold rounded-[8px] flex items-center justify-center gap-1.5 data-[state=active]:bg-[#2583E9] data-[state=active]:text-white transition-colors text-[#667085] hover:text-[#172B4D] cursor-pointer"
               >
-                <Award className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <Award className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">3. Chuyên môn E-E-A-T</span>
               </TabsTrigger>
               <TabsTrigger
                 value="brand"
-                className="h-10 px-2.5 py-2 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-xs transition-all text-slate-600 hover:text-slate-900 cursor-pointer"
+                className="h-9 px-2.5 py-2 text-xs font-semibold rounded-[8px] flex items-center justify-center gap-1.5 data-[state=active]:bg-[#2583E9] data-[state=active]:text-white transition-colors text-[#667085] hover:text-[#172B4D] cursor-pointer"
               >
-                <Compass className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <Compass className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">4. Định hướng &amp; Từ cấm</span>
               </TabsTrigger>
             </TabsList>
@@ -1279,14 +1282,14 @@ export default function BrandKnowledgePage() {
               </div>
 
               {/* 3.5: Hồ sơ ngành nghề (Industry Profile) */}
-              <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/50 via-sky-50/30 to-white p-4 space-y-3 shadow-2xs">
+              <div className="rounded-[12px] border border-[#2583E9]/20 bg-[#EAF3FF]/60 p-4 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <div className="flex items-center gap-2">
-                      <Sparkles className="h-4 w-4 text-blue-600" />
-                      <span className="text-xs sm:text-sm font-bold text-slate-900">3.5. Hồ sơ ngành nghề (Industry Profile)</span>
+                      <Sparkles className="h-4 w-4 text-[#2583E9]" />
+                      <span className="text-xs sm:text-sm font-semibold text-[#172B4D]">3.5. Hồ sơ ngành nghề (Industry Profile)</span>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-[11px] text-[#667085] mt-0.5">
                       Hệ thống tự động phân loại hoặc cho phép chọn cấu hình quy tắc nội dung, YMYL &amp; cấu trúc chuẩn theo ngành.
                     </p>
                   </div>
@@ -1296,12 +1299,12 @@ export default function BrandKnowledgePage() {
                     size="sm"
                     onClick={handleAutoDetectIndustry}
                     disabled={detectIndustryMutation.isPending}
-                    className="h-8.5 text-xs font-semibold gap-1.5 rounded-xl border-blue-200 bg-white text-blue-700 hover:bg-blue-50 shadow-2xs shrink-0"
+                    className="h-8.5 text-xs font-semibold gap-1.5 rounded-[9px] border-[#2583E9]/30 bg-white text-[#2583E9] hover:bg-[#EAF3FF] shrink-0"
                   >
                     {detectIndustryMutation.isPending ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+                      <Sparkles className="h-3.5 w-3.5 text-[#2583E9]" />
                     )}
                     Tự động nhận diện ngành
                   </Button>
@@ -1310,7 +1313,7 @@ export default function BrandKnowledgePage() {
                 <select
                   value={formData.industry_key}
                   onChange={(e) => setFormData({ ...formData, industry_key: e.target.value })}
-                  className="h-9.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 shadow-xs focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="h-9.5 w-full rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-1.5 text-xs font-medium text-[#172B4D] focus:border-[#2583E9] focus:outline-none focus:ring-2 focus:ring-[#2583E9]/15"
                 >
                   <option value="">-- Tự động phân loại khi lưu --</option>
                   {industryProfiles.map((ind) => (
@@ -1321,21 +1324,21 @@ export default function BrandKnowledgePage() {
                 </select>
 
                 {activeIndustryProfile && (
-                  <div className="rounded-xl border border-blue-200/80 bg-white/95 p-3.5 text-xs space-y-2 shadow-2xs">
+                  <div className="rounded-[10px] border border-[#E8EDF3] bg-white p-3.5 text-xs space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <strong className="text-blue-700 font-bold">{activeIndustryProfile.name}</strong>
-                      <Badge variant="outline" className="text-[10px] bg-blue-50 border-blue-200 text-blue-700 font-semibold">
+                      <strong className="text-[#2583E9] font-semibold">{activeIndustryProfile.name}</strong>
+                      <Badge variant="outline" className="rounded-full text-[10px] bg-[#EAF3FF] border-[#2583E9]/20 text-[#2583E9] font-semibold">
                         YMYL: {activeIndustryProfile.ymyl_level.toUpperCase()}
                       </Badge>
-                      <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-600">
+                      <Badge variant="outline" className="rounded-full text-[10px] bg-[#F8FAFC] border-[#E8EDF3] text-[#667085]">
                         Mức xác thực: {activeIndustryProfile.verification_requirement}
                       </Badge>
                     </div>
-                    <p className="text-slate-600 text-[11px] leading-relaxed">
-                      <strong className="text-slate-800">Quy tắc trọng tâm:</strong> {activeIndustryProfile.content_rules.slice(0, 2).join(' ')}
+                    <p className="text-[#667085] text-[11px] leading-relaxed">
+                      <strong className="text-[#172B4D]">Quy tắc trọng tâm:</strong> {activeIndustryProfile.content_rules.slice(0, 2).join(' ')}
                     </p>
-                    <p className="text-slate-600 text-[11px] leading-relaxed">
-                      <strong className="text-slate-800">Kiểm soát tuyên bố nhạy cảm:</strong>{' '}
+                    <p className="text-[#667085] text-[11px] leading-relaxed">
+                      <strong className="text-[#172B4D]">Kiểm soát tuyên bố nhạy cảm:</strong>{' '}
                       {activeIndustryProfile.sensitive_claims_to_control.join('; ')}
                     </p>
                   </div>
@@ -1697,17 +1700,17 @@ export default function BrandKnowledgePage() {
 
             {/* 3.3: THÔNG TIN CHUYÊN MÔN VÀ ĐỘ TIN CẬY (E-E-A-T TIER A VERIFIED DATA) */}
             <TabsContent value="eeat" className="mt-4 space-y-4">
-              <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50/70 via-orange-50/30 to-white p-4 shadow-2xs">
+              <div className="rounded-[12px] border border-[#E9A23B]/25 bg-[#FEF6E7] p-4">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white/80 text-[#E9A23B]">
                     <ShieldCheck className="h-4.5 w-4.5" />
                   </div>
                   <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-amber-900">
+                    <h4 className="text-xs sm:text-sm font-semibold text-[#172B4D]">
                       Nguyên tắc Dữ liệu Xác thực E-E-A-T (Chống Bịa đặt / Anti-Hallucination)
                     </h4>
-                    <p className="text-[11px] leading-relaxed text-amber-800/90 mt-0.5">
-                      Hệ thống chỉ sử dụng các thông tin chuyên gia, bằng cấp, giấy phép và giải thưởng thực tế đã được bạn khai báo tại đây (Dữ liệu hạng A). Nếu để trống, AI sẽ <strong>tuyệt đối không tự suy diễn hoặc bịa đặt</strong> tên chuyên gia, số giấy phép hay chứng chỉ giả mạo.
+                    <p className="text-[11px] leading-relaxed text-[#667085] mt-0.5">
+                      Hệ thống chỉ sử dụng các thông tin chuyên gia, bằng cấp, giấy phép và giải thưởng thực tế đã được bạn khai báo tại đây (Dữ liệu hạng A). Nếu để trống, AI sẽ <strong className="text-[#172B4D]">tuyệt đối không tự suy diễn hoặc bịa đặt</strong> tên chuyên gia, số giấy phép hay chứng chỉ giả mạo.
                     </p>
                   </div>
                 </div>
@@ -2065,13 +2068,13 @@ export default function BrandKnowledgePage() {
             </TabsContent>
           </Tabs>
 
-          <DialogFooter className="mt-5 pt-3 border-t border-slate-100 flex flex-row items-center justify-between sm:justify-end gap-2.5 sticky bottom-0 bg-white/95 backdrop-blur-xs -mx-6 -mb-6 px-6 py-3.5 rounded-b-3xl">
+          <DialogFooter className="mt-5 pt-3 border-t border-[#E8EDF3] flex flex-row items-center justify-between sm:justify-end gap-2.5 sticky bottom-0 bg-white/95 backdrop-blur-xs -mx-6 -mb-6 px-6 py-3.5 rounded-b-[16px]">
             <Button
               type="button"
               variant="outline"
               onClick={() => setIsDialogOpen(false)}
               disabled={isSubmitting}
-              className="h-10 px-4 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-800 border-slate-200 hover:bg-slate-50"
+              className="h-9 px-4 rounded-[9px] text-xs font-semibold text-[#667085] hover:text-[#172B4D] border-[#E8EDF3] hover:bg-[#F8FAFC]"
             >
               Hủy
             </Button>
@@ -2079,7 +2082,7 @@ export default function BrandKnowledgePage() {
               type="button"
               onClick={handleSave}
               disabled={isSubmitting}
-              className="h-10 px-5 rounded-xl text-xs font-bold gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-md shadow-blue-500/20"
+              className="h-9 px-5 rounded-[9px] text-xs font-semibold gap-2 bg-[#2583E9] hover:bg-[#1474D4] text-white"
             >
               {isSubmitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

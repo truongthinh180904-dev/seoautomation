@@ -1246,10 +1246,10 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
     TONE_OF_VOICE_OPTIONS.find((o) => o.value === toneOfVoice)?.shortLabel || 'Giọng văn: Mặc định';
 
   return (
-    <div className="relative flex h-full flex-1 min-h-0 w-full overflow-hidden rounded-2xl border border-sky-100 bg-white shadow-sm">
+    <div className="relative flex h-full flex-1 min-h-0 w-full overflow-hidden rounded-[14px] border border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
       {/* 1. Left Column: Desktop ChatSidebar (Cố định theo chiều cao, đóng/mở gọn gàng) */}
       {isLeftSidebarOpen && (
-        <div className="hidden md:flex md:w-64 lg:w-68 shrink-0 border-r border-sky-100 h-full overflow-hidden">
+        <div className="hidden md:flex md:w-64 lg:w-68 shrink-0 border-r border-[#E8EDF3] h-full overflow-hidden">
           <ChatSidebar
             conversations={conversations}
             activeConversationId={activeConversationId}
@@ -1265,7 +1265,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
 
       {/* Mobile Drawer ChatSidebar */}
       <Sheet open={isMobileSidebarOpen} onOpenChange={setIsMobileSidebarOpen}>
-        <SheetContent side="left" className="w-76 p-0 border-r-sky-100">
+        <SheetContent side="left" className="w-76 p-0 border-r-[#E8EDF3]">
           <SheetTitle className="sr-only">Lịch sử trò chuyện Chatbot</SheetTitle>
           <ChatSidebar
             conversations={conversations}
@@ -1282,9 +1282,9 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
       </Sheet>
 
       {/* 2. Center Column: Khung Chat Chính Rộng Rãi & Có Bảng Điều Khiển Đè Lên (Overlay Hub) */}
-      <div className="relative flex flex-1 flex-col min-w-0 h-full overflow-hidden bg-gradient-to-b from-sky-50/25 via-white to-white">
+      <div className="relative flex flex-1 flex-col min-w-0 h-full overflow-hidden bg-[#F8FAFC]/50">
         {/* Chat Center Header */}
-        <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-sky-100 px-3 md:px-5 bg-white/95 backdrop-blur-xs">
+        <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-[#E8EDF3] px-3 md:px-5 bg-white">
           <div className="flex items-center gap-2">
             {/* Mobile toggle button */}
             <Button
@@ -1292,7 +1292,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
               variant="outline"
               size="icon-sm"
               onClick={() => setIsMobileSidebarOpen(true)}
-              className="md:hidden shrink-0 border-sky-200 text-sky-700 hover:bg-sky-50"
+              className="md:hidden shrink-0 border-[#E8EDF3] text-[#172B4D] hover:bg-[#F8FAFC]"
               title="Mở lịch sử hội thoại"
             >
               <PanelLeft className="h-4 w-4" />
@@ -1305,17 +1305,17 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
               size="icon-sm"
               onClick={() => setIsLeftSidebarOpen(!isLeftSidebarOpen)}
               className={cn(
-                'hidden md:inline-flex items-center justify-center h-8.5 w-8.5 rounded-xl border-sky-200 transition-colors shrink-0',
+                'hidden md:inline-flex items-center justify-center h-8.5 w-8.5 rounded-[9px] border-[#E8EDF3] transition-colors shrink-0',
                 isLeftSidebarOpen
-                  ? 'bg-sky-50/80 text-sky-700 hover:bg-sky-100'
-                  : 'bg-white text-slate-600 hover:bg-sky-50 hover:text-sky-700'
+                  ? 'bg-[#EAF3FF] text-[#2583E9] border-[#2583E9]/25 hover:bg-[#DCEBFF]'
+                  : 'bg-white text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D]'
               )}
               title={isLeftSidebarOpen ? 'Thu gọn lịch sử' : 'Mở rộng lịch sử chat'}
             >
               {isLeftSidebarOpen ? (
-                <ChevronLeft className="h-4 w-4 text-sky-600" />
+                <ChevronLeft className="h-4 w-4 text-[#2583E9]" />
               ) : (
-                <ChevronRight className="h-4 w-4 text-sky-600" />
+                <ChevronRight className="h-4 w-4 text-[#667085]" />
               )}
             </Button>
 
@@ -1326,80 +1326,80 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                   variant="outline"
                   size="sm"
                   className={cn(
-                    'h-8.5 px-2.5 rounded-xl border text-xs font-semibold gap-1.5 transition-all cursor-pointer shadow-2xs',
+                    'h-8.5 px-2.5 rounded-[9px] border text-xs font-medium gap-1.5 transition-all cursor-pointer',
                     activeSkill
-                      ? 'border-purple-300 bg-purple-50/80 text-purple-800 hover:bg-purple-100/80 ring-2 ring-purple-400/20'
-                      : 'border-sky-200 bg-white text-slate-700 hover:bg-sky-50'
+                      ? 'border-[#2583E9]/35 bg-[#EAF3FF] text-[#2583E9] hover:bg-[#DCEBFF]'
+                      : 'border-[#E8EDF3] bg-white text-[#172B4D] hover:bg-[#F8FAFC]'
                   )}
                   title="Chọn Skill Doanh nghiệp (quy định góc nhìn, USPs, E-E-A-T và giọng văn bài viết)"
                 >
-                  <Briefcase className={cn('h-3.5 w-3.5', activeSkill ? 'text-purple-600' : 'text-sky-600')} />
-                  <span className="hidden sm:inline font-bold">Skill:</span>
+                  <Briefcase className={cn('h-3.5 w-3.5', activeSkill ? 'text-[#2583E9]' : 'text-[#667085]')} />
+                  <span className="hidden sm:inline font-semibold">Skill:</span>
                   <span className="max-w-[120px] md:max-w-[150px] truncate">
                     {activeSkill ? activeSkill.brand_name : 'Mặc định (Website)'}
                   </span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-80 rounded-2xl p-2 shadow-xl border-sky-100 z-50">
-                <DropdownMenuLabel className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-2 py-1">
-                  🎯 Chọn Skill Doanh Nghiệp (Brand Knowledge)
+              <DropdownMenuContent align="start" className="w-80 rounded-[14px] p-2 shadow-[0_8px_24px_rgba(16,24,40,0.08)] border-[#E8EDF3] bg-white z-50">
+                <DropdownMenuLabel className="text-[11px] font-semibold text-[#667085] uppercase tracking-wider px-2 py-1">
+                  Chọn Skill Doanh Nghiệp (Brand Knowledge)
                 </DropdownMenuLabel>
                 <DropdownMenuItem
                   onClick={() => setSelectedSkillId('auto')}
                   className={cn(
-                    'rounded-xl px-2.5 py-2 text-xs font-medium cursor-pointer flex items-center justify-between',
+                    'rounded-[9px] px-2.5 py-2 text-xs font-medium cursor-pointer flex items-center justify-between',
                     selectedSkillId === 'auto'
-                      ? 'bg-sky-50 text-sky-800 font-bold'
-                      : 'text-slate-700 hover:bg-slate-50'
+                      ? 'bg-[#EAF3FF] text-[#2583E9] font-semibold'
+                      : 'text-[#172B4D] hover:bg-[#F8FAFC]'
                   )}
                 >
                   <div>
-                    <p className="font-bold">Tự động (Theo Website)</p>
-                    <p className="text-[10px] text-slate-400">Dùng hồ sơ mặc định gắn với website</p>
+                    <p className="font-semibold">Tự động (Theo Website)</p>
+                    <p className="text-[10px] text-[#98A2B3]">Dùng hồ sơ mặc định gắn với website</p>
                   </div>
-                  {selectedSkillId === 'auto' && <CheckCircle2 className="h-4 w-4 text-sky-600" />}
+                  {selectedSkillId === 'auto' && <CheckCircle2 className="h-4 w-4 text-[#2583E9]" />}
                 </DropdownMenuItem>
-                <DropdownMenuSeparator className="my-1 bg-slate-100" />
+                <DropdownMenuSeparator className="my-1 bg-[#E8EDF3]" />
                 <div className="max-h-56 overflow-y-auto space-y-0.5">
                   {brandKnowledgeList?.map((bk) => (
                     <DropdownMenuItem
                       key={bk.id}
                       onClick={() => setSelectedSkillId(bk.id)}
                       className={cn(
-                        'rounded-xl px-2.5 py-2 text-xs cursor-pointer flex items-center justify-between',
+                        'rounded-[9px] px-2.5 py-2 text-xs cursor-pointer flex items-center justify-between',
                         selectedSkillId === bk.id
-                          ? 'bg-purple-50 text-purple-900 font-bold'
-                          : 'text-slate-700 hover:bg-slate-50'
+                          ? 'bg-[#EAF3FF] text-[#2583E9] font-semibold'
+                          : 'text-[#172B4D] hover:bg-[#F8FAFC]'
                       )}
                     >
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-1.5">
-                          <p className="font-bold truncate">{bk.brand_name}</p>
+                          <p className="font-semibold truncate">{bk.brand_name}</p>
                           {bk.is_default && (
-                            <span className="text-[9px] bg-sky-100 text-sky-700 font-bold px-1 rounded">
+                            <span className="text-[9px] bg-[#EAF3FF] text-[#2583E9] font-semibold px-1.5 py-0.5 rounded-full">
                               Mặc định
                             </span>
                           )}
                         </div>
-                        <p className="text-[10px] text-slate-400 truncate">
+                        <p className="text-[10px] text-[#98A2B3] truncate">
                           Ngành: {bk.industry_key || 'Chung'} • {bk.tone_of_voice || 'Chuyên nghiệp'}
                         </p>
                       </div>
                       {selectedSkillId === bk.id && (
-                        <CheckCircle2 className="h-4 w-4 text-purple-600 shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 text-[#2583E9] shrink-0" />
                       )}
                     </DropdownMenuItem>
                   ))}
                   {(!brandKnowledgeList || brandKnowledgeList.length === 0) && (
-                    <p className="text-[11px] text-slate-400 p-2 text-center">
+                    <p className="text-[11px] text-[#98A2B3] p-2 text-center">
                       Chưa có hồ sơ doanh nghiệp nào
                     </p>
                   )}
                 </div>
-                <DropdownMenuSeparator className="my-1 bg-slate-100" />
+                <DropdownMenuSeparator className="my-1 bg-[#E8EDF3]" />
                 <Link
                   href="/brand-knowledge"
-                  className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-bold text-sky-600 hover:bg-sky-50 transition-colors"
+                  className="flex items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-xs font-semibold text-[#2583E9] hover:bg-[#EAF3FF] transition-colors"
                 >
                   <Zap className="h-3.5 w-3.5" />
                   <span>+ Khai báo thêm Skill / Hồ sơ mới</span>
@@ -1417,26 +1417,26 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                 setRightTab('config');
                 setIsRightSidebarOpen((prev) => (rightTab === 'config' ? !prev : true));
               }}
-              className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-sky-200/80 bg-sky-50/60 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-sky-300 hover:bg-sky-100/60 transition-all cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-2 rounded-[9px] border border-[#E8EDF3] bg-[#F8FAFC] px-3 py-1.5 text-[11px] font-medium text-[#172B4D] hover:border-[#2583E9]/40 hover:bg-[#EAF3FF]/60 transition-all cursor-pointer"
               title="Bấm để mở nhanh Cấu hình viết bài & Chế độ AI"
             >
-              <span className="inline-flex items-center gap-1 text-purple-800 font-bold">
-                <Briefcase className="h-3 w-3 text-purple-600" />
+              <span className="inline-flex items-center gap-1 text-[#172B4D] font-semibold">
+                <Briefcase className="h-3 w-3 text-[#2583E9]" />
                 {activeSkill ? activeSkill.brand_name : 'Skill: Mặc định'}
               </span>
-              <span className="text-sky-300">|</span>
-              <span className="inline-flex items-center gap-1 text-sky-800 font-bold">
-                <Sparkles className="h-3 w-3 text-sky-600" />
+              <span className="text-[#E8EDF3]">|</span>
+              <span className="inline-flex items-center gap-1 text-[#2583E9] font-semibold">
+                <Sparkles className="h-3 w-3 text-[#2583E9]" />
                 {modeLabels[currentMode]}
               </span>
-              <span className="text-sky-300">|</span>
-              <span className="inline-flex items-center gap-1 text-slate-700">
-                <FileText className="h-3 w-3 text-sky-600" />
+              <span className="text-[#E8EDF3]">|</span>
+              <span className="inline-flex items-center gap-1 text-[#667085]">
+                <FileText className="h-3 w-3 text-[#667085]" />
                 {currentLengthLabel}
               </span>
-              <span className="text-sky-300">|</span>
-              <span className="inline-flex items-center gap-1 text-indigo-700">
-                <ImageIcon className="h-3 w-3 text-indigo-600" />
+              <span className="text-[#E8EDF3]">|</span>
+              <span className="inline-flex items-center gap-1 text-[#667085]">
+                <ImageIcon className="h-3 w-3 text-[#3895E8]" />
                 {currentImageLabel}
               </span>
             </button>
@@ -1448,22 +1448,22 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
               size="icon-sm"
               onClick={() => setIsRightSidebarOpen(!isRightSidebarOpen)}
               className={cn(
-                'relative h-8.5 w-8.5 rounded-xl transition-all shadow-2xs cursor-pointer',
+                'relative h-8.5 w-8.5 rounded-[9px] transition-all cursor-pointer',
                 isRightSidebarOpen
-                  ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white hover:from-sky-600 hover:to-blue-700 border-transparent'
-                  : 'border-sky-200 bg-white text-sky-700 hover:bg-sky-50'
+                  ? 'bg-[#2583E9] text-white hover:bg-[#1474D4] border-transparent'
+                  : 'border-[#E8EDF3] bg-white text-[#2583E9] hover:bg-[#EAF3FF]'
               )}
               title={isRightSidebarOpen ? 'Đóng bảng cấu hình' : 'Mở cấu hình & tác vụ SEO'}
             >
               {isRightSidebarOpen ? (
                 <PanelRightClose className="h-4 w-4" />
               ) : (
-                <SlidersHorizontal className="h-4 w-4 text-sky-600" />
+                <SlidersHorizontal className="h-4 w-4 text-[#2583E9]" />
               )}
               {activeTasks.length > 0 && !isRightSidebarOpen && (
                 <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-sky-600 text-[8px] font-bold text-white items-center justify-center">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#2583E9] opacity-60" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#2583E9] text-[8px] font-bold text-white items-center justify-center">
                     {activeTasks.length}
                   </span>
                 </span>
@@ -1477,23 +1477,23 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
           <>
             {/* Lớp nền mờ nhẹ để bấm ra ngoài tự đóng */}
             <div
-              className="absolute inset-0 top-14 z-20 bg-slate-900/10 backdrop-blur-[1px] transition-opacity"
+              className="absolute inset-0 top-14 z-20 bg-[#172B4D]/10 backdrop-blur-[1px] transition-opacity"
               onClick={() => setIsRightSidebarOpen(false)}
               aria-hidden="true"
             />
 
-            <aside className="absolute right-2.5 md:right-4 top-16 z-30 flex w-[calc(100%-1.25rem)] sm:w-[400px] md:w-[420px] max-h-[calc(100%-5rem)] flex-col rounded-2xl border border-sky-200/90 bg-white/98 shadow-2xl backdrop-blur-md overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+            <aside className="absolute right-2.5 md:right-4 top-16 z-30 flex w-[calc(100%-1.25rem)] sm:w-[400px] md:w-[420px] max-h-[calc(100%-5rem)] flex-col rounded-[14px] border border-[#E8EDF3] bg-white shadow-[0_8px_24px_rgba(16,24,40,0.08)] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
               {/* Header Bảng Overlay */}
-              <div className="flex items-center justify-between border-b border-sky-100 px-4 py-3 bg-gradient-to-r from-sky-50/80 via-white to-sky-50/40 shrink-0">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-800">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-2xs">
+              <div className="flex items-center justify-between border-b border-[#E8EDF3] px-4 py-3 bg-[#F8FAFC] shrink-0">
+                <div className="flex items-center gap-2.5 text-xs font-semibold text-[#172B4D]">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-[9px] bg-[#2583E9] text-white">
                     <SlidersHorizontal className="h-3.5 w-3.5" />
                   </div>
                   <div>
-                    <p className="text-xs font-extrabold text-slate-800 leading-tight">
+                    <p className="text-xs font-semibold text-[#172B4D] leading-tight">
                       Cấu Hình Viết Bài & Trung Tâm SEO
                     </p>
-                    <p className="text-[10px] font-medium text-slate-500">
+                    <p className="text-[11px] font-normal text-[#667085]">
                       Tuỳ chỉnh chế độ AI, bậc độ dài, mật độ ảnh H2 & tác vụ
                     </p>
                   </div>
@@ -1501,7 +1501,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                 <button
                   type="button"
                   onClick={() => setIsRightSidebarOpen(false)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-sky-50 hover:text-sky-700 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-[9px] border border-[#E8EDF3] bg-white px-2.5 py-1 text-[11px] font-medium text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D] transition-colors cursor-pointer"
                   title="Đóng bảng"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -1510,15 +1510,15 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
               </div>
 
               {/* 3 Tabs Điều Hướng Gọn Gàng */}
-              <div className="grid grid-cols-3 gap-1 p-2 bg-sky-50/60 border-b border-sky-100 shrink-0">
+              <div className="grid grid-cols-3 gap-1 p-2 bg-[#F8FAFC] border-b border-[#E8EDF3] shrink-0">
                 <button
                   type="button"
                   onClick={() => setRightTab('config')}
                   className={cn(
-                    'flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-bold transition-all cursor-pointer',
+                    'flex items-center justify-center gap-1.5 rounded-[9px] py-1.5 text-[11px] font-semibold transition-all cursor-pointer',
                     rightTab === 'config'
-                      ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-sky-700 hover:bg-white/80'
+                      ? 'bg-[#2583E9] text-white'
+                      : 'text-[#667085] hover:text-[#172B4D] hover:bg-white'
                   )}
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -1528,10 +1528,10 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                   type="button"
                   onClick={() => setRightTab('tools')}
                   className={cn(
-                    'flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-bold transition-all cursor-pointer',
+                    'flex items-center justify-center gap-1.5 rounded-[9px] py-1.5 text-[11px] font-semibold transition-all cursor-pointer',
                     rightTab === 'tools'
-                      ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-sky-700 hover:bg-white/80'
+                      ? 'bg-[#2583E9] text-white'
+                      : 'text-[#667085] hover:text-[#172B4D] hover:bg-white'
                   )}
                 >
                   <Wrench className="h-3.5 w-3.5" />
@@ -1541,10 +1541,10 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                   type="button"
                   onClick={() => setRightTab('tasks')}
                   className={cn(
-                    'flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-bold transition-all cursor-pointer',
+                    'flex items-center justify-center gap-1.5 rounded-[9px] py-1.5 text-[11px] font-semibold transition-all cursor-pointer',
                     rightTab === 'tasks'
-                      ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-sky-700 hover:bg-white/80'
+                      ? 'bg-[#2583E9] text-white'
+                      : 'text-[#667085] hover:text-[#172B4D] hover:bg-white'
                   )}
                 >
                   <Clock className="h-3.5 w-3.5" />
@@ -1557,30 +1557,30 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                 {rightTab === 'config' && (
                   <div className="space-y-4">
                     {/* 0. Skill Doanh Nghiệp (Brand Knowledge & Industry Profile) */}
-                    <div className="space-y-2 rounded-2xl border border-purple-200/80 bg-purple-50/40 p-3 shadow-2xs">
+                    <div className="space-y-2 rounded-[12px] border border-[#2583E9]/20 bg-[#EAF3FF]/50 p-3">
                       <div className="flex items-center justify-between">
-                        <label className="flex items-center gap-1.5 text-[11px] font-extrabold text-purple-950">
-                          <Briefcase className="h-3.5 w-3.5 text-purple-600" />
+                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#172B4D]">
+                          <Briefcase className="h-3.5 w-3.5 text-[#2583E9]" />
                           <span>Skill Doanh Nghiệp (Brand Profile)</span>
                         </label>
                         <Link
                           href="/brand-knowledge"
-                          className="text-[10px] font-bold text-purple-700 hover:underline"
+                          className="text-[10px] font-semibold text-[#2583E9] hover:underline"
                         >
                           Quản lý hồ sơ →
                         </Link>
                       </div>
-                      <p className="text-[10px] text-slate-500 leading-tight">
+                      <p className="text-[11px] text-[#667085] leading-tight">
                         Quy định phong cách, USPs, E-E-A-T, từ cấm kỵ &amp; góc nhìn chuyên môn cho bài viết.
                       </p>
                       <DropdownMenu>
-                        <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-xl border border-purple-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:border-purple-300 hover:bg-purple-50/30 cursor-pointer shadow-2xs transition-colors">
-                          <span className="truncate font-bold text-purple-900">
+                        <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-2 text-xs font-medium text-[#172B4D] hover:border-[#2583E9]/40 cursor-pointer transition-colors">
+                          <span className="truncate font-semibold text-[#172B4D]">
                             {activeSkill ? `${activeSkill.brand_name} (${activeSkill.industry_key || 'Chung'})` : 'Tự động (Theo Website)'}
                           </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-purple-400 rotate-90 shrink-0" />
+                          <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3] rotate-90 shrink-0" />
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-80 border-purple-100 z-50">
+                        <DropdownMenuContent align="start" className="w-80 border-[#E8EDF3] z-50">
                           <DropdownMenuItem
                             onClick={() => setSelectedSkillId('auto')}
                             className="text-xs py-2 cursor-pointer font-medium"
@@ -1595,13 +1595,13 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                               className="flex items-center justify-between text-xs py-2 cursor-pointer"
                             >
                               <div className="min-w-0 pr-2">
-                                <p className="font-bold truncate">{bk.brand_name}</p>
-                                <p className="text-[10px] text-slate-400 truncate">
+                                <p className="font-semibold truncate text-[#172B4D]">{bk.brand_name}</p>
+                                <p className="text-[10px] text-[#98A2B3] truncate">
                                   Ngành: {bk.industry_key || 'Chung'} • {bk.tone_of_voice || 'Chuyên nghiệp'}
                                 </p>
                               </div>
                               {selectedSkillId === bk.id && (
-                                <CheckCircle2 className="h-4 w-4 text-purple-600 shrink-0" />
+                                <CheckCircle2 className="h-4 w-4 text-[#2583E9] shrink-0" />
                               )}
                             </DropdownMenuItem>
                           ))}
@@ -1611,12 +1611,12 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
 
                     {/* 1. Chế độ Trợ lý AI (Toàn diện / Nghiên cứu / Viết bài...) */}
                     <div className="space-y-2">
-                      <label className="flex items-center justify-between text-[11px] font-extrabold text-slate-800">
+                      <label className="flex items-center justify-between text-[11px] font-semibold text-[#172B4D]">
                         <span className="flex items-center gap-1.5">
-                          <Sparkles className="h-3.5 w-3.5 text-sky-600" />
+                          <Sparkles className="h-3.5 w-3.5 text-[#2583E9]" />
                           1. Chế Độ Trợ Lý AI
                         </span>
-                        <span className="text-[10px] font-bold text-sky-600 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-100">
+                        <span className="text-[10px] font-semibold text-[#2583E9] bg-[#EAF3FF] px-2 py-0.5 rounded-full">
                           {modeLabels[currentMode]}
                         </span>
                       </label>
@@ -1637,23 +1637,23 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                               type="button"
                               onClick={() => setCurrentMode(modeKey as ChatMode)}
                               className={cn(
-                                'flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all cursor-pointer',
+                                'flex items-center justify-between rounded-[9px] border px-3 py-2 text-left text-xs font-medium transition-all cursor-pointer',
                                 isSelected
-                                  ? 'border-sky-400 bg-sky-50/90 text-sky-900 shadow-2xs'
-                                  : 'border-slate-200/80 bg-white text-slate-700 hover:border-sky-200 hover:bg-sky-50/40'
+                                  ? 'border-[#2583E9] bg-[#EAF3FF] text-[#172B4D] font-semibold'
+                                  : 'border-[#E8EDF3] bg-white text-[#667085] hover:border-[#2583E9]/40 hover:bg-[#F8FAFC]'
                               )}
                             >
                               <span className="flex items-center gap-2 truncate">
                                 <Icon
                                   className={cn(
                                     'h-3.5 w-3.5 shrink-0',
-                                    isSelected ? 'text-sky-600' : 'text-slate-400'
+                                    isSelected ? 'text-[#2583E9]' : 'text-[#98A2B3]'
                                   )}
                                 />
                                 <span className="truncate">{label}</span>
                               </span>
                               {isSelected && (
-                                <span className="h-2 w-2 rounded-full bg-sky-600 shrink-0" />
+                                <span className="h-2 w-2 rounded-full bg-[#2583E9] shrink-0" />
                               )}
                             </button>
                           );
@@ -1662,13 +1662,13 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                     </div>
 
                     {/* 2. Chọn Bậc Độ Dài Bài Viết */}
-                    <div className="space-y-2 pt-1 border-t border-slate-100">
-                      <label className="flex items-center justify-between text-[11px] font-extrabold text-slate-800">
+                    <div className="space-y-2 pt-2 border-t border-[#E8EDF3]">
+                      <label className="flex items-center justify-between text-[11px] font-semibold text-[#172B4D]">
                         <span className="flex items-center gap-1.5">
-                          <FileText className="h-3.5 w-3.5 text-sky-600" />
+                          <FileText className="h-3.5 w-3.5 text-[#2583E9]" />
                           2. Bậc Độ Dài Bài Viết
                         </span>
-                        <span className="text-[10px] font-bold text-sky-700">
+                        <span className="text-[10px] font-semibold text-[#2583E9]">
                           {currentLengthLabel}
                         </span>
                       </label>
@@ -1681,19 +1681,19 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                               type="button"
                               onClick={() => setLengthTier(opt.value)}
                               className={cn(
-                                'w-full flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-left transition-all cursor-pointer',
+                                'w-full flex flex-col items-start gap-0.5 rounded-[9px] border px-3 py-2 text-left transition-all cursor-pointer',
                                 isSelected
-                                  ? 'border-sky-400 bg-sky-50/90 shadow-2xs'
-                                  : 'border-slate-200/80 bg-white hover:border-sky-200 hover:bg-sky-50/40'
+                                  ? 'border-[#2583E9] bg-[#EAF3FF]'
+                                  : 'border-[#E8EDF3] bg-white hover:border-[#2583E9]/40 hover:bg-[#F8FAFC]'
                               )}
                             >
-                              <div className="flex w-full items-center justify-between text-xs font-bold text-slate-800">
+                              <div className="flex w-full items-center justify-between text-xs font-semibold text-[#172B4D]">
                                 <span>{opt.label}</span>
                                 {isSelected && (
-                                  <span className="h-2 w-2 rounded-full bg-sky-600 shrink-0" />
+                                  <span className="h-2 w-2 rounded-full bg-[#2583E9] shrink-0" />
                                 )}
                               </div>
-                              <span className="text-[10px] text-slate-500">{opt.desc}</span>
+                              <span className="text-[10px] text-[#667085]">{opt.desc}</span>
                             </button>
                           );
                         })}
@@ -1701,13 +1701,13 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                     </div>
 
                     {/* 3. Mật Độ & Số Lượng Ảnh Minh Họa Rải Đều Theo H2 */}
-                    <div className="space-y-2 pt-1 border-t border-slate-100">
-                      <label className="flex items-center justify-between text-[11px] font-extrabold text-slate-800">
+                    <div className="space-y-2 pt-2 border-t border-[#E8EDF3]">
+                      <label className="flex items-center justify-between text-[11px] font-semibold text-[#172B4D]">
                         <span className="flex items-center gap-1.5">
-                          <ImageIcon className="h-3.5 w-3.5 text-indigo-600" />
+                          <ImageIcon className="h-3.5 w-3.5 text-[#3895E8]" />
                           3. Số Lượng Ảnh Minh Họa (Rải Đều H2)
                         </span>
-                        <span className="text-[10px] font-bold text-indigo-700">
+                        <span className="text-[10px] font-semibold text-[#3895E8]">
                           {currentImageLabel}
                         </span>
                       </label>
@@ -1720,15 +1720,15 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                               type="button"
                               onClick={() => setImagePacing(opt.value)}
                               className={cn(
-                                'flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all cursor-pointer',
+                                'flex items-center justify-between rounded-[9px] border px-3 py-2 text-left text-xs font-medium transition-all cursor-pointer',
                                 isSelected
-                                  ? 'border-indigo-400 bg-indigo-50/80 text-indigo-950 shadow-2xs'
-                                  : 'border-slate-200/80 bg-white text-slate-700 hover:border-indigo-200 hover:bg-indigo-50/30'
+                                  ? 'border-[#2583E9] bg-[#EAF3FF] text-[#172B4D] font-semibold'
+                                  : 'border-[#E8EDF3] bg-white text-[#667085] hover:border-[#2583E9]/40 hover:bg-[#F8FAFC]'
                               )}
                             >
                               <span className="truncate">{opt.label}</span>
                               {isSelected && (
-                                <span className="h-2 w-2 rounded-full bg-indigo-600 shrink-0" />
+                                <span className="h-2 w-2 rounded-full bg-[#2583E9] shrink-0" />
                               )}
                             </button>
                           );
@@ -1737,20 +1737,20 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                     </div>
 
                     {/* 4. Cấu Trúc Loại Bài Viết (Content Type) */}
-                    <div className="space-y-2 pt-1 border-t border-slate-100">
-                      <label className="flex items-center justify-between text-[11px] font-extrabold text-slate-800">
+                    <div className="space-y-2 pt-2 border-t border-[#E8EDF3]">
+                      <label className="flex items-center justify-between text-[11px] font-semibold text-[#172B4D]">
                         <span className="flex items-center gap-1.5">
-                          <Layers className="h-3.5 w-3.5 text-emerald-600" />
+                          <Layers className="h-3.5 w-3.5 text-[#16A36A]" />
                           4. Loại Bài Viết (Content Type)
                         </span>
                       </label>
                       <DropdownMenu>
-                        <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:border-emerald-300 hover:bg-emerald-50/30 cursor-pointer shadow-2xs transition-colors">
+                        <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-2 text-xs font-medium text-[#172B4D] hover:border-[#2583E9]/40 hover:bg-[#F8FAFC] cursor-pointer transition-colors">
                           <span className="truncate">{currentTypeLabel}</span>
-                          <ChevronRight className="h-3.5 w-3.5 text-slate-400 rotate-90 shrink-0" />
+                          <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3] rotate-90 shrink-0" />
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-80 border-sky-100 z-50">
-                          <DropdownMenuLabel className="text-xs text-sky-900">
+                        <DropdownMenuContent align="end" className="w-80 border-[#E8EDF3] z-50">
+                          <DropdownMenuLabel className="text-xs text-[#172B4D]">
                             Chọn Cấu Trúc Loại Bài Viết
                           </DropdownMenuLabel>
                           <DropdownMenuSeparator />
@@ -1762,7 +1762,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                             >
                               <span>{opt.label}</span>
                               {contentType === opt.value && (
-                                <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                                <span className="h-2 w-2 rounded-full bg-[#16A36A]" />
                               )}
                             </DropdownMenuItem>
                           ))}
@@ -1771,25 +1771,25 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                     </div>
 
                     {/* 5. Phong Cách & Giọng Văn (Tone of Voice) */}
-                    <div className="space-y-2 pt-1 border-t border-slate-100">
-                      <label className="flex items-center justify-between text-[11px] font-extrabold text-slate-800">
+                    <div className="space-y-2 pt-2 border-t border-[#E8EDF3]">
+                      <label className="flex items-center justify-between text-[11px] font-semibold text-[#172B4D]">
                         <span className="flex items-center gap-1.5">
-                          <Compass className="h-3.5 w-3.5 text-purple-600" />
+                          <Compass className="h-3.5 w-3.5 text-[#2583E9]" />
                           5. Phong Cách &amp; Giọng Văn (Tone of Voice)
                         </span>
-                        <span className="text-[10px] font-bold text-purple-700">
+                        <span className="text-[10px] font-semibold text-[#2583E9]">
                           {currentToneLabel}
                         </span>
                       </label>
                       <DropdownMenu>
-                        <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:border-purple-300 hover:bg-purple-50/30 cursor-pointer shadow-2xs transition-colors">
+                        <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-2 text-xs font-medium text-[#172B4D] hover:border-[#2583E9]/40 hover:bg-[#F8FAFC] cursor-pointer transition-colors">
                           <span className="truncate">
                             {TONE_OF_VOICE_OPTIONS.find((o) => o.value === toneOfVoice)?.label || 'Tự động (Theo Brand Knowledge)'}
                           </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-slate-400 rotate-90 shrink-0" />
+                          <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3] rotate-90 shrink-0" />
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-80 border-sky-100 z-50">
-                          <DropdownMenuLabel className="text-xs text-sky-900">
+                        <DropdownMenuContent align="end" className="w-80 border-[#E8EDF3] z-50">
+                          <DropdownMenuLabel className="text-xs text-[#172B4D]">
                             Chọn Phong Cách &amp; Giọng Văn Bài Viết
                           </DropdownMenuLabel>
                           <DropdownMenuSeparator />
@@ -1800,12 +1800,12 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                               className="flex flex-col items-start py-2 cursor-pointer gap-0.5"
                             >
                               <div className="flex items-center justify-between w-full">
-                                <span className="font-semibold text-xs text-slate-900">{opt.label}</span>
+                                <span className="font-semibold text-xs text-[#172B4D]">{opt.label}</span>
                                 {toneOfVoice === opt.value && (
-                                  <span className="h-2 w-2 rounded-full bg-purple-600" />
+                                  <span className="h-2 w-2 rounded-full bg-[#2583E9]" />
                                 )}
                               </div>
-                              <span className="text-[10px] text-slate-500">{opt.desc}</span>
+                              <span className="text-[10px] text-[#667085]">{opt.desc}</span>
                             </DropdownMenuItem>
                           ))}
                         </DropdownMenuContent>
@@ -1816,7 +1816,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
 
                 {rightTab === 'tools' && (
                   <div className="space-y-2.5">
-                    <p className="text-[11px] font-semibold text-slate-500 mb-2">
+                    <p className="text-[11px] font-medium text-[#667085] mb-2">
                       Bấm chọn công cụ bên dưới để kích hoạt lệnh SEO tự động ngay trong khung chat:
                     </p>
                     {quickTools.map((tool, idx) => (
@@ -1828,16 +1828,16 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                           handleSendMessage(tool.prompt, []);
                         }}
                         disabled={isAiLoading}
-                        className="w-full text-left rounded-xl border border-sky-100 bg-white p-3 shadow-2xs hover:border-sky-300 hover:bg-sky-50/60 transition-all group cursor-pointer disabled:opacity-50"
+                        className="w-full text-left rounded-[12px] border border-[#E8EDF3] bg-white p-3 hover:border-[#2583E9]/40 hover:bg-[#EAF3FF]/40 transition-all group cursor-pointer disabled:opacity-50"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-slate-800 group-hover:text-sky-700 flex items-center gap-2">
-                            <tool.icon className="h-4 w-4 text-sky-600 shrink-0" />
+                          <span className="font-semibold text-[#172B4D] group-hover:text-[#2583E9] flex items-center gap-2">
+                            <tool.icon className="h-4 w-4 text-[#2583E9] shrink-0" />
                             {tool.label}
                           </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-sky-600" />
+                          <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3] group-hover:text-[#2583E9]" />
                         </div>
-                        <p className="mt-1 text-[11px] text-slate-500 pl-6">{tool.desc}</p>
+                        <p className="mt-1 text-[11px] text-[#667085] pl-6">{tool.desc}</p>
                       </button>
                     ))}
                   </div>
@@ -1846,48 +1846,48 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                 {rightTab === 'tasks' && (
                   <div className="space-y-4">
                     {/* Website Context Card */}
-                    <div className="space-y-2 rounded-xl border border-sky-100 bg-white p-3.5 shadow-2xs">
-                      <div className="flex items-center justify-between text-slate-500">
-                        <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                          <Globe className="h-3.5 w-3.5 text-sky-600" />
+                    <div className="space-y-2 rounded-[12px] border border-[#E8EDF3] bg-white p-3.5">
+                      <div className="flex items-center justify-between text-[#667085]">
+                        <span className="font-semibold text-[#172B4D] flex items-center gap-1.5">
+                          <Globe className="h-3.5 w-3.5 text-[#2583E9]" />
                           Website Đang Kết Nối
                         </span>
-                        <span className="flex items-center gap-1 text-[11px] text-emerald-600 font-semibold">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        <span className="flex items-center gap-1 text-[11px] text-[#16A36A] font-semibold">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#16A36A]" />
                           Active
                         </span>
                       </div>
                       <div className="pt-1">
-                        <p className="font-extrabold text-slate-800 text-sm truncate">
+                        <p className="font-semibold text-[#172B4D] text-sm truncate">
                           {activeWebsite?.name || 'Nha Khoa Thẩm Mỹ Smile Luxury'}
                         </p>
-                        <p className="text-[11px] text-sky-600 truncate">
+                        <p className="text-[11px] text-[#2583E9] truncate">
                           {activeWebsite?.url || 'https://nhakhoasmile.vn'}
                         </p>
                       </div>
                     </div>
 
                     {/* Credit Wallet Summary Card */}
-                    <div className="rounded-xl border border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50/60 p-3.5">
+                    <div className="rounded-[12px] border border-[#2583E9]/20 bg-[#EAF3FF]/60 p-3.5">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-sky-900 flex items-center gap-1.5">
-                          <CreditCard className="h-3.5 w-3.5 text-sky-600" />
+                        <span className="font-semibold text-[#172B4D] flex items-center gap-1.5">
+                          <CreditCard className="h-3.5 w-3.5 text-[#2583E9]" />
                           Ví Credit Khả Dụng
                         </span>
                         <Link
                           href="/settings/subscription"
-                          className="text-[11px] font-bold text-sky-700 hover:underline flex items-center gap-0.5"
+                          className="text-[11px] font-semibold text-[#2583E9] hover:underline flex items-center gap-0.5"
                         >
                           Nạp thêm <ChevronRight className="h-3 w-3" />
                         </Link>
                       </div>
                       <div className="mt-2 flex items-baseline gap-2">
-                        <span className="text-2xl font-black text-sky-700">500</span>
-                        <span className="text-slate-600 text-[11px] font-medium">
+                        <span className="text-2xl font-bold text-[#2583E9]">500</span>
+                        <span className="text-[#667085] text-[11px] font-medium">
                           Credits sẵn sàng
                         </span>
                       </div>
-                      <p className="mt-1 text-[10px] text-slate-500">
+                      <p className="mt-1 text-[10px] text-[#667085]">
                         Zero Loss Guarantee: Chat tư vấn miễn phí 0 credit.
                       </p>
                     </div>
@@ -1895,11 +1895,11 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                     {/* Background Tasks Tracker Widget */}
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="font-extrabold text-slate-800 flex items-center gap-1.5">
-                          <Clock className="h-3.5 w-3.5 text-sky-600" />
+                        <span className="font-semibold text-[#172B4D] flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 text-[#2583E9]" />
                           Tiến Trình Tác Vụ SEO
                         </span>
-                        <span className="text-[10px] text-sky-700 font-bold bg-sky-100 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] text-[#2583E9] font-semibold bg-[#EAF3FF] px-2 py-0.5 rounded-full">
                           {activeTasks.length} tác vụ
                         </span>
                       </div>
@@ -1908,28 +1908,28 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                         {activeTasks.map((t) => (
                           <div
                             key={t.id}
-                            className="rounded-xl border border-sky-100 bg-white p-3 shadow-2xs space-y-1.5"
+                            className="rounded-[12px] border border-[#E8EDF3] bg-white p-3 space-y-1.5"
                           >
                             <div className="flex items-center justify-between text-[11px]">
-                              <span className="font-bold text-slate-800 truncate pr-2">
+                              <span className="font-semibold text-[#172B4D] truncate pr-2">
                                 {t.name}
                               </span>
-                              <span className="font-extrabold text-sky-600 font-mono text-[10px]">
+                              <span className="font-semibold text-[#2583E9] font-mono text-[10px]">
                                 {t.progress}%
                               </span>
                             </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-sky-100">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
                               <div
                                 className={cn(
                                   'h-full transition-all duration-300 rounded-full',
                                   t.status === 'completed'
-                                    ? 'bg-emerald-500'
-                                    : 'bg-gradient-to-r from-sky-500 to-blue-600'
+                                    ? 'bg-[#16A36A]'
+                                    : 'bg-[#2583E9]'
                                 )}
                                 style={{ width: `${t.progress}%` }}
                               />
                             </div>
-                            <p className="text-[10px] text-slate-500 truncate">{t.step}</p>
+                            <p className="text-[10px] text-[#667085] truncate">{t.step}</p>
                           </div>
                         ))}
                       </div>
@@ -1954,10 +1954,10 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
         />
 
         {/* Skill Quick Selector Bar (Chọn Skill Doanh nghiệp 1-click) */}
-        <div className="shrink-0 border-t border-sky-100/80 bg-slate-50/80 px-3 py-1.5">
+        <div className="shrink-0 border-t border-[#E8EDF3] bg-[#F8FAFC] px-3 py-1.5">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-            <span className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1 mr-1">
-              <Sparkles className="h-3 w-3 text-purple-600" />
+            <span className="text-[11px] font-semibold text-[#667085] uppercase tracking-wider shrink-0 flex items-center gap-1 mr-1">
+              <Sparkles className="h-3 w-3 text-[#2583E9]" />
               Skill:
             </span>
 
@@ -1969,10 +1969,10 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                 toast.info('🎯 Đã chuyển sang Skill mặc định theo hồ sơ Website.');
               }}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer shadow-2xs',
+                'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all shrink-0 cursor-pointer',
                 selectedSkillId === 'auto'
-                  ? 'bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-sky-500/20 ring-2 ring-sky-300'
-                  : 'bg-white text-slate-700 border border-slate-200/90 hover:border-sky-300 hover:bg-sky-50/50'
+                  ? 'bg-[#2583E9] text-white font-semibold'
+                  : 'bg-white text-[#172B4D] border border-[#E8EDF3] hover:border-[#2583E9]/40 hover:bg-[#EAF3FF]/50'
               )}
             >
               <span>⚙️ Mặc định (Website)</span>
@@ -1994,10 +1994,10 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                     toast.success(`🎯 Đã kích hoạt Skill: ${skillTitle}`);
                   }}
                   className={cn(
-                    'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer shadow-2xs',
+                    'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all shrink-0 cursor-pointer',
                     isSelected
-                      ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-purple-500/25 ring-2 ring-purple-300 font-extrabold'
-                      : 'bg-white text-slate-700 border border-slate-200/90 hover:border-purple-300 hover:bg-purple-50/50'
+                      ? 'bg-[#2583E9] text-white font-semibold'
+                      : 'bg-white text-[#172B4D] border border-[#E8EDF3] hover:border-[#2583E9]/40 hover:bg-[#EAF3FF]/50'
                   )}
                   title={`${skillTitle} • ${bk.industry_key || 'Đa ngành'}`}
                 >
@@ -2012,7 +2012,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
             {/* Nút cuối: + Thêm Skill */}
             <Link
               href="/brand-knowledge"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold text-sky-700 bg-sky-50 border border-dashed border-sky-300 hover:bg-sky-100 transition-colors shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-[#2583E9] bg-[#EAF3FF] border border-dashed border-[#2583E9]/40 hover:bg-[#DCEBFF] transition-colors shrink-0 cursor-pointer"
               title="Mở trang Quản lý Hồ sơ Doanh nghiệp để thêm Skill mới"
             >
               <span>+ Thêm Skill</span>
@@ -2021,7 +2021,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
         </div>
 
         {/* Input Box Bottom (Gọn gàng, tối đa diện tích đọc & chat) */}
-        <div className="shrink-0 border-t border-sky-100 bg-white p-2.5 md:p-3.5">
+        <div className="shrink-0 border-t border-[#E8EDF3] bg-white p-2.5 md:p-3.5">
           <ChatInputBox
             onSendMessage={handleSendMessage}
             isLoading={isAiLoading}

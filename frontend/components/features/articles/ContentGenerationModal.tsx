@@ -191,13 +191,13 @@ export function ContentGenerationModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto w-[96vw] sm:max-w-3xl rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200/80 bg-white">
+      <DialogContent className="max-h-[92vh] overflow-y-auto w-[96vw] sm:max-w-3xl rounded-[16px] p-6 sm:p-7 shadow-[0_8px_24px_rgba(16,24,40,0.08)] border border-[#E8EDF3] bg-white">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-lg">
-            <Sparkles className="h-5 w-5 text-primary" />
+          <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-[#172B4D]">
+            <Sparkles className="h-5 w-5 text-[#2583E9]" />
             Tạo Bài Viết SEO Chuyên Sâu (Universal AI Content Engine)
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-[#667085]">
             Hệ thống sử dụng <strong>Gemini Pro 3.1 Thinking</strong> thực hiện 5 bước phân tích chiến lược, lập dàn ý, viết bài, tạo ảnh và tự kiểm duyệt chất lượng qua 4 vòng.
           </DialogDescription>
         </DialogHeader>
@@ -227,7 +227,7 @@ export function ContentGenerationModal({
               <select
                 value={brandKnowledgeId}
                 onChange={(e) => setBrandKnowledgeId(e.target.value ? Number(e.target.value) : '')}
-                className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                className="h-9 w-full rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-1 text-sm text-[#172B4D] focus:border-[#2583E9] focus:outline-none focus:ring-2 focus:ring-[#2583E9]/20"
               >
                 {brandProfiles.length === 0 ? (
                   <option value="">-- Mặc định theo Website hiện tại --</option>
@@ -274,7 +274,7 @@ export function ContentGenerationModal({
                 <select
                   value={contentLanguage}
                   onChange={(e) => setContentLanguage(e.target.value)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                  className="h-9 w-full rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-1 text-sm text-[#172B4D] focus:border-[#2583E9] focus:outline-none focus:ring-2 focus:ring-[#2583E9]/20"
                 >
                   <option value="vi">Tiếng Việt (vi)</option>
                   <option value="en">Tiếng Anh (en)</option>
@@ -300,7 +300,7 @@ export function ContentGenerationModal({
                 <select
                   value={contentType}
                   onChange={(e) => setContentType(e.target.value)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                  className="h-9 w-full rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-1 text-sm text-[#172B4D] focus:border-[#2583E9] focus:outline-none focus:ring-2 focus:ring-[#2583E9]/20"
                 >
                   {CONTENT_TYPE_OPTIONS.map((ct) => (
                     <option key={ct.value} value={ct.value}>
@@ -315,7 +315,7 @@ export function ContentGenerationModal({
                 <select
                   value={searchIntent}
                   onChange={(e) => setSearchIntent(e.target.value)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                  className="h-9 w-full rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-1 text-sm text-[#172B4D] focus:border-[#2583E9] focus:outline-none focus:ring-2 focus:ring-[#2583E9]/20"
                 >
                   {SEARCH_INTENT_OPTIONS.map((si) => (
                     <option key={si.value} value={si.value}>
@@ -331,7 +331,7 @@ export function ContentGenerationModal({
               <select
                 value={desiredLength}
                 onChange={(e) => setDesiredLength(e.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                className="h-9 w-full rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-1 text-sm text-[#172B4D] focus:border-[#2583E9] focus:outline-none focus:ring-2 focus:ring-[#2583E9]/20"
               >
                 {DESIRED_LENGTH_OPTIONS.map((dl) => (
                   <option key={dl.value} value={dl.value}>
@@ -481,8 +481,8 @@ export function ContentGenerationModal({
               />
             </div>
 
-            <div className="rounded-lg border bg-emerald-50/60 p-3 text-xs text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200 flex items-start gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 flex-shrink-0" />
+            <div className="rounded-[12px] border border-[#16A36A]/25 bg-[#ECFDF5] p-3.5 text-xs text-[#172B4D] flex items-start gap-2.5">
+              <CheckCircle2 className="h-4 w-4 text-[#16A36A] mt-0.5 flex-shrink-0" />
               <div>
                 <strong>Quy trình 6 giai đoạn tự động:</strong> Phân tích 5 bước chiến lược &rarr; Dựng dàn ý chuyên sâu &rarr; Viết nội dung chuẩn E-E-A-T &amp; On-page SEO &rarr; Kiểm duyệt 4 vai trò (SEO, Biên tập, Fact-check, Kỹ thuật) &rarr; Lập kế hoạch &amp; sinh ảnh AI/Stock chuẩn ALT SEO &rarr; Chấm điểm chất lượng 100 điểm.
               </div>

@@ -126,6 +126,7 @@ class HybridAIAndBrandAutomationTest extends TestCase
         $configService = app(WorkspaceAIConfigService::class);
         $configService->updateConfig($this->workspace, [
             'hybrid_routing_enabled' => true,
+            'writing_provider' => 'openai',
             'writing_quality_tier' => 'standard',
             'openai_writing_model' => 'gpt-4.1-mini',
             'openai_premium_model' => 'gpt-4.1',
@@ -255,5 +256,56 @@ class HybridAIAndBrandAutomationTest extends TestCase
         $promptBlock = app(StyleProfileExtractorService::class)->buildPromptBlock($blueprint);
         $this->assertStringContainsString('STYLE BLUEPRINT', $promptBlock);
         $this->assertStringContainsString('Văn phong chuyên gia thân thiện', $promptBlock);
+    }
+
+    public function test_claude_sonnet_workspace_configuration_and_writing_routing(): void
+    {
+        $response = $this->actingAs($this->user)
+            ->withHeader('X-Workspace-Id', (string) $this->workspace->id)
+            ->putJson('/api/v1/settings/ai-providers', [
+                'anthropic_api_key' => 'sk-ant-api03-testsecret9876543210wxyz',
+                'writing_provider' => 'anthropic',
+                'anthropic_writing_model' => 'claude-sonnet-4-20250514',
+                'hybrid_routing_enabled' => true,
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.writing_provider', 'anthropic')
+            ->assertJsonPath('data.anthropic_writing_model', 'claude-sonnet-4-20250514')
+            ->assertJsonPath('data.providers.anthropic.configured', true)
+            ->assertJsonPath('data.providers.anthropic.source', 'workspace')
+            ->assertJsonPath('data.providers.anthropic.masked_key', 'sk-ant...wxyz');
+
+        $this->assertStringNotContainsString('testsecret9876543210', $response->getContent());
+
+        $configService = app(WorkspaceAIConfigService::class);
+        $this->assertSame(
+            'sk-ant-api03-testsecret9876543210wxyz',
+            $configService->resolveApiKey('anthropic', $this->workspace->id)
+        );
+
+        $writingRoute = $configService->resolveTaskRoute(AgentType::WRITING, $this->workspace->id);
+        $this->assertSame(AIProvider::ANTHROPIC, $writingRoute['providers'][0]);
+        $this->assertSame(AIProvider::OPENAI, $writingRoute['providers'][1]);
+        $this->assertSame('claude-sonnet-4-20250514', $writingRoute['model_by_provider']['anthropic']);
+
+        $qaRoute = $configService->resolveTaskRoute(AgentType::QA_VALIDATION, $this->workspace->id);
+        $this->assertSame(AIProvider::GEMINI, $qaRoute['providers'][0]);
+    }
+
+    public function test_google_seo_policy_service_enforces_people_first_and_anti_spam_standards(): void
+    {
+        $policy = app(\App\Services\SEO\GoogleSeoPolicyService::class);
+
+        $writingBlock = $policy->writingPolicyBlock(1800, 1350, 2160);
+        $this->assertStringContainsString('Keyword Stuffing', $writingBlock);
+        $this->assertStringContainsString('Scaled Content Abuse', $writingBlock);
+        $this->assertStringContainsString('ZERO HALLUCINATION', $writingBlock);
+        $this->assertStringContainsString('Direct Answer', $writingBlock);
+
+        $qaBlock = $policy->qaAuditPolicyBlock();
+        $this->assertStringContainsString('Information Gain', $qaBlock);
+        $this->assertStringContainsString('Human-Like Prose', $qaBlock);
+        $this->assertStringContainsString('Image ALT', $qaBlock);
     }
 }

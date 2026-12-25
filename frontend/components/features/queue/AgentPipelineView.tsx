@@ -12,35 +12,51 @@ const PIPELINE_STEPS = [
   { key: 'publishing',           label: 'Đăng WordPress',       icon: '🚀', queue: 'publishing' },
 ];
 
-const QUEUE_COLORS: Record<string, string> = {
-  'ai-research': 'from-violet-500 to-purple-600',
-  'ai-writing':  'from-blue-500 to-cyan-600',
-  'publishing':  'from-emerald-500 to-green-600',
+const QUEUE_STYLES: Record<string, { circle: string; dot: string; badge: string }> = {
+  'ai-research': {
+    circle: 'bg-[#EAF3FF] border-[#2583E9]/25 text-[#2583E9]',
+    dot: 'bg-[#3895E8]',
+    badge: 'bg-[#EAF3FF] text-[#2583E9]',
+  },
+  'ai-writing': {
+    circle: 'bg-[#2583E9] border-[#2583E9] text-white',
+    dot: 'bg-[#2583E9]',
+    badge: 'bg-[#F8FAFC] text-[#172B4D] border border-[#E8EDF3]',
+  },
+  'publishing': {
+    circle: 'bg-[#ECFDF5] border-[#16A36A]/25 text-[#16A36A]',
+    dot: 'bg-[#16A36A]',
+    badge: 'bg-[#ECFDF5] text-[#16A36A]',
+  },
 };
 
 export default function AgentPipelineView() {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-      <h2 className="text-lg font-extrabold text-slate-900 mb-6">AI Pipeline — Luồng xử lý Agent</h2>
+    <div className="bg-white rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)] p-6">
+      <h2 className="text-base font-semibold text-[#172B4D] mb-6">AI Pipeline — Luồng xử lý Agent</h2>
 
       <div className="flex items-center gap-0 overflow-x-auto pb-2">
         {PIPELINE_STEPS.map((step, idx) => {
-          const color = QUEUE_COLORS[step.queue] || 'from-slate-400 to-slate-600';
+          const style = QUEUE_STYLES[step.queue] || {
+            circle: 'bg-[#F8FAFC] border-[#E8EDF3] text-[#667085]',
+            dot: 'bg-[#98A2B3]',
+            badge: 'bg-[#F8FAFC] text-[#667085]',
+          };
           const isLast = idx === PIPELINE_STEPS.length - 1;
 
           return (
             <React.Fragment key={step.key}>
               <div className="flex flex-col items-center gap-2 min-w-[100px]">
-                <div className={`w-12 h-12 rounded-full bg-gradient-to-br ${color} flex items-center justify-center text-xl shadow-md`}>
+                <div className={`w-11 h-11 rounded-full border ${style.circle} flex items-center justify-center text-lg`}>
                   {step.icon}
                 </div>
-                <span className="text-xs font-bold text-slate-600 text-center leading-tight max-w-[90px]">{step.label}</span>
-                <span className="text-[10px] font-mono bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">{step.queue}</span>
+                <span className="text-xs font-semibold text-[#172B4D] text-center leading-tight max-w-[90px]">{step.label}</span>
+                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${style.badge}`}>{step.queue}</span>
               </div>
               {!isLast && (
                 <div className="flex-shrink-0 w-8 flex items-start pt-4">
-                  <div className="w-full h-0.5 bg-gradient-to-r from-slate-300 to-slate-200"></div>
-                  <div className="text-slate-300 -ml-1">▶</div>
+                  <div className="w-full h-0.5 bg-[#E8EDF3]"></div>
+                  <div className="text-[#98A2B3] -ml-1 text-[10px] leading-none -mt-1">▶</div>
                 </div>
               )}
             </React.Fragment>
@@ -48,17 +64,17 @@ export default function AgentPipelineView() {
         })}
       </div>
 
-      <div className="mt-6 flex items-center gap-6 text-xs font-bold text-slate-500 border-t border-slate-100 pt-4">
+      <div className="mt-6 flex flex-wrap items-center gap-6 text-xs font-medium text-[#667085] border-t border-[#E8EDF3] pt-4">
         <span className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 inline-block shadow-sm"></span>
+          <span className="w-2.5 h-2.5 rounded-full bg-[#3895E8] inline-block"></span>
           Queue: ai-research
         </span>
         <span className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-gradient-to-br from-blue-500 to-cyan-600 inline-block shadow-sm"></span>
+          <span className="w-2.5 h-2.5 rounded-full bg-[#2583E9] inline-block"></span>
           Queue: ai-writing
         </span>
         <span className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-gradient-to-br from-emerald-500 to-green-600 inline-block shadow-sm"></span>
+          <span className="w-2.5 h-2.5 rounded-full bg-[#16A36A] inline-block"></span>
           Queue: publishing
         </span>
       </div>

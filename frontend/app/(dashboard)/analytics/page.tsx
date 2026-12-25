@@ -93,13 +93,13 @@ export default function AnalyticsPage() {
       {/* Top Header */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#0060AF] tracking-tight flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center bg-[#CFEBFC] rounded-[5px] text-[#0060AF]">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#172B4D] tracking-tight flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center bg-[#EAF3FF] rounded-[10px] text-[#2583E9]">
               <BarChart2 className="w-5 h-5" />
             </span>
             SEO Analytics & Hiệu suất
           </h1>
-          <p className="text-xs sm:text-sm text-[#52718a] mt-1 font-normal">
+          <p className="text-xs sm:text-sm text-[#667085] mt-1 font-normal">
             Trung tâm dữ liệu tìm kiếm Google Search Console, Google Analytics 4 và chi phí vận hành AI
           </p>
         </div>
@@ -107,15 +107,15 @@ export default function AnalyticsPage() {
         {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
           {/* Website Selector */}
-          <div className="flex items-center gap-2 bg-white border border-[#9FD7F9] rounded-[5px] px-3 py-1.5 shadow-2xs">
-            <Globe className="w-3.5 h-3.5 text-[#0060AF]" />
+          <div className="flex items-center gap-2 bg-white border border-[#E8EDF3] rounded-[9px] px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+            <Globe className="w-3.5 h-3.5 text-[#2583E9]" />
             <select
               value={selectedWebsiteId ?? ''}
               onChange={(e) => {
                 const val = e.target.value;
                 setSelectedWebsiteId(val ? Number(val) : null);
               }}
-              className="text-xs font-semibold text-[#0f2537] bg-transparent border-none focus:outline-hidden cursor-pointer"
+              className="text-xs font-medium text-[#172B4D] bg-transparent border-none focus:outline-hidden cursor-pointer"
             >
               <option value="">Tất cả Websites</option>
               {websites.map((w) => (
@@ -127,17 +127,17 @@ export default function AnalyticsPage() {
           </div>
 
           {/* Date range filter */}
-          <div className="flex items-center gap-1 bg-white border border-[#9FD7F9] rounded-[5px] p-1 shadow-2xs">
-            <Calendar className="w-3.5 h-3.5 text-[#0060AF] ml-1.5" />
+          <div className="flex items-center gap-1 bg-white border border-[#E8EDF3] rounded-[9px] p-1 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+            <Calendar className="w-3.5 h-3.5 text-[#667085] ml-1.5" />
             {DATE_RANGES.map((range) => (
               <button
                 key={range.value}
                 type="button"
                 onClick={() => setDays(range.value)}
-                className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-[7px] text-xs font-medium transition-all cursor-pointer ${
                   days === range.value
-                    ? 'bg-[#0060AF] text-white'
-                    : 'text-[#52718a] hover:bg-[#CFEBFC]/40 hover:text-[#0060AF]'
+                    ? 'bg-[#2583E9] text-white'
+                    : 'text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D]'
                 }`}
               >
                 {range.label}
@@ -150,7 +150,7 @@ export default function AnalyticsPage() {
             type="button"
             onClick={handleSyncNow}
             disabled={syncMutation.isPending}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0060AF] hover:bg-[#005299] disabled:opacity-50 text-white text-xs font-semibold rounded-[5px] shadow-2xs transition-all cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2583E9] hover:bg-[#1474D4] disabled:opacity-50 text-white text-xs font-medium rounded-[9px] shadow-[0_1px_2px_rgba(37,131,233,0.18)] transition-all cursor-pointer disabled:cursor-not-allowed"
           >
             {syncMutation.isPending ? (
               <>
@@ -159,7 +159,7 @@ export default function AnalyticsPage() {
               </>
             ) : (
               <>
-                <RefreshCw className="w-3.5 h-3.5 text-[#CFEBFC]" />
+                <RefreshCw className="w-3.5 h-3.5" />
                 Đồng bộ ngay
               </>
             )}
@@ -168,14 +168,14 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Main Tab Navigation */}
-      <div className="flex border-b border-[#CFEBFC]">
+      <div className="flex border-b border-[#E8EDF3]">
         <button
           type="button"
           onClick={() => setActiveTab('seo')}
-          className={`flex items-center gap-2 pb-3 px-4 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer ${
+          className={`flex items-center gap-2 pb-3 px-4 text-xs sm:text-sm font-medium border-b-2 transition-all cursor-pointer ${
             activeTab === 'seo'
-              ? 'border-[#0060AF] text-[#0060AF]'
-              : 'border-transparent text-[#52718a] hover:text-[#0060AF]'
+              ? 'border-[#2583E9] text-[#2583E9]'
+              : 'border-transparent text-[#667085] hover:text-[#172B4D]'
           }`}
         >
           <Search className="w-4 h-4" />
@@ -184,10 +184,10 @@ export default function AnalyticsPage() {
         <button
           type="button"
           onClick={() => setActiveTab('ai')}
-          className={`flex items-center gap-2 pb-3 px-4 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer ${
+          className={`flex items-center gap-2 pb-3 px-4 text-xs sm:text-sm font-medium border-b-2 transition-all cursor-pointer ${
             activeTab === 'ai'
-              ? 'border-[#0060AF] text-[#0060AF]'
-              : 'border-transparent text-[#52718a] hover:text-[#0060AF]'
+              ? 'border-[#2583E9] text-[#2583E9]'
+              : 'border-transparent text-[#667085] hover:text-[#172B4D]'
           }`}
         >
           <Sparkles className="w-4 h-4" />
@@ -197,7 +197,7 @@ export default function AnalyticsPage() {
 
       {/* Active Tab Content */}
       {activeTab === 'seo' ? (
-        <div className="space-y-8">
+        <div className="space-y-6">
           {/* SEO Performance Overview Cards + Area Chart */}
           <SeoPerformanceOverview
             data={overviewData?.data}
@@ -211,15 +211,15 @@ export default function AnalyticsPage() {
           </div>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-6">
           {/* Summary stats + charts */}
           <PublishingStats days={days} />
 
           {/* AI Cost Chart */}
-          <div className="bg-white rounded-[5px] border border-[#CFEBFC] shadow-2xs p-5">
+          <div className="bg-white rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)] p-5">
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-base font-bold text-[#0060AF]">Chi phí AI theo ngày</h2>
-              <span className="text-xs font-semibold text-[#0060AF] bg-[#CFEBFC]/60 px-2.5 py-1 rounded-[5px]">
+              <h2 className="text-[15px] font-semibold text-[#172B4D]">Chi phí AI theo ngày</h2>
+              <span className="text-xs font-medium text-[#2583E9] bg-[#EAF3FF] px-2.5 py-1 rounded-full">
                 {days} ngày gần nhất
               </span>
             </div>

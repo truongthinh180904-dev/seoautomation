@@ -6,6 +6,7 @@ use App\DTOs\AgentResultDTO;
 use App\DTOs\AIRequestDTO;
 use App\Enums\AgentType;
 use App\Services\AI\JsonResponseParser;
+use App\Services\SEO\GoogleSeoPolicyService;
 
 class SEOOptimizationAgent extends BaseAgent
 {
@@ -29,7 +30,9 @@ class SEOOptimizationAgent extends BaseAgent
             'article_content' => mb_substr($articleContent, 0, 20000),
         ], $tenantId);
 
-        $systemPrompt = $promptData['system_prompt']."\n\nYou MUST return the response ONLY as a JSON object with this exact structure: {\"seo_title\": \"string (max 60 chars)\", \"seo_description\": \"string (max 160 chars)\", \"faqs\": [{\"question\": \"string\", \"answer\": \"string\"}]}. Do not include markdown formatting or other text.";
+        $systemPrompt = $promptData['system_prompt']
+            ."\n\n".app(GoogleSeoPolicyService::class)->seoMetadataPolicyBlock()
+            ."\n\nYou MUST return the response ONLY as a JSON object with this exact structure: {\"seo_title\": \"string (max 60 chars)\", \"seo_description\": \"string (max 160 chars)\", \"faqs\": [{\"question\": \"string\", \"answer\": \"string\"}]}. Do not include markdown formatting or other text.";
 
         $request = new AIRequestDTO(
             systemPrompt: $systemPrompt,

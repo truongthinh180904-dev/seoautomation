@@ -8,6 +8,8 @@ use App\Enums\AIProvider;
 use App\Exceptions\AI\ProviderException;
 use App\Exceptions\AI\RateLimitException;
 use App\Providers\AI\Contracts\AIProviderInterface;
+use App\Services\AI\WorkspaceAIConfigService;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -17,67 +19,173 @@ class AnthropicProvider implements AIProviderInterface
     public function complete(AIRequestDTO $request): AIResponseDTO
     {
         $startTime = microtime(true);
-        $apiKey = config('ai.providers.anthropic.api_key');
+        $apiKey = app(WorkspaceAIConfigService::class)->resolveApiKey('anthropic', $request->workspaceId);
 
-        if (! $apiKey) {
+        if ($apiKey === '') {
             throw new ProviderException('Anthropic API key is missing', $this->getProvider());
         }
 
-        $modelMap = [
-            'gpt-4o' => 'claude-3-opus-20240229',
-            'gpt-4o-mini' => 'claude-3-haiku-20240307',
-            'gpt-3.5-turbo' => 'claude-3-haiku-20240307',
-        ];
+        $defaultModel = (string) config('ai.providers.anthropic.default_model', 'claude-sonnet-4-6');
+        $model = trim((string) $request->model);
 
-        $model = $request->model ?: config('ai.providers.anthropic.default_model', 'claude-3-sonnet-20240229');
-        $model = $modelMap[$model] ?? $model;
+        // If a non-Claude model name (e.g. gpt-* or gemini-*) was passed via fallback chain, map to configured Claude Sonnet
+        if ($model === '' || ! str_starts_with(strtolower($model), 'claude-')) {
+            $model = $defaultModel;
+        }
+
+        $configuredMaxTokens = (int) config('ai.providers.anthropic.max_tokens', 12000);
+        $maxTokens = max(1024, min(16000, $request->maxTokens > 0 ? $request->maxTokens : $configuredMaxTokens));
+
+        $primaryBaseUrl = (string) config('ai.providers.anthropic.base_url', 'https://api.anthropic.com');
+        $officialBaseUrl = (string) config('ai.providers.anthropic.fallback_base_url', 'https://api.anthropic.com');
+        $officialApiKey = trim((string) config('ai.providers.anthropic.fallback_api_key', ''));
+
+        $candidateModels = array_values(array_unique(array_filter(array_merge(
+            [$model, $defaultModel],
+            (array) config('ai.providers.anthropic.fallback_models', [])
+        ))));
 
         try {
-            $response = Http::withHeaders([
-                'x-api-key' => $apiKey,
-                'anthropic-version' => '2023-06-01',
-                'content-type' => 'application/json',
-            ])
-                ->withOptions(['verify' => (bool) config('ai.http.verify_ssl', true)])
-                ->timeout(120)
-                ->post('https://api.anthropic.com/v1/messages', [
-                    'model' => $model,
+            return $this->attemptEndpoint($primaryBaseUrl, $apiKey, $candidateModels, $maxTokens, $request, $startTime);
+        } catch (RateLimitException|ProviderException $primaryError) {
+            // If a custom gateway (e.g. Gamikey) failed and an official Anthropic fallback key exists, try official endpoint
+            $isCustomGateway = rtrim($primaryBaseUrl, '/') !== rtrim($officialBaseUrl, '/');
+            if ($isCustomGateway && $officialApiKey !== '' && $officialApiKey !== $apiKey) {
+                Log::warning('AnthropicProvider: Primary gateway failed, falling back to official Anthropic API.', [
+                    'primary_base_url' => $primaryBaseUrl,
+                    'error' => $primaryError->getMessage(),
+                ]);
+
+                return $this->attemptEndpoint($officialBaseUrl, $officialApiKey, $candidateModels, $maxTokens, $request, $startTime);
+            }
+
+            throw $primaryError;
+        }
+    }
+
+    /**
+     * @param  string[]  $candidateModels
+     */
+    protected function attemptEndpoint(
+        string $baseUrl,
+        string $apiKey,
+        array $candidateModels,
+        int $maxTokens,
+        AIRequestDTO $request,
+        float $startTime
+    ): AIResponseDTO {
+        $endpoint = $this->buildMessagesEndpoint($baseUrl);
+        $lastResponse = null;
+        $usedModel = $candidateModels[0] ?? 'claude-sonnet-4-6';
+
+        try {
+            foreach ($candidateModels as $index => $candidateModel) {
+                $usedModel = $candidateModel;
+                $payload = [
+                    'model' => $candidateModel,
                     'system' => $request->systemPrompt,
                     'messages' => [
                         ['role' => 'user', 'content' => $request->userPrompt],
                     ],
-                    'max_tokens' => 4096,
-                ]);
+                    'max_tokens' => $maxTokens,
+                ];
 
-            $latencyMs = (int) round((microtime(true) - $startTime) * 1000);
+                if ($request->temperature !== null) {
+                    $payload['temperature'] = max(0.0, min(1.0, (float) $request->temperature));
+                }
 
-            if ($response->status() === 429) {
-                throw new RateLimitException('Anthropic Rate Limit Exceeded');
+                $response = $this->sendRequest($endpoint, $apiKey, $payload);
+                $lastResponse = $response;
+
+                if ($response->successful()) {
+                    return $this->toResponseDto($response, $candidateModel, $startTime);
+                }
+
+                if ($response->status() === 429) {
+                    throw new RateLimitException('Anthropic Rate Limit Exceeded');
+                }
+
+                // Retry next fallback model only when model is unsupported/not found (400/404)
+                $bodyLower = strtolower($response->body());
+                $isModelNotFound = in_array($response->status(), [400, 404], true)
+                    && (str_contains($bodyLower, 'model') || str_contains($bodyLower, 'not found') || str_contains($bodyLower, 'does not exist'));
+
+                if ($isModelNotFound && $index < count($candidateModels) - 1) {
+                    Log::warning("AnthropicProvider: Model {$candidateModel} unavailable on {$baseUrl}, trying fallback model.");
+
+                    continue;
+                }
+
+                break;
             }
 
-            if (! $response->successful()) {
-                Log::error('Anthropic API Error: '.$response->body());
-                throw new ProviderException('Anthropic API Error: '.$response->status(), $this->getProvider(), $response->status());
-            }
-
-            $data = $response->json();
-
-            return new AIResponseDTO(
-                content: $data['content'][0]['text'] ?? '',
-                promptTokens: $data['usage']['input_tokens'] ?? 0,
-                completionTokens: $data['usage']['output_tokens'] ?? 0,
-                totalTokens: ($data['usage']['input_tokens'] ?? 0) + ($data['usage']['output_tokens'] ?? 0),
-                provider: $this->getProvider(),
-                model: $model,
-                latencyMs: $latencyMs,
-                rawResponse: $data
-            );
+            $status = $lastResponse ? $lastResponse->status() : 500;
+            $body = $lastResponse ? $lastResponse->body() : 'Empty response';
+            Log::error('Anthropic API Error: '.$body);
+            throw new ProviderException('Anthropic API Error: '.$status.' ('.$usedModel.')', $this->getProvider(), $status);
         } catch (RateLimitException|ProviderException $e) {
             throw $e;
         } catch (Throwable $e) {
             Log::error('Anthropic Connection Error: '.$e->getMessage());
             throw new ProviderException('Anthropic Connection Error: '.$e->getMessage(), $this->getProvider(), (int) $e->getCode(), $e);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    protected function sendRequest(string $endpoint, string $apiKey, array $payload): Response
+    {
+        return Http::withHeaders([
+            'x-api-key' => $apiKey,
+            'Authorization' => 'Bearer '.$apiKey,
+            'anthropic-version' => '2023-06-01',
+            'content-type' => 'application/json',
+        ])
+            ->withOptions(['verify' => (bool) config('ai.http.verify_ssl', true)])
+            ->timeout(180)
+            ->post($endpoint, $payload);
+    }
+
+    protected function toResponseDto(Response $response, string $model, float $startTime): AIResponseDTO
+    {
+        $latencyMs = (int) round((microtime(true) - $startTime) * 1000);
+        $data = $response->json();
+
+        $textParts = [];
+        foreach ((array) ($data['content'] ?? []) as $block) {
+            if (($block['type'] ?? '') === 'text' && isset($block['text'])) {
+                $textParts[] = (string) $block['text'];
+            }
+        }
+        $content = implode("\n", $textParts);
+
+        return new AIResponseDTO(
+            content: $content,
+            promptTokens: (int) ($data['usage']['input_tokens'] ?? 0),
+            completionTokens: (int) ($data['usage']['output_tokens'] ?? 0),
+            totalTokens: (int) ($data['usage']['input_tokens'] ?? 0) + (int) ($data['usage']['output_tokens'] ?? 0),
+            provider: $this->getProvider(),
+            model: (string) ($data['model'] ?? $model),
+            latencyMs: $latencyMs,
+            rawResponse: is_array($data) ? $data : []
+        );
+    }
+
+    protected function buildMessagesEndpoint(string $baseUrl): string
+    {
+        $normalized = rtrim(trim($baseUrl), '/');
+        if ($normalized === '') {
+            $normalized = 'https://api.anthropic.com';
+        }
+        if (str_ends_with($normalized, '/v1/messages')) {
+            return $normalized;
+        }
+        if (str_ends_with($normalized, '/v1')) {
+            return $normalized.'/messages';
+        }
+
+        return $normalized.'/v1/messages';
     }
 
     public function getProvider(): AIProvider
@@ -87,6 +195,7 @@ class AnthropicProvider implements AIProviderInterface
 
     public function isAvailable(): bool
     {
-        return ! empty(config('ai.providers.anthropic.api_key'));
+        return ! empty(config('ai.providers.anthropic.api_key'))
+            || ! empty(config('ai.providers.anthropic.fallback_api_key'));
     }
 }

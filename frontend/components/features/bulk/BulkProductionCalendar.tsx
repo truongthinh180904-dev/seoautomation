@@ -475,28 +475,28 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
   return (
     <div className="space-y-6">
       {/* Header & Campaign Selector */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-5 rounded-3xl border border-slate-100 shadow-xs">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-5 rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#EAF3FF] text-[#2583E9]">
               <CalendarIcon className="h-4 w-4" />
             </div>
-            <h2 className="text-lg font-semibold text-slate-800 tracking-tight">
+            <h2 className="text-base font-semibold text-[#172B4D] tracking-tight">
               Lịch Sản Xuất Hàng Loạt (Silo Cadence)
             </h2>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-[#667085] mt-1">
             Import Chiến dịch SEO, tùy chỉnh sửa nội dung từng ngày, phân chia lịch đăng và tránh trùng lặp.
           </p>
         </div>
 
         {/* Campaign Importer Dropdown */}
         <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-          <span className="text-xs font-medium text-slate-500 shrink-0">Chiến dịch:</span>
+          <span className="text-xs font-medium text-[#667085] shrink-0">Chiến dịch:</span>
           <select
             value={selectedCampaignId || ''}
             onChange={(e) => setSelectedCampaignId(Number(e.target.value))}
-            className="h-9 w-full sm:w-72 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="h-9 w-full sm:w-72 rounded-[9px] border border-[#E8EDF3] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#172B4D] focus:bg-white focus:border-[#2583E9] focus:outline-none focus:ring-2 focus:ring-[#2583E9]/15"
           >
             {campaigns.map((c) => (
               <option key={c.id} value={c.id}>
@@ -508,10 +508,10 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
             <Badge
               variant="outline"
               className={cn(
-                'text-[11px] font-semibold px-2 py-0.5 rounded-lg shrink-0',
+                'text-[11px] font-semibold px-2.5 py-0.5 rounded-full shrink-0',
                 selectedCampaign.status === 'processing'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-slate-50 text-slate-600 border-slate-200'
+                  ? 'bg-[#ECFDF5] text-[#16A36A] border-[#16A36A]/20'
+                  : 'bg-[#F8FAFC] text-[#667085] border-[#E8EDF3]'
               )}
             >
               {selectedCampaign.status === 'processing' ? '● Đang tự động chạy' : '○ Chờ kích hoạt'}
@@ -522,54 +522,54 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
 
       {/* Campaign Silo Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-2xs">
+        <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Tổng từ khóa Silo</span>
-            <FolderTree className="h-4 w-4 text-slate-400" />
+            <span className="text-xs font-medium text-[#667085]">Tổng từ khóa Silo</span>
+            <FolderTree className="h-4 w-4 text-[#98A2B3]" />
           </div>
-          <p className="text-xl font-bold text-slate-800 mt-2">{totalKeywords}</p>
-          <span className="text-[11px] text-slate-400">Gồm Pillar &amp; Clusters</span>
+          <p className="text-xl font-bold text-[#172B4D] mt-2">{totalKeywords}</p>
+          <span className="text-[11px] text-[#98A2B3]">Gồm Pillar &amp; Clusters</span>
         </div>
 
-        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4 shadow-2xs">
+        <div className="rounded-[14px] border border-[#16A36A]/20 bg-[#ECFDF5] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-emerald-800">Đã tạo bài viết</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <span className="text-xs font-medium text-[#16A36A]">Đã tạo bài viết</span>
+            <CheckCircle2 className="h-4 w-4 text-[#16A36A]" />
           </div>
-          <p className="text-xl font-bold text-emerald-700 mt-2">{writtenKeywords.length}</p>
-          <span className="text-[11px] text-emerald-600 font-medium">Bảo lưu, không lặp lại</span>
+          <p className="text-xl font-bold text-[#16A36A] mt-2">{writtenKeywords.length}</p>
+          <span className="text-[11px] text-[#16A36A]/80 font-medium">Bảo lưu, không lặp lại</span>
         </div>
 
-        <div className="rounded-2xl border border-sky-100 bg-sky-50/40 p-4 shadow-2xs">
+        <div className="rounded-[14px] border border-[#2583E9]/20 bg-[#EAF3FF] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-sky-800">Cần sản xuất</span>
-            <Sparkles className="h-4 w-4 text-sky-600" />
+            <span className="text-xs font-medium text-[#2583E9]">Cần sản xuất</span>
+            <Sparkles className="h-4 w-4 text-[#2583E9]" />
           </div>
-          <p className="text-xl font-bold text-sky-700 mt-2">{pendingKeywords.length}</p>
-          <span className="text-[11px] text-sky-600 font-medium">Sắp xếp lên lịch</span>
+          <p className="text-xl font-bold text-[#2583E9] mt-2">{pendingKeywords.length}</p>
+          <span className="text-[11px] text-[#2583E9]/80 font-medium">Sắp xếp lên lịch</span>
         </div>
 
-        <div className="rounded-2xl border border-purple-100 bg-purple-50/40 p-4 shadow-2xs">
+        <div className="rounded-[14px] border border-[#E9A23B]/20 bg-[#FEF6E7] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-purple-800">Ước tính hoàn thành</span>
-            <Clock className="h-4 w-4 text-purple-600" />
+            <span className="text-xs font-medium text-[#E9A23B]">Ước tính hoàn thành</span>
+            <Clock className="h-4 w-4 text-[#E9A23B]" />
           </div>
-          <p className="text-xl font-bold text-purple-700 mt-2">
+          <p className="text-xl font-bold text-[#172B4D] mt-2">
             {Math.max(1, Math.ceil(pendingKeywords.length / (articlesPerDay || 1)))}{' '}
-            <span className="text-xs font-normal text-slate-500">ngày</span>
+            <span className="text-xs font-normal text-[#667085]">ngày</span>
           </p>
-          <span className="text-[11px] text-purple-600 font-medium">{articlesPerDay} bài / ngày</span>
+          <span className="text-[11px] text-[#667085] font-medium">{articlesPerDay} bài / ngày</span>
         </div>
       </div>
 
       {/* Cadence Planner & Distribution Controls */}
-      <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-4">
+        <div className="flex items-center justify-between border-b border-[#E8EDF3] pb-3">
           <div className="flex items-center gap-2">
-            <Sliders className="h-4 w-4 text-blue-600" />
-            <h3 className="text-sm font-semibold text-slate-800">Cấu hình phân bổ lịch tự động</h3>
+            <Sliders className="h-4 w-4 text-[#2583E9]" />
+            <h3 className="text-sm font-semibold text-[#172B4D]">Cấu hình phân bổ lịch tự động</h3>
           </div>
-          <Badge variant="outline" className="text-xs font-medium text-slate-500">
+          <Badge variant="outline" className="rounded-full text-xs font-medium border-[#E8EDF3] text-[#667085]">
             Tự động chia đều theo ngày
           </Badge>
         </div>
@@ -577,8 +577,8 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
           {/* Chu kỳ */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-600">Chu kỳ sản xuất</label>
-            <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+            <label className="mb-1.5 block text-xs font-medium text-[#667085]">Chu kỳ sản xuất</label>
+            <div className="flex rounded-[9px] border border-[#E8EDF3] bg-[#F8FAFC] p-1">
               {(
                 [
                   ['1_week', '1 Tuần (7 ngày)'],
@@ -594,8 +594,8 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
                     setArticlesPerDay(Math.max(1, Math.ceil(pendingKeywords.length / days)));
                   }}
                   className={cn(
-                    'flex-1 rounded-lg py-1.5 text-xs font-medium transition-all text-center',
-                    cadenceMode === val ? 'bg-white text-slate-800 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-700'
+                    'flex-1 rounded-[7px] py-1.5 text-xs font-medium transition-colors text-center cursor-pointer',
+                    cadenceMode === val ? 'bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.03)] font-semibold' : 'text-[#667085] hover:text-[#172B4D]'
                   )}
                 >
                   {label}
@@ -607,8 +607,8 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
           {/* Số bài mỗi ngày */}
           <div>
             <div className="flex justify-between items-center mb-1.5">
-              <label className="text-xs font-medium text-slate-600">Số bài mỗi ngày</label>
-              <span className="text-xs font-bold text-blue-600 font-mono">{articlesPerDay} bài / ngày</span>
+              <label className="text-xs font-medium text-[#667085]">Số bài mỗi ngày</label>
+              <span className="text-xs font-semibold text-[#2583E9] font-mono">{articlesPerDay} bài / ngày</span>
             </div>
             <input
               type="range"
@@ -617,9 +617,9 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
               step={1}
               value={articlesPerDay}
               onChange={(e) => setArticlesPerDay(Number(e.target.value))}
-              className="w-full accent-blue-600"
+              className="w-full accent-[#2583E9]"
             />
-            <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
+            <div className="flex justify-between text-[10px] text-[#98A2B3] mt-0.5">
               <span>1 bài</span>
               <span>5 bài</span>
               <span>10 bài</span>
@@ -628,12 +628,12 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
 
           {/* Ngày bắt đầu */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-600">Ngày bắt đầu đăng</label>
+            <label className="mb-1.5 block text-xs font-medium text-[#667085]">Ngày bắt đầu đăng</label>
             <input
               type="date"
               value={startDateStr}
               onChange={(e) => setStartDateStr(e.target.value)}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-700 focus:bg-white focus:outline-none"
+              className="h-9 w-full rounded-[9px] border border-[#E8EDF3] bg-[#F8FAFC] px-3 text-xs font-medium text-[#172B4D] focus:bg-white focus:border-[#2583E9] focus:outline-none"
             />
           </div>
 
@@ -643,7 +643,7 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
               type="button"
               disabled={isScheduling}
               onClick={handleScheduleCadence}
-              className="w-full h-10 gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+              className="w-full h-10 gap-2 bg-[#2583E9] hover:bg-[#1474D4] text-white rounded-[9px] text-xs font-semibold transition-colors"
             >
               {isScheduling ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
               {isScheduling ? 'Đang phân chia...' : 'Tự động Phân bổ Lịch'}
@@ -652,16 +652,16 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
         </div>
 
         {/* Tùy chọn thông minh */}
-        <div className="flex flex-wrap items-center gap-5 pt-1 text-xs text-slate-600 border-t border-slate-50">
+        <div className="flex flex-wrap items-center gap-5 pt-3 text-xs text-[#667085] border-t border-[#E8EDF3]">
           <label className="flex items-center gap-2 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={prioritizePillars}
               onChange={(e) => setPrioritizePillars(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              className="h-4 w-4 rounded border-[#E8EDF3] text-[#2583E9] focus:ring-[#2583E9]"
             />
             <span>
-              Ưu tiên bài <strong className="text-slate-800 font-semibold">Pillar (Trụ cột)</strong> sản xuất trước
+              Ưu tiên bài <strong className="text-[#172B4D] font-semibold">Pillar (Trụ cột)</strong> sản xuất trước
             </span>
           </label>
 
@@ -670,10 +670,10 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
               type="checkbox"
               checked={skipExistingArticles}
               onChange={(e) => setSkipExistingArticles(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              className="h-4 w-4 rounded border-[#E8EDF3] text-[#2583E9] focus:ring-[#2583E9]"
             />
             <span>
-              Bỏ qua các từ khóa <strong className="text-slate-800 font-semibold">đã có bài viết</strong> (tránh trùng lặp)
+              Bỏ qua các từ khóa <strong className="text-[#172B4D] font-semibold">đã có bài viết</strong> (tránh trùng lặp)
             </span>
           </label>
 
@@ -682,7 +682,7 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
               type="button"
               disabled={isStartingCampaign}
               onClick={handleStartCampaignScheduler}
-              className="gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold px-3.5 py-1.5 rounded-xl shadow-xs"
+              className="gap-1.5 bg-[#16A36A] hover:bg-[#16A36A]/90 text-white text-xs font-semibold px-3.5 py-1.5 rounded-[9px]"
               title="Kích hoạt chiến dịch để hệ thống tự động viết bài theo đúng ngày giờ đã xếp"
             >
               {isStartingCampaign ? (
@@ -701,9 +701,9 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
                 variant="outline"
                 size="sm"
                 onClick={() => selectedCampaign && onStartFlowWithCampaign(selectedCampaign, pendingKeywords.length || totalKeywords)}
-                className="gap-1.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold rounded-xl"
+                className="gap-1.5 border-[#E8EDF3] bg-white text-[#172B4D] hover:bg-[#EAF3FF] hover:text-[#2583E9] text-xs font-semibold rounded-[9px]"
               >
-                <Zap className="h-3.5 w-3.5 text-blue-600" />
+                <Zap className="h-3.5 w-3.5 text-[#2583E9]" />
                 Chạy Flow Real-Time
               </Button>
             )}
@@ -712,11 +712,11 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
       </div>
 
       {/* Calendar Grid View */}
-      <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-xs">
+      <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
         {/* Calendar Nav */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            <h3 className="text-base font-semibold text-slate-800">
+            <h3 className="text-base font-semibold text-[#172B4D]">
               Tháng {currentCalendarDate.getMonth() + 1}, {currentCalendarDate.getFullYear()}
             </h3>
             <Button
@@ -724,11 +724,11 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
               variant="outline"
               size="sm"
               onClick={handleToday}
-              className="h-7 px-2.5 text-xs text-slate-600"
+              className="h-7 px-2.5 text-xs rounded-[9px] border-[#E8EDF3] text-[#667085]"
             >
               Hôm nay
             </Button>
-            <span className="text-xs text-slate-400 italic hidden sm:inline">
+            <span className="text-xs text-[#98A2B3] italic hidden sm:inline">
               (Bấm vào bất kỳ bài viết nào để tùy chỉnh ngày, giờ hoặc cụm chủ đề)
             </span>
           </div>
@@ -739,31 +739,31 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
               variant="ghost"
               size="icon"
               onClick={handlePrevMonth}
-              className="h-8 w-8 rounded-lg"
+              className="h-8 w-8 rounded-[9px]"
             >
-              <ChevronLeft className="h-4 w-4 text-slate-600" />
+              <ChevronLeft className="h-4 w-4 text-[#667085]" />
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="icon"
               onClick={handleNextMonth}
-              className="h-8 w-8 rounded-lg"
+              className="h-8 w-8 rounded-[9px]"
             >
-              <ChevronRight className="h-4 w-4 text-slate-600" />
+              <ChevronRight className="h-4 w-4 text-[#667085]" />
             </Button>
           </div>
         </div>
 
         {/* Days Header */}
-        <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-400 mb-2">
+        <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[#98A2B3] mb-2">
           <span>Thứ 2</span>
           <span>Thứ 3</span>
           <span>Thứ 4</span>
           <span>Thứ 5</span>
           <span>Thứ 6</span>
-          <span className="text-blue-500">Thứ 7</span>
-          <span className="text-rose-500">Chủ nhật</span>
+          <span className="text-[#2583E9]">Thứ 7</span>
+          <span className="text-[#E35D5B]">Chủ nhật</span>
         </div>
 
         {/* Calendar Grid */}
@@ -776,11 +776,11 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
               <div
                 key={day.dateKey}
                 className={cn(
-                  'min-h-[125px] rounded-2xl border p-2 flex flex-col justify-between transition-all group/day',
+                  'min-h-[125px] rounded-[12px] border p-2 flex flex-col justify-between transition-colors group/day',
                   day.isCurrentMonth
-                    ? 'bg-slate-50/60 border-slate-100 hover:border-slate-200 hover:bg-slate-50/90'
-                    : 'bg-slate-50/20 border-transparent opacity-40',
-                  day.isToday && 'ring-2 ring-blue-500/40 bg-blue-50/20 border-blue-200'
+                    ? 'bg-[#F8FAFC]/70 border-[#E8EDF3] hover:border-[#2583E9]/30 hover:bg-[#F8FAFC]'
+                    : 'bg-[#F8FAFC]/30 border-transparent opacity-40',
+                  day.isToday && 'ring-1 ring-[#2583E9] bg-[#EAF3FF]/30 border-[#2583E9]/40'
                 )}
               >
                 <div>
@@ -790,10 +790,10 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
                       className={cn(
                         'text-xs font-semibold',
                         day.isToday
-                          ? 'flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-white'
+                          ? 'flex h-5 w-5 items-center justify-center rounded-full bg-[#2583E9] text-white'
                           : day.isCurrentMonth
-                          ? 'text-slate-700'
-                          : 'text-slate-400'
+                          ? 'text-[#172B4D]'
+                          : 'text-[#98A2B3]'
                       )}
                     >
                       {day.date.getDate()}
@@ -801,7 +801,7 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
 
                     <div className="flex items-center gap-1">
                       {hasItems && (
-                        <span className="text-[10px] font-semibold text-blue-600 bg-blue-50 px-1.5 py-0.2 rounded-md">
+                        <span className="text-[10px] font-semibold text-[#2583E9] bg-[#EAF3FF] px-1.5 py-0.5 rounded-full">
                           {scheduledItems.length} bài
                         </span>
                       )}
@@ -809,7 +809,7 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
                         <button
                           type="button"
                           onClick={() => handleOpenAdd(day.dateKey)}
-                          className="opacity-0 group-hover/day:opacity-100 transition-opacity p-0.5 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+                          className="opacity-0 group-hover/day:opacity-100 transition-opacity p-0.5 rounded text-[#98A2B3] hover:text-[#2583E9] hover:bg-[#EAF3FF]"
                           title="Thêm bài viết vào ngày này"
                         >
                           <Plus className="h-3 w-3" />
@@ -829,10 +829,10 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
                           key={item.id}
                           onClick={() => handleOpenEdit(item)}
                           className={cn(
-                            'p-1.5 rounded-lg border text-[11px] leading-snug transition-all group relative cursor-pointer hover:shadow-xs',
+                            'p-1.5 rounded-[8px] border text-[11px] leading-snug transition-colors group relative cursor-pointer',
                             isCompleted
-                              ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
-                              : 'bg-white border-slate-200/80 text-slate-800 hover:border-blue-400'
+                              ? 'bg-[#ECFDF5] border-[#16A36A]/20 text-[#172B4D]'
+                              : 'bg-white border-[#E8EDF3] text-[#172B4D] hover:border-[#2583E9]'
                           )}
                           title="Bấm để chỉnh sửa chi tiết bài viết này"
                         >
@@ -840,22 +840,22 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
                             <div className="flex items-center gap-1 min-w-0">
                               {isPillar ? (
                                 <span title="Bài Trụ cột (Pillar)">
-                                  <Crown className="h-3 w-3 text-amber-500 shrink-0" />
+                                  <Crown className="h-3 w-3 text-[#E9A23B] shrink-0" />
                                 </span>
                               ) : (
-                                <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shrink-0" />
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#2583E9] shrink-0" />
                               )}
                               <p className="truncate font-medium">{item.keyword}</p>
                             </div>
-                            <Pencil className="h-2.5 w-2.5 text-slate-300 opacity-0 group-hover:opacity-100 shrink-0" />
+                            <Pencil className="h-2.5 w-2.5 text-[#98A2B3] opacity-0 group-hover:opacity-100 shrink-0" />
                           </div>
 
-                          <div className="flex items-center justify-between text-[9px] text-slate-400 mt-0.5">
+                          <div className="flex items-center justify-between text-[9px] text-[#98A2B3] mt-0.5">
                             <span className="truncate">{item.topic_cluster?.topic || 'Cluster'}</span>
                             {isCompleted ? (
-                              <span className="text-emerald-600 font-semibold">Đã có bài</span>
+                              <span className="text-[#16A36A] font-semibold">Đã có bài</span>
                             ) : (
-                              <span className="text-sky-600 font-mono">
+                              <span className="text-[#3895E8] font-mono">
                                 {item.scheduled_at ? item.scheduled_at.split('T')[1]?.slice(0, 5) : '09:00'}
                               </span>
                             )}
@@ -864,7 +864,7 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
                       );
                     })}
                     {scheduledItems.length > 3 && (
-                      <p className="text-[10px] text-center text-slate-400 font-medium">
+                      <p className="text-[10px] text-center text-[#98A2B3] font-medium">
                         +{scheduledItems.length - 3} bài khác...
                       </p>
                     )}
@@ -876,7 +876,7 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
                   <button
                     type="button"
                     onClick={() => handleOpenAdd(day.dateKey)}
-                    className="w-full mt-1 py-1 text-[10px] text-slate-400 hover:text-blue-600 hover:bg-blue-50/60 rounded-md transition-colors text-center"
+                    className="w-full mt-1 py-1 text-[10px] text-[#98A2B3] hover:text-[#2583E9] hover:bg-[#EAF3FF] rounded-[6px] transition-colors text-center"
                   >
                     + Thêm bài
                   </button>
@@ -889,13 +889,13 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
 
       {/* MODAL 1: CHỈNH SỬA BÀI VIẾT ĐÃ LÊN LỊCH */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md rounded-[16px] border-[#E8EDF3] bg-white">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-semibold text-slate-800">
-              <Pencil className="h-4 w-4 text-blue-600" />
+            <DialogTitle className="flex items-center gap-2 text-base font-semibold text-[#172B4D]">
+              <Pencil className="h-4 w-4 text-[#2583E9]" />
               Tùy Chỉnh Nội Dung Bài Viết Đã Lên Lịch
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[#667085]">
               Thay đổi từ khóa, ngày đăng, khung giờ hoặc cấp độ ưu tiên Silo.
             </DialogDescription>
           </DialogHeader>
@@ -903,73 +903,73 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
           {editingItem && (
             <div className="space-y-3.5 py-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Từ khóa bài viết</label>
+                <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Từ khóa bài viết</label>
                 <Input
                   value={editingItem.keyword}
                   onChange={(e) => setEditingItem({ ...editingItem, keyword: e.target.value })}
-                  className="h-9 text-xs"
+                  className="h-9 text-xs rounded-[9px]"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Cụm chủ đề Silo</label>
+                <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Cụm chủ đề Silo</label>
                 <Input
                   value={editingItem.topic}
                   onChange={(e) => setEditingItem({ ...editingItem, topic: e.target.value })}
-                  className="h-9 text-xs"
+                  className="h-9 text-xs rounded-[9px]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Ngày xuất bản</label>
+                  <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Ngày xuất bản</label>
                   <input
                     type="date"
                     value={editingItem.date}
                     onChange={(e) => setEditingItem({ ...editingItem, date: e.target.value })}
-                    className="h-9 w-full rounded-[5px] border border-[#9FD7F9] px-3 text-xs"
+                    className="h-9 w-full rounded-[9px] border border-[#E8EDF3] px-3 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Giờ viết bài AI</label>
+                  <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Giờ viết bài AI</label>
                   <input
                     type="time"
                     value={editWriteTimeText}
                     onChange={(e) => setEditWriteTimeText(e.target.value)}
-                    className="h-9 w-full rounded-[5px] border border-[#9FD7F9] px-3 text-xs"
+                    className="h-9 w-full rounded-[9px] border border-[#E8EDF3] px-3 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Giờ đăng bài</label>
+                  <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Giờ đăng bài</label>
                   <input
                     type="time"
                     value={editingItem.time}
                     onChange={(e) => setEditingItem({ ...editingItem, time: e.target.value })}
-                    className="h-9 w-full rounded-[5px] border border-[#9FD7F9] px-3 text-xs"
+                    className="h-9 w-full rounded-[9px] border border-[#E8EDF3] px-3 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-700">
+                <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-[#172B4D]">
                   <input
                     type="checkbox"
                     checked={editingItem.isPillar}
                     onChange={(e) => setEditingItem({ ...editingItem, isPillar: e.target.checked })}
-                    className="h-4 w-4 rounded border-slate-300 text-amber-500"
+                    className="h-4 w-4 rounded border-[#E8EDF3] text-[#E9A23B]"
                   />
                   <span className="flex items-center gap-1">
-                    <Crown className="h-3.5 w-3.5 text-amber-500" />
-                    Đặt làm bài <strong className="font-semibold text-slate-800">Trụ cột (Pillar)</strong>
+                    <Crown className="h-3.5 w-3.5 text-[#E9A23B]" />
+                    Đặt làm bài <strong className="font-semibold text-[#172B4D]">Trụ cột (Pillar)</strong>
                   </span>
                 </label>
 
                 <select
                   value={editingItem.status}
                   onChange={(e) => setEditingItem({ ...editingItem, status: e.target.value })}
-                  className="h-7 rounded-lg border border-slate-200 px-2 text-[11px] font-medium"
+                  className="h-7 rounded-[9px] border border-[#E8EDF3] px-2 text-[11px] font-medium text-[#172B4D]"
                 >
                   <option value="pending">Chờ sản xuất</option>
                   <option value="processing">Đang tạo AI</option>
@@ -985,16 +985,16 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
               variant="ghost"
               size="sm"
               onClick={handleUnschedule}
-              className="gap-1.5 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+              className="gap-1.5 text-xs rounded-[9px] text-[#E35D5B] hover:bg-[#FEF2F2] hover:text-[#E35D5B]"
             >
               <Trash2 className="h-3.5 w-3.5" /> Gỡ khỏi lịch
             </Button>
 
             <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setIsEditDialogOpen(false)} className="text-xs">
+              <Button type="button" variant="outline" size="sm" onClick={() => setIsEditDialogOpen(false)} className="text-xs rounded-[9px] border-[#E8EDF3] text-[#667085]">
                 Hủy
               </Button>
-              <Button type="button" size="sm" onClick={handleSaveEdit} className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">
+              <Button type="button" size="sm" onClick={handleSaveEdit} className="gap-1.5 bg-[#2583E9] hover:bg-[#1474D4] text-white text-xs font-semibold rounded-[9px]">
                 <Check className="h-3.5 w-3.5" /> Lưu thay đổi
               </Button>
             </div>
@@ -1004,91 +1004,91 @@ export function BulkProductionCalendar({ onStartFlowWithCampaign }: BulkProducti
 
       {/* MODAL 2: THÊM BÀI VIẾT VÀO NGÀY CỤ THỂ */}
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md rounded-[16px] border-[#E8EDF3] bg-white">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-semibold text-slate-800">
-              <Plus className="h-4 w-4 text-blue-600" />
+            <DialogTitle className="flex items-center gap-2 text-base font-semibold text-[#172B4D]">
+              <Plus className="h-4 w-4 text-[#2583E9]" />
               Thêm Bài Viết Vào Ngày {targetAddDate}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[#667085]">
               Nhập từ khóa và chọn cụm chủ đề Silo để xếp lịch đăng cho ngày này.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3.5 py-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Từ khóa bài viết</label>
+              <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Từ khóa bài viết</label>
               <Input
                 placeholder="VD: Chi phí nhổ răng khôn không đau 2026..."
                 value={newKeywordText}
                 onChange={(e) => setNewKeywordText(e.target.value)}
-                className="h-9 text-xs"
+                className="h-9 text-xs rounded-[9px]"
                 autoFocus
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Cụm chủ đề Silo</label>
+              <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Cụm chủ đề Silo</label>
               <Input
                 value={newTopicText}
                 onChange={(e) => setNewTopicText(e.target.value)}
-                className="h-9 text-xs"
+                className="h-9 text-xs rounded-[9px]"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Ngày xuất bản</label>
+                <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Ngày xuất bản</label>
                 <input
                   type="date"
                   value={targetAddDate}
                   onChange={(e) => setTargetAddDate(e.target.value)}
-                  className="h-9 w-full rounded-[5px] border border-[#9FD7F9] px-3 text-xs"
+                  className="h-9 w-full rounded-[9px] border border-[#E8EDF3] px-3 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Giờ viết bài AI</label>
+                <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Giờ viết bài AI</label>
                 <input
                   type="time"
                   value={newWriteTimeText}
                   onChange={(e) => setNewWriteTimeText(e.target.value)}
-                  className="h-9 w-full rounded-[5px] border border-[#9FD7F9] px-3 text-xs"
+                  className="h-9 w-full rounded-[9px] border border-[#E8EDF3] px-3 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Giờ đăng bài</label>
+                <label className="mb-1 block text-xs font-semibold text-[#172B4D]">Giờ đăng bài</label>
                 <input
                   type="time"
                   value={newTimeText}
                   onChange={(e) => setNewTimeText(e.target.value)}
-                  className="h-9 w-full rounded-[5px] border border-[#9FD7F9] px-3 text-xs"
+                  className="h-9 w-full rounded-[9px] border border-[#E8EDF3] px-3 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="pt-1">
-              <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-700">
+              <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-[#172B4D]">
                 <input
                   type="checkbox"
                   checked={newIsPillar}
                   onChange={(e) => setNewIsPillar(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-amber-500"
+                  className="h-4 w-4 rounded border-[#E8EDF3] text-[#E9A23B]"
                 />
                 <span className="flex items-center gap-1">
-                  <Crown className="h-3.5 w-3.5 text-amber-500" />
-                  Đặt làm bài <strong className="font-semibold text-slate-800">Trụ cột (Pillar)</strong>
+                  <Crown className="h-3.5 w-3.5 text-[#E9A23B]" />
+                  Đặt làm bài <strong className="font-semibold text-[#172B4D]">Trụ cột (Pillar)</strong>
                 </span>
               </label>
             </div>
           </div>
 
           <DialogFooter className="gap-2 sm:gap-0">
-            <Button type="button" variant="outline" size="sm" onClick={() => setIsAddDialogOpen(false)} className="text-xs">
+            <Button type="button" variant="outline" size="sm" onClick={() => setIsAddDialogOpen(false)} className="text-xs rounded-[9px] border-[#E8EDF3] text-[#667085]">
               Hủy
             </Button>
-            <Button type="button" size="sm" onClick={handleConfirmAdd} className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">
+            <Button type="button" size="sm" onClick={handleConfirmAdd} className="gap-1.5 bg-[#2583E9] hover:bg-[#1474D4] text-white text-xs font-semibold rounded-[9px]">
               <Check className="h-3.5 w-3.5" /> Thêm vào lịch
             </Button>
           </DialogFooter>

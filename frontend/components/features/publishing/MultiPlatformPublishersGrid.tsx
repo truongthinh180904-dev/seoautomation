@@ -126,13 +126,13 @@ const PLATFORM_STYLE: Record<
   PlatformKey,
   { icon: React.ComponentType<{ className?: string }>; bg: string; color: string }
 > = {
-  wordpress: { icon: Globe, bg: 'bg-[#CFEBFC]', color: 'text-[#0b5fa5]' },
-  wordpress_com: { icon: Globe, bg: 'bg-[#27A4F2]', color: 'text-white' },
-  ghost: { icon: Ghost, bg: 'bg-[#0f2537]', color: 'text-white' },
-  webflow: { icon: Layers, bg: 'bg-[#3EAEF4]', color: 'text-white' },
-  webhook: { icon: Webhook, bg: 'bg-[#CFEBFC]', color: 'text-[#0b5fa5]' },
-  shopify: { icon: ShoppingBag, bg: 'bg-emerald-600', color: 'text-white' },
-  haravan: { icon: Store, bg: 'bg-[#0b5fa5]', color: 'text-white' },
+  wordpress: { icon: Globe, bg: 'bg-[#EAF3FF]', color: 'text-[#2583E9]' },
+  wordpress_com: { icon: Globe, bg: 'bg-[#2583E9]', color: 'text-white' },
+  ghost: { icon: Ghost, bg: 'bg-[#172B4D]', color: 'text-white' },
+  webflow: { icon: Layers, bg: 'bg-[#3895E8]', color: 'text-white' },
+  webhook: { icon: Webhook, bg: 'bg-[#EAF3FF]', color: 'text-[#2583E9]' },
+  shopify: { icon: ShoppingBag, bg: 'bg-[#16A36A]', color: 'text-white' },
+  haravan: { icon: Store, bg: 'bg-[#1474D4]', color: 'text-white' },
 };
 
 interface FormState {
@@ -305,8 +305,8 @@ export function MultiPlatformPublishersGrid() {
 
   return (
     <div className="space-y-5">
-      {/* AuraSEO Azure Filter & Status Bar (5px radius, #0060AF deep accent) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[5px] border border-[#CFEBFC] bg-gradient-to-r from-[#CFEBFC]/40 via-[#f5faff] to-white px-4 py-3">
+      {/* Filter & Status Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[14px] border border-[#E8EDF3] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
@@ -321,10 +321,10 @@ export function MultiPlatformPublishersGrid() {
               type="button"
               onClick={() => setFilterGroup(tab.key)}
               className={cn(
-                'rounded-[5px] px-3 py-1 text-xs font-semibold transition-all cursor-pointer',
+                'rounded-[9px] px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
                 filterGroup === tab.key
-                  ? 'bg-[#0060AF] text-white shadow-2xs'
-                  : 'bg-white text-[#52718a] border border-[#d9ecfa] hover:border-[#6EC2F7] hover:text-[#0060AF]'
+                  ? 'bg-[#2583E9] text-white'
+                  : 'bg-[#F8FAFC] text-[#667085] border border-[#E8EDF3] hover:border-[#2583E9]/40 hover:text-[#2583E9]'
               )}
             >
               {tab.label}
@@ -332,13 +332,13 @@ export function MultiPlatformPublishersGrid() {
           ))}
         </div>
 
-        <div className="inline-flex items-center gap-2 text-xs font-bold text-[#0060AF]">
-          <Radio className="h-3.5 w-3.5 text-[#0060AF]" />
+        <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#2583E9]">
+          <Radio className="h-3.5 w-3.5 text-[#2583E9]" />
           <span>Đã kết nối: {connectedChannels.length} kênh</span>
         </div>
       </div>
 
-      {/* AuraSEO Distinctive Platform Cards (5px radius) */}
+      {/* Platform Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {filteredCatalog.map((item) => {
           const style = PLATFORM_STYLE[item.platform] ?? PLATFORM_STYLE.wordpress;
@@ -349,26 +349,18 @@ export function MultiPlatformPublishersGrid() {
             <div
               key={item.platform}
               className={cn(
-                'group relative flex flex-col justify-between overflow-hidden rounded-[5px] border bg-white p-5 transition-all hover:-translate-y-0.5 hover:shadow-md hover:shadow-[#0060AF]/10',
-                isConnected ? 'border-[#0060AF]' : 'border-[#d9ecfa] hover:border-[#6EC2F7]'
+                'group relative flex flex-col justify-between overflow-hidden rounded-[14px] border bg-white p-5 transition-all shadow-[0_1px_2px_rgba(16,24,40,0.03)]',
+                isConnected
+                  ? 'border-[#2583E9]/50'
+                  : 'border-[#E8EDF3] hover:border-[#2583E9]/40'
               )}
             >
-              {/* Top Signature Accent Bar */}
-              <div
-                className={cn(
-                  'absolute inset-x-0 top-0 h-1',
-                  isConnected
-                    ? 'bg-gradient-to-r from-[#0060AF] via-[#27A4F2] to-[#6EC2F7]'
-                    : 'bg-[#CFEBFC]'
-                )}
-              />
-
-              <div className="pt-1">
+              <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={cn(
-                        'flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] shadow-2xs',
+                        'flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]',
                         style.bg,
                         style.color
                       )}
@@ -376,8 +368,8 @@ export function MultiPlatformPublishersGrid() {
                       <IconComp className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-[#0060AF] truncate">{item.name}</h3>
-                      <span className="inline-block rounded-[5px] bg-[#eef7fe] px-1.5 py-0.5 text-[10px] font-semibold text-[#0060AF] mt-0.5">
+                      <h3 className="text-sm font-semibold text-[#172B4D] truncate">{item.name}</h3>
+                      <span className="inline-block rounded-full bg-[#F8FAFC] border border-[#E8EDF3] px-2 py-0.5 text-[10px] font-medium text-[#667085] mt-0.5">
                         {item.category}
                       </span>
                     </div>
@@ -385,15 +377,15 @@ export function MultiPlatformPublishersGrid() {
 
                   <span
                     className={cn(
-                      'inline-flex items-center gap-1 rounded-[5px] px-2.5 py-1 text-[11px] font-semibold shrink-0',
+                      'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shrink-0',
                       isConnected
-                        ? 'bg-[#CFEBFC] text-[#0060AF]'
-                        : 'bg-[#f5faff] text-[#627d98] border border-[#d9ecfa]'
+                        ? 'bg-[#ECFDF5] text-[#16A36A]'
+                        : 'bg-[#F8FAFC] text-[#667085] border border-[#E8EDF3]'
                     )}
                   >
                     {isConnected ? (
                       <>
-                        <CheckCircle2 className="h-3 w-3 text-[#0060AF]" />
+                        <CheckCircle2 className="h-3 w-3 text-[#16A36A]" />
                         <span>{item.connected_count} kênh</span>
                       </>
                     ) : (
@@ -402,20 +394,20 @@ export function MultiPlatformPublishersGrid() {
                   </span>
                 </div>
 
-                <p className="mt-3.5 text-xs leading-relaxed text-[#52718a] min-h-[38px]">
+                <p className="mt-3.5 text-xs leading-relaxed text-[#667085] min-h-[38px]">
                   {item.description}
                 </p>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-[#eef7fe] flex items-center justify-between gap-2">
+              <div className="mt-4 pt-3.5 border-t border-[#E8EDF3] flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => openConnectModal(item.platform)}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-[5px] px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer',
+                    'inline-flex items-center gap-1.5 rounded-[9px] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer',
                     isConnected
-                      ? 'bg-[#CFEBFC]/65 text-[#0060AF] hover:bg-[#CFEBFC]'
-                      : 'bg-[#0060AF] text-white hover:bg-[#005299] shadow-xs'
+                      ? 'bg-[#EAF3FF] text-[#2583E9] hover:bg-[#2583E9] hover:text-white'
+                      : 'bg-[#2583E9] text-white hover:bg-[#1474D4]'
                   )}
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -429,31 +421,31 @@ export function MultiPlatformPublishersGrid() {
 
       {/* Connected Channels Table */}
       {connectedChannels.length > 0 && (
-        <div className="rounded-2xl border border-[#9FD7F9] bg-white overflow-hidden shadow-2xs">
-          <div className="px-5 py-3.5 border-b border-[#CFEBFC] bg-[#f8fcff] flex items-center justify-between">
+        <div className="rounded-[14px] border border-[#E8EDF3] bg-white overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <div className="px-5 py-3.5 border-b border-[#E8EDF3] bg-[#F8FAFC] flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-[#0f2537]">
+              <h3 className="text-sm font-semibold text-[#172B4D]">
                 Các kênh đã kết nối ({connectedChannels.length})
               </h3>
-              <p className="text-xs text-[#52718a]">
+              <p className="text-xs text-[#667085]">
                 Sẵn sàng xuất bản 1-click từ Kho nội dung và Trợ lý AI Aura.
               </p>
             </div>
           </div>
 
-          <div className="divide-y divide-[#eef7fe]">
+          <div className="divide-y divide-[#E8EDF3]">
             {connectedChannels.map((ch) => {
               const style = PLATFORM_STYLE[ch.platform] ?? PLATFORM_STYLE.wordpress;
               const IconComp = style.icon;
               return (
                 <div
                   key={ch.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 hover:bg-[#f8fcff] transition-colors"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 hover:bg-[#F8FAFC] transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={cn(
-                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]',
                         style.bg,
                         style.color
                       )}
@@ -462,25 +454,25 @@ export function MultiPlatformPublishersGrid() {
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <p className="text-xs font-bold text-[#0f2537] truncate">{ch.name}</p>
-                        <span className="rounded-full bg-[#CFEBFC]/70 px-2 py-0.5 text-[10px] font-semibold text-[#0b5fa5] uppercase">
+                        <p className="text-xs font-semibold text-[#172B4D] truncate">{ch.name}</p>
+                        <span className="rounded-full bg-[#EAF3FF] px-2 py-0.5 text-[10px] font-semibold text-[#2583E9] uppercase">
                           {ch.platform}
                         </span>
                         {ch.connection_status === 'connected' ? (
-                          <span className="text-[10px] font-semibold text-emerald-600">
+                          <span className="text-[10px] font-semibold text-[#16A36A]">
                             ● Hoạt động
                           </span>
                         ) : ch.connection_status === 'error' ? (
-                          <span className="text-[10px] font-semibold text-rose-600 flex items-center gap-0.5">
+                          <span className="text-[10px] font-semibold text-[#E35D5B] flex items-center gap-0.5">
                             <AlertCircle className="h-3 w-3" /> Lỗi kết nối
                           </span>
                         ) : (
-                          <span className="text-[10px] font-medium text-[#627d98]">
+                          <span className="text-[10px] font-medium text-[#98A2B3]">
                             ● Chưa kiểm tra
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-[#52718a] truncate mt-0.5">
+                      <p className="text-[11px] text-[#667085] truncate mt-0.5">
                         {ch.site_url || 'Chưa đặt URL'}
                         {ch.last_error ? ` — ${ch.last_error}` : ''}
                       </p>
@@ -493,12 +485,12 @@ export function MultiPlatformPublishersGrid() {
                       size="sm"
                       onClick={() => testMutation.mutate(ch.id)}
                       disabled={testingId === ch.id}
-                      className="h-8 rounded-lg border-[#9FD7F9] text-xs text-[#0b5fa5] hover:bg-[#CFEBFC]/40"
+                      className="h-8 rounded-[9px] border-[#E8EDF3] text-xs text-[#2583E9] hover:bg-[#EAF3FF]"
                     >
                       {testingId === ch.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
                       ) : (
-                        <PlugZap className="h-3.5 w-3.5 mr-1 text-[#27A4F2]" />
+                        <PlugZap className="h-3.5 w-3.5 mr-1 text-[#2583E9]" />
                       )}
                       Kiểm tra
                     </Button>
@@ -506,7 +498,7 @@ export function MultiPlatformPublishersGrid() {
                       variant="ghost"
                       size="sm"
                       onClick={() => deleteMutation.mutate(ch.id)}
-                      className="h-8 rounded-lg text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                      className="h-8 rounded-[9px] text-xs text-[#E35D5B] hover:text-[#E35D5B] hover:bg-[#FEF2F2]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -525,12 +517,12 @@ export function MultiPlatformPublishersGrid() {
           if (!open) setSelectedPlatform(null);
         }}
       >
-        <DialogContent className="sm:max-w-lg rounded-2xl border-[#9FD7F9]">
+        <DialogContent className="sm:max-w-lg rounded-[16px] border-[#E8EDF3] bg-white">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-[#0f2537]">
+            <DialogTitle className="text-base font-semibold text-[#172B4D]">
               Kết nối {activePlatformMeta?.name}
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#52718a]">
+            <DialogDescription className="text-xs text-[#667085]">
               {activePlatformMeta?.description} Mọi khóa API đều được mã hóa AES-256 an toàn.
             </DialogDescription>
           </DialogHeader>
@@ -544,7 +536,7 @@ export function MultiPlatformPublishersGrid() {
               className="space-y-3.5 py-2"
             >
               <div>
-                <label className="block text-xs font-semibold text-[#0f2537] mb-1">
+                <label className="block text-xs font-semibold text-[#172B4D] mb-1">
                   Tên gợi nhớ kênh *
                 </label>
                 <Input
@@ -552,11 +544,12 @@ export function MultiPlatformPublishersGrid() {
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="VD: Blog chính công ty"
+                  className="rounded-[9px]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0f2537] mb-1">
+                <label className="block text-xs font-semibold text-[#172B4D] mb-1">
                   {selectedPlatform === 'webhook'
                     ? 'Webhook Endpoint URL *'
                     : selectedPlatform === 'shopify'
@@ -576,13 +569,14 @@ export function MultiPlatformPublishersGrid() {
                         ? 'my-store.myshopify.com'
                         : 'https://yourwebsite.com'
                   }
+                  className="rounded-[9px]"
                 />
               </div>
 
               {selectedPlatform === 'wordpress' && (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-[#0f2537] mb-1">
+                    <label className="block text-xs font-semibold text-[#172B4D] mb-1">
                       Username WordPress *
                     </label>
                     <Input
@@ -590,10 +584,11 @@ export function MultiPlatformPublishersGrid() {
                       value={form.username}
                       onChange={(e) => setForm({ ...form, username: e.target.value })}
                       placeholder="admin"
+                      className="rounded-[9px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#0f2537] mb-1">
+                    <label className="block text-xs font-semibold text-[#172B4D] mb-1">
                       Application Password *
                     </label>
                     <Input
@@ -602,6 +597,7 @@ export function MultiPlatformPublishersGrid() {
                       value={form.app_password}
                       onChange={(e) => setForm({ ...form, app_password: e.target.value })}
                       placeholder="xxxx xxxx xxxx xxxx"
+                      className="rounded-[9px]"
                     />
                   </div>
                 </>
@@ -611,7 +607,7 @@ export function MultiPlatformPublishersGrid() {
                 selectedPlatform === 'shopify' ||
                 selectedPlatform === 'haravan') && (
                 <div>
-                  <label className="block text-xs font-semibold text-[#0f2537] mb-1">
+                  <label className="block text-xs font-semibold text-[#172B4D] mb-1">
                     {selectedPlatform === 'wordpress_com'
                       ? 'OAuth2 Access Token *'
                       : selectedPlatform === 'shopify'
@@ -624,13 +620,14 @@ export function MultiPlatformPublishersGrid() {
                     value={form.access_token}
                     onChange={(e) => setForm({ ...form, access_token: e.target.value })}
                     placeholder="shpat_... / Bearer token"
+                    className="rounded-[9px]"
                   />
                 </div>
               )}
 
               {(selectedPlatform === 'shopify' || selectedPlatform === 'haravan') && (
                 <div>
-                  <label className="block text-xs font-semibold text-[#0f2537] mb-1">
+                  <label className="block text-xs font-semibold text-[#172B4D] mb-1">
                     Blog ID *
                   </label>
                   <Input
@@ -642,13 +639,14 @@ export function MultiPlatformPublishersGrid() {
                         ? 'gid://shopify/Blog/123456 hoặc 123456'
                         : 'VD: 1000123456'
                     }
+                    className="rounded-[9px]"
                   />
                 </div>
               )}
 
               {selectedPlatform === 'ghost' && (
                 <div>
-                  <label className="block text-xs font-semibold text-[#0f2537] mb-1">
+                  <label className="block text-xs font-semibold text-[#172B4D] mb-1">
                     Ghost Admin API Key (định dạng id:secret) *
                   </label>
                   <Input
@@ -657,6 +655,7 @@ export function MultiPlatformPublishersGrid() {
                     value={form.admin_api_key}
                     onChange={(e) => setForm({ ...form, admin_api_key: e.target.value })}
                     placeholder="64f1a...:9a8b7c6d..."
+                    className="rounded-[9px]"
                   />
                 </div>
               )}
@@ -664,7 +663,7 @@ export function MultiPlatformPublishersGrid() {
               {selectedPlatform === 'webflow' && (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-[#0f2537] mb-1">
+                    <label className="block text-xs font-semibold text-[#172B4D] mb-1">
                       Webflow API Token *
                     </label>
                     <Input
@@ -673,10 +672,11 @@ export function MultiPlatformPublishersGrid() {
                       value={form.api_token}
                       onChange={(e) => setForm({ ...form, api_token: e.target.value })}
                       placeholder="Webflow Data API v2 token"
+                      className="rounded-[9px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#0f2537] mb-1">
+                    <label className="block text-xs font-semibold text-[#172B4D] mb-1">
                       CMS Collection ID *
                     </label>
                     <Input
@@ -684,6 +684,7 @@ export function MultiPlatformPublishersGrid() {
                       value={form.collection_id}
                       onChange={(e) => setForm({ ...form, collection_id: e.target.value })}
                       placeholder="VD: 65a1b2c3d4e5f6..."
+                      className="rounded-[9px]"
                     />
                   </div>
                 </>
@@ -692,7 +693,7 @@ export function MultiPlatformPublishersGrid() {
               {selectedPlatform === 'webhook' && (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-[#0f2537] mb-1">
+                    <label className="block text-xs font-semibold text-[#172B4D] mb-1">
                       Bearer API Token (tùy chọn)
                     </label>
                     <Input
@@ -700,10 +701,11 @@ export function MultiPlatformPublishersGrid() {
                       value={form.api_token}
                       onChange={(e) => setForm({ ...form, api_token: e.target.value })}
                       placeholder="Gửi kèm header Authorization: Bearer ..."
+                      className="rounded-[9px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#0f2537] mb-1">
+                    <label className="block text-xs font-semibold text-[#172B4D] mb-1">
                       Webhook Signing Secret (tùy chọn)
                     </label>
                     <Input
@@ -711,13 +713,14 @@ export function MultiPlatformPublishersGrid() {
                       value={form.webhook_secret}
                       onChange={(e) => setForm({ ...form, webhook_secret: e.target.value })}
                       placeholder="Ký HMAC-SHA256 trong header X-AuraSEO-Signature"
+                      className="rounded-[9px]"
                     />
                   </div>
                 </>
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-[#0f2537] mb-1">
+                <label className="block text-xs font-semibold text-[#172B4D] mb-1">
                   Trạng thái mặc định khi xuất bản
                 </label>
                 <div className="flex items-center gap-2">
@@ -727,10 +730,10 @@ export function MultiPlatformPublishersGrid() {
                       type="button"
                       onClick={() => setForm({ ...form, default_status: st })}
                       className={cn(
-                        'rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors',
+                        'rounded-[9px] border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors',
                         form.default_status === st
-                          ? 'border-[#27A4F2] bg-[#27A4F2] text-white'
-                          : 'border-[#d9ecfa] bg-white text-[#52718a] hover:bg-[#CFEBFC]/35'
+                          ? 'border-[#2583E9] bg-[#2583E9] text-white'
+                          : 'border-[#E8EDF3] bg-white text-[#667085] hover:bg-[#EAF3FF] hover:text-[#2583E9]'
                       )}
                     >
                       {st === 'draft' ? 'Lưu bản nháp (Draft)' : 'Xuất bản ngay (Publish)'}
@@ -744,19 +747,19 @@ export function MultiPlatformPublishersGrid() {
                   type="button"
                   variant="outline"
                   onClick={() => setSelectedPlatform(null)}
-                  className="rounded-xl border-[#d9ecfa] text-xs"
+                  className="rounded-[9px] border-[#E8EDF3] text-xs text-[#667085]"
                 >
                   Hủy
                 </Button>
                 <Button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="rounded-xl bg-[#27A4F2] hover:bg-[#3EAEF4] text-xs font-semibold text-white"
+                  className="rounded-[9px] bg-[#2583E9] hover:bg-[#1474D4] text-xs font-semibold text-white"
                 >
                   {createMutation.isPending && (
                     <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
                   )}
-                  Lưu & Kiểm tra kết nối
+                  Lưu &amp; Kiểm tra kết nối
                 </Button>
               </DialogFooter>
             </form>

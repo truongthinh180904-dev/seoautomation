@@ -83,18 +83,18 @@ export default function MultiChannelPage() {
   const articles = articlesQuery.data ?? [];
 
   return (
-    <div className="space-y-5 font-sans">
+    <div className="space-y-6 font-sans">
       {/* Compact Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-[5px] border border-[#CFEBFC] shadow-2xs">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] bg-[#CFEBFC] text-[#0060AF]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-6 rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#EAF3FF] text-[#2583E9]">
             <Send className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-[#0060AF]">
+            <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-[#172B4D]">
               Xuất bản đa kênh
             </h1>
-            <p className="text-xs text-[#52718a] mt-0.5">
+            <p className="text-xs text-[#667085] mt-0.5">
               Kết nối &amp; đẩy bài viết SEO 1-click lên 7 nền tảng: WordPress, WordPress.com, Ghost, Webflow, Shopify, Haravan và Webhook tùy chỉnh.
             </p>
           </div>
@@ -103,17 +103,17 @@ export default function MultiChannelPage() {
 
       {/* Clean 2-Tab Hub */}
       <Tabs defaultValue="channels" className="w-full">
-        <TabsList className="bg-[#eef7fe] border border-[#CFEBFC] p-1 rounded-[5px] w-fit">
+        <TabsList className="bg-[#F8FAFC] border border-[#E8EDF3] p-1 rounded-[10px] w-fit">
           <TabsTrigger
             value="channels"
-            className="rounded-[5px] text-xs font-semibold data-[state=active]:bg-[#0060AF] data-[state=active]:text-white"
+            className="rounded-[8px] text-xs font-semibold text-[#667085] data-[state=active]:bg-[#2583E9] data-[state=active]:text-white"
           >
             <Globe className="h-3.5 w-3.5 mr-1.5" />
             7 Nền tảng kết nối
           </TabsTrigger>
           <TabsTrigger
             value="quick-publish"
-            className="rounded-[5px] text-xs font-semibold data-[state=active]:bg-[#0060AF] data-[state=active]:text-white"
+            className="rounded-[8px] text-xs font-semibold text-[#667085] data-[state=active]:bg-[#2583E9] data-[state=active]:text-white"
           >
             <FileText className="h-3.5 w-3.5 mr-1.5" />
             Xuất bản bài viết ngay ({channels.length} kênh)
@@ -125,19 +125,19 @@ export default function MultiChannelPage() {
         </TabsContent>
 
         <TabsContent value="quick-publish" className="mt-4">
-          <div className="max-w-2xl rounded-[5px] border border-[#CFEBFC] bg-white p-5 shadow-2xs space-y-4">
+          <div className="max-w-2xl rounded-[14px] border border-[#E8EDF3] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-4">
             <div>
-              <h2 className="text-sm font-bold text-[#0060AF]">
+              <h2 className="text-sm font-semibold text-[#172B4D]">
                 Đẩy bài viết lên kênh bất kỳ (1-Click)
               </h2>
-              <p className="text-xs text-[#52718a] mt-0.5">
+              <p className="text-xs text-[#667085] mt-0.5">
                 Chọn bài viết đã soạn và kênh đích đã kết nối để xuất bản trực tiếp qua API.
               </p>
             </div>
 
             {channels.length === 0 ? (
-              <div className="rounded-[5px] border border-dashed border-[#9FD7F9] bg-[#f5faff] p-5 text-center text-xs text-[#52718a]">
-                Chưa có kênh nào được kết nối. Hãy sang tab <strong>7 Nền tảng kết nối</strong> để thiết lập kênh đầu tiên.
+              <div className="rounded-[12px] border border-dashed border-[#E8EDF3] bg-[#F8FAFC] p-6 text-center text-xs text-[#667085]">
+                Chưa có kênh nào được kết nối. Hãy sang tab <strong className="text-[#172B4D]">7 Nền tảng kết nối</strong> để thiết lập kênh đầu tiên.
               </div>
             ) : (
               <form
@@ -152,14 +152,14 @@ export default function MultiChannelPage() {
                 className="space-y-4"
               >
                 <div>
-                  <label className="block text-xs font-semibold text-[#0f2537] mb-1.5">
+                  <label className="block text-xs font-semibold text-[#172B4D] mb-1.5">
                     Chọn bài viết *
                   </label>
                   <select
                     required
                     value={selectedArticleId}
                     onChange={(e) => setSelectedArticleId(e.target.value)}
-                    className="h-9 w-full rounded-[5px] border border-[#9FD7F9] bg-white px-3 text-xs text-[#0f2537] outline-none"
+                    className="h-9 w-full rounded-[9px] border border-[#E8EDF3] bg-white px-3 text-xs text-[#172B4D] outline-none focus:border-[#2583E9] focus:ring-2 focus:ring-[#2583E9]/15"
                   >
                     <option value="">-- Chọn bài viết từ Kho nội dung --</option>
                     {articles.map((art) => (
@@ -171,14 +171,14 @@ export default function MultiChannelPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#0f2537] mb-1.5">
+                  <label className="block text-xs font-semibold text-[#172B4D] mb-1.5">
                     Chọn kênh xuất bản đích *
                   </label>
                   <select
                     required
                     value={selectedChannelId}
                     onChange={(e) => setSelectedChannelId(e.target.value)}
-                    className="h-9 w-full rounded-[5px] border border-[#9FD7F9] bg-white px-3 text-xs text-[#0f2537] outline-none"
+                    className="h-9 w-full rounded-[9px] border border-[#E8EDF3] bg-white px-3 text-xs text-[#172B4D] outline-none focus:border-[#2583E9] focus:ring-2 focus:ring-[#2583E9]/15"
                   >
                     <option value="">-- Chọn kênh đã kết nối --</option>
                     {channels.map((ch) => (
@@ -190,7 +190,7 @@ export default function MultiChannelPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#0f2537] mb-1.5">
+                  <label className="block text-xs font-semibold text-[#172B4D] mb-1.5">
                     Trạng thái đăng
                   </label>
                   <div className="flex items-center gap-2">
@@ -200,10 +200,10 @@ export default function MultiChannelPage() {
                         type="button"
                         onClick={() => setPublishStatus(st)}
                         className={cn(
-                          'rounded-[5px] border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors',
+                          'rounded-[9px] border px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors',
                           publishStatus === st
-                            ? 'border-[#0060AF] bg-[#0060AF] text-white'
-                            : 'border-[#d9ecfa] bg-white text-[#52718a] hover:bg-[#CFEBFC]/35'
+                            ? 'border-[#2583E9] bg-[#2583E9] text-white'
+                            : 'border-[#E8EDF3] bg-white text-[#667085] hover:bg-[#EAF3FF] hover:text-[#2583E9]'
                         )}
                       >
                         {st === 'publish' ? 'Xuất bản công khai ngay' : 'Lưu bản nháp (Draft)'}
@@ -215,7 +215,7 @@ export default function MultiChannelPage() {
                 <Button
                   type="submit"
                   disabled={publishMutation.isPending}
-                  className="bg-[#0060AF] hover:bg-[#005299] text-white rounded-[5px] text-xs font-semibold"
+                  className="bg-[#2583E9] hover:bg-[#1474D4] text-white rounded-[9px] text-xs font-semibold"
                 >
                   {publishMutation.isPending ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
@@ -226,16 +226,16 @@ export default function MultiChannelPage() {
                 </Button>
 
                 {lastPublishedUrl && (
-                  <div className="flex items-center justify-between gap-2 rounded-[5px] border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
+                  <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[#16A36A]/20 bg-[#ECFDF5] px-3.5 py-2.5 text-xs text-[#16A36A]">
                     <span className="flex items-center gap-1.5 font-semibold truncate">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <CheckCircle2 className="h-4 w-4 text-[#16A36A] shrink-0" />
                       Đã xuất bản thành công!
                     </span>
                     <a
                       href={lastPublishedUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-bold text-[#0060AF] hover:underline shrink-0"
+                      className="inline-flex items-center gap-1 font-semibold text-[#2583E9] hover:underline shrink-0"
                     >
                       <span>Xem bài</span>
                       <ExternalLink className="h-3.5 w-3.5" />

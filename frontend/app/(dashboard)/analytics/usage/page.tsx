@@ -18,27 +18,29 @@ function ProgressCard({
   const isWarning = percent >= 80;
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-slate-400">{title}</p>
-          <p className="mt-2 text-3xl font-black text-slate-900">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#98A2B3]">{title}</p>
+          <p className="mt-2 text-2xl font-bold text-[#172B4D]">
             {suffix === '$' ? `$${used.toFixed(4)}` : used}
-            <span className="text-base font-bold text-slate-400">
+            <span className="text-sm font-medium text-[#98A2B3]">
               {' / '}
               {limit === null ? 'unlimited' : suffix === '$' ? `$${limit.toFixed(2)}` : limit}
             </span>
           </p>
         </div>
-        {isWarning ? <AlertTriangle className="h-6 w-6 text-amber-500" /> : <FileText className="h-6 w-6 text-blue-600" />}
+        <div className={`flex h-10 w-10 items-center justify-center rounded-[10px] ${isWarning ? 'bg-[#FEF6E7] text-[#E9A23B]' : 'bg-[#EAF3FF] text-[#2583E9]'}`}>
+          {isWarning ? <AlertTriangle className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
+        </div>
       </div>
-      <div className="mt-5 h-3 rounded-full bg-slate-100">
+      <div className="mt-4 h-2.5 rounded-full bg-[#F1F5F9]">
         <div
-          className={`h-3 rounded-full ${isWarning ? 'bg-amber-500' : 'bg-blue-600'}`}
+          className={`h-2.5 rounded-full transition-all ${isWarning ? 'bg-[#E9A23B]' : 'bg-[#2583E9]'}`}
           style={{ width: `${limit === null ? 0 : percent}%` }}
         />
       </div>
-      <p className="mt-2 text-sm font-medium text-slate-500">{limit === null ? 'Không giới hạn trong plan hiện tại' : `${percent}% đã dùng tháng này`}</p>
+      <p className="mt-2 text-xs font-medium text-[#667085]">{limit === null ? 'Không giới hạn trong plan hiện tại' : `${percent}% đã dùng tháng này`}</p>
     </div>
   );
 }
@@ -50,13 +52,13 @@ export default function UsageAnalyticsPage() {
   if (isLoading) {
     return (
       <div className="flex h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        <Loader2 className="h-8 w-8 animate-spin text-[#2583E9]" />
       </div>
     );
   }
 
   if (!usage) {
-    return <div className="rounded-2xl bg-white p-6 text-slate-600">Không tải được usage analytics.</div>;
+    return <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-6 text-sm text-[#667085] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">Không tải được usage analytics.</div>;
   }
 
   const jobCosts = Object.entries(usage.cost_by_job_type);
@@ -64,18 +66,18 @@ export default function UsageAnalyticsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">AI Cost & Quota</h1>
-        <p className="mt-1 text-slate-500">Theo dõi số bài và chi phí AI theo billing cycle hiện tại.</p>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#172B4D]">AI Cost & Quota</h1>
+        <p className="mt-1 text-sm text-[#667085]">Theo dõi số bài và chi phí AI theo billing cycle hiện tại.</p>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600">
+      <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#ECFDF5] text-[#16A36A]">
             <WalletCards className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Current plan</p>
-            <p className="text-xl font-black capitalize text-slate-900">{usage.subscription.plan.name}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#98A2B3]">Current plan</p>
+            <p className="text-lg font-bold capitalize text-[#172B4D]">{usage.subscription.plan.name}</p>
           </div>
         </div>
       </div>
@@ -94,16 +96,16 @@ export default function UsageAnalyticsPage() {
         />
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-black text-slate-900">Cost by job type</h2>
-        <div className="mt-4 space-y-3">
+      <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+        <h2 className="text-[15px] font-semibold text-[#172B4D]">Cost by job type</h2>
+        <div className="mt-4 space-y-2.5">
           {jobCosts.length === 0 ? (
-            <p className="text-sm text-slate-500">Chưa có AI usage log trong tháng này.</p>
+            <p className="text-sm text-[#667085]">Chưa có AI usage log trong tháng này.</p>
           ) : (
             jobCosts.map(([jobType, cost]) => (
-              <div key={jobType} className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
-                <span className="font-bold text-slate-700">{jobType}</span>
-                <span className="font-black text-slate-900">${cost.toFixed(6)}</span>
+              <div key={jobType} className="flex items-center justify-between rounded-[10px] border border-[#E8EDF3] bg-[#F8FAFC] px-4 py-3">
+                <span className="text-sm font-medium text-[#172B4D]">{jobType}</span>
+                <span className="text-sm font-semibold text-[#2583E9] tabular-nums">${cost.toFixed(6)}</span>
               </div>
             ))
           )}

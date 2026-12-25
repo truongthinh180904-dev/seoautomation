@@ -71,13 +71,13 @@ export function QuickOnboardingScannerModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] sm:max-w-2xl rounded-2xl p-6 max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[95vw] sm:max-w-2xl rounded-[16px] border-[#E8EDF3] bg-white p-6 max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-lg">
-            <Sparkles className="h-5 w-5 text-blue-600" />
+          <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-[#172B4D]">
+            <Sparkles className="h-5 w-5 text-[#2583E9]" />
             Thiết lập nhanh &amp; Quét Website Doanh nghiệp
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-xs text-[#667085]">
             Nhập ngắn gọn thông tin doanh nghiệp và link web — hệ thống sẽ tự động quét trang chủ, giới thiệu, dịch vụ &amp; sitemap để tạo Hồ sơ Thương hiệu (Skill) và danh sách link nội bộ.
           </DialogDescription>
         </DialogHeader>
@@ -85,62 +85,64 @@ export function QuickOnboardingScannerModal({
         <div className="space-y-4 py-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-700">1. Đường dẫn Website *</label>
+              <label className="text-xs font-semibold text-[#172B4D]">1. Đường dẫn Website *</label>
               <div className="relative">
-                <Globe className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
+                <Globe className="h-4 w-4 text-[#98A2B3] absolute left-3 top-2.5" />
                 <Input
                   placeholder="https://tencongty.vn"
                   value={websiteUrl}
                   onChange={(e) => setWebsiteUrl(e.target.value)}
-                  className="pl-9"
+                  className="pl-9 rounded-[9px]"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-700">2. Tên Doanh nghiệp / Thương hiệu</label>
+              <label className="text-xs font-semibold text-[#172B4D]">2. Tên Doanh nghiệp / Thương hiệu</label>
               <div className="relative">
-                <Building2 className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
+                <Building2 className="h-4 w-4 text-[#98A2B3] absolute left-3 top-2.5" />
                 <Input
                   placeholder="Để trống để AI tự nhận diện"
                   value={brandName}
                   onChange={(e) => setBrandName(e.target.value)}
-                  className="pl-9"
+                  className="pl-9 rounded-[9px]"
                 />
               </div>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-700">3. Sản phẩm / Dịch vụ chủ lực (ngắn gọn, cách nhau bằng dấu phẩy)</label>
+            <label className="text-xs font-semibold text-[#172B4D]">3. Sản phẩm / Dịch vụ chủ lực (ngắn gọn, cách nhau bằng dấu phẩy)</label>
             <Input
               placeholder="VD: Bọc răng sứ, Trồng răng Implant, Niềng răng Invisalign"
               value={mainProducts}
               onChange={(e) => setMainProducts(e.target.value)}
+              className="rounded-[9px]"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-700">4. Mục tiêu nội dung SEO</label>
+            <label className="text-xs font-semibold text-[#172B4D]">4. Mục tiêu nội dung SEO</label>
             <Input
               placeholder="VD: Thu hút khách hàng tìm dịch vụ tại TP.HCM và đặt lịch tư vấn"
               value={contentGoal}
               onChange={(e) => setContentGoal(e.target.value)}
+              className="rounded-[9px]"
             />
           </div>
 
           {scanResult && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
+            <div className="rounded-[12px] border border-[#16A36A]/20 bg-[#ECFDF5] p-4 space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-2 text-emerald-800 font-semibold text-sm">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                <div className="flex items-center gap-2 text-[#16A36A] font-semibold text-sm">
+                  <CheckCircle2 className="h-4 w-4 text-[#16A36A]" />
                   Kết quả quét: {scanResult.profile_draft.brand_name || 'Doanh nghiệp'}
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="secondary" className="bg-white text-slate-700">
+                  <Badge variant="secondary" className="rounded-full bg-white text-[#172B4D] border border-[#E8EDF3]">
                     {scanResult.scanned_pages.length} trang đã quét
                   </Badge>
-                  <Badge variant="secondary" className="bg-blue-100 text-blue-700">
+                  <Badge variant="secondary" className="rounded-full bg-[#EAF3FF] text-[#2583E9]">
                     <Link2 className="h-3 w-3 mr-1" />
                     {scanResult.internal_urls.length} URL Internal Link
                   </Badge>
@@ -148,7 +150,7 @@ export function QuickOnboardingScannerModal({
               </div>
 
               {scanResult.profile_draft.tagline && (
-                <p className="text-xs text-slate-700">
+                <p className="text-xs text-[#172B4D]">
                   <span className="font-semibold">Mô tả:</span> {String(scanResult.profile_draft.tagline)}
                 </p>
               )}
@@ -156,10 +158,10 @@ export function QuickOnboardingScannerModal({
               {Array.isArray(scanResult.profile_draft.unique_selling_points) &&
                 scanResult.profile_draft.unique_selling_points.length > 0 && (
                   <div className="space-y-1">
-                    <p className="text-xs font-semibold text-slate-700">Điểm mạnh / USP nhận diện được:</p>
+                    <p className="text-xs font-semibold text-[#172B4D]">Điểm mạnh / USP nhận diện được:</p>
                     <div className="flex flex-wrap gap-1.5">
                       {scanResult.profile_draft.unique_selling_points.slice(0, 5).map((usp, idx) => (
-                        <Badge key={idx} variant="outline" className="bg-white text-[11px]">
+                        <Badge key={idx} variant="outline" className="rounded-full bg-white border-[#E8EDF3] text-[#172B4D] text-[11px]">
                           {String(usp)}
                         </Badge>
                       ))}
@@ -176,11 +178,12 @@ export function QuickOnboardingScannerModal({
             variant="outline"
             disabled={scanMutation.isPending}
             onClick={() => handleScan(false)}
+            className="rounded-[9px] border-[#E8EDF3] text-[#172B4D]"
           >
             {scanMutation.isPending ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
             ) : (
-              <Globe className="h-4 w-4 mr-2" />
+              <Globe className="h-4 w-4 mr-2 text-[#2583E9]" />
             )}
             Quét &amp; Xem trước
           </Button>
@@ -188,7 +191,7 @@ export function QuickOnboardingScannerModal({
             type="button"
             disabled={scanMutation.isPending}
             onClick={() => handleScan(true)}
-            className="bg-blue-600 hover:bg-blue-700 text-white"
+            className="rounded-[9px] bg-[#2583E9] hover:bg-[#1474D4] text-white"
           >
             {scanMutation.isPending ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />

@@ -28,31 +28,31 @@ export default function KeywordBulkActions({
   if (selectedIds.length === 0) return null;
 
   return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900/95 backdrop-blur-md text-white px-5 py-3.5 rounded-2xl shadow-2xl flex flex-wrap items-center gap-3 border border-slate-700/80 z-50 animate-in slide-in-from-bottom-6 duration-300">
+    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#172B4D] text-white px-5 py-3 rounded-[14px] shadow-[0_8px_24px_rgba(23,43,77,0.18)] flex flex-wrap items-center gap-3 border border-[#243B61] z-50 animate-in slide-in-from-bottom-6 duration-300">
       <div className="flex items-center gap-2.5 pr-2">
-        <span className="flex items-center justify-center bg-blue-600 text-white font-bold px-2 py-0.5 rounded-full text-xs min-w-[22px]">
+        <span className="flex items-center justify-center bg-[#2583E9] text-white font-semibold px-2.5 py-0.5 rounded-full text-xs min-w-[24px]">
           {selectedIds.length}
         </span>
-        <span className="text-xs font-semibold text-slate-200">từ khóa đã chọn</span>
+        <span className="text-xs font-medium text-white/90">từ khóa đã chọn</span>
         <button
           onClick={onClearSelection}
-          className="text-slate-400 hover:text-white transition-colors p-1"
+          className="text-white/60 hover:text-white transition-colors p-1 rounded-[8px] hover:bg-white/10"
           title="Bỏ chọn"
         >
           <X className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      <div className="hidden sm:block w-px h-5 bg-slate-700" />
+      <div className="hidden sm:block w-px h-5 bg-white/15" />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         <Button
           size="sm"
           variant="ghost"
           onClick={onAssignCampaign}
-          className="h-8 text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 rounded-xl"
+          className="h-8 text-xs font-medium text-white/90 hover:text-white hover:bg-white/10 rounded-[9px]"
         >
-          <Target className="w-3.5 h-3.5 mr-1.5 text-blue-400" />
+          <Target className="w-3.5 h-3.5 mr-1.5 text-[#3895E8]" />
           Gán Chiến dịch
         </Button>
 
@@ -60,9 +60,9 @@ export default function KeywordBulkActions({
           size="sm"
           variant="ghost"
           onClick={onAssignCluster}
-          className="h-8 text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 rounded-xl"
+          className="h-8 text-xs font-medium text-white/90 hover:text-white hover:bg-white/10 rounded-[9px]"
         >
-          <Network className="w-3.5 h-3.5 mr-1.5 text-purple-400" />
+          <Network className="w-3.5 h-3.5 mr-1.5 text-[#3895E8]" />
           Gán Cụm chủ đề
         </Button>
 
@@ -70,16 +70,16 @@ export default function KeywordBulkActions({
           size="sm"
           variant="ghost"
           onClick={onSchedule}
-          className="h-8 text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 rounded-xl"
+          className="h-8 text-xs font-medium text-white/90 hover:text-white hover:bg-white/10 rounded-[9px]"
         >
-          <CalendarClock className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />
+          <CalendarClock className="w-3.5 h-3.5 mr-1.5 text-[#16A36A]" />
           Lập lịch đăng
         </Button>
 
         <Button
           size="sm"
           onClick={onBulkGenerate}
-          className="h-8 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs"
+          className="h-8 text-xs font-medium bg-[#2583E9] hover:bg-[#1474D4] text-white rounded-[9px]"
         >
           <Layers className="w-3.5 h-3.5 mr-1.5" />
           Sản xuất hàng loạt
@@ -90,7 +90,7 @@ export default function KeywordBulkActions({
           variant="ghost"
           onClick={onBulkDelete}
           disabled={isDeleting}
-          className="h-8 text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 rounded-xl"
+          className="h-8 text-xs font-medium text-[#FCA5A5] hover:text-white hover:bg-[#E35D5B]/20 rounded-[9px]"
         >
           <Trash2 className="w-3.5 h-3.5 mr-1" />
           {isDeleting ? 'Đang xóa...' : 'Xóa'}

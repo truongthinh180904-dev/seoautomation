@@ -174,14 +174,14 @@ export default function LinkModalPlugin() {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B4D]/30 p-4 backdrop-blur-[2px] animate-in fade-in duration-150">
       <div
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl transition-all"
+        className="w-full max-w-md rounded-[16px] border border-[#E8EDF3] bg-white p-5 shadow-[0_12px_32px_rgba(16,24,40,0.12)] transition-all"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2 text-slate-800">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+        <div className="flex items-center justify-between border-b border-[#E8EDF3] pb-3">
+          <div className="flex items-center gap-2 text-[#172B4D]">
+            <div className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-[#EAF3FF] text-[#2583E9]">
               <Link2 className="h-4 w-4" />
             </div>
             <h3 className="text-sm font-semibold">
@@ -191,7 +191,7 @@ export default function LinkModalPlugin() {
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-[8px] p-1 text-[#98A2B3] hover:bg-[#F1F5F9] hover:text-[#172B4D] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -315,7 +315,7 @@ export default function LinkModalPlugin() {
               type="button"
               size="sm"
               onClick={handleApply}
-              className="h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium"
+              className="h-8 gap-1.5 text-xs font-medium"
             >
               <Check className="h-3.5 w-3.5" /> Áp dụng
             </Button>

@@ -11,7 +11,8 @@ import AddTrackedKeywordModal from '@/components/features/rank-tracker/AddTracke
 import RankHistoryChart from '@/components/features/rank-tracker/RankHistoryChart';
 import RankKeywordList from '@/components/features/rank-tracker/RankKeywordList';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { StatCard } from '@/components/shared/StatCard';
 import {
   Select,
   SelectContent,
@@ -96,123 +97,96 @@ export default function RankTrackerPage() {
   return (
     <div className="space-y-6">
       {/* Top Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <Trophy className="w-6 h-6 text-indigo-600" />
-            Rank Tracking (Google SERP)
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Theo dõi thứ hạng Top 100 từ khóa tự động qua Serper.dev, phân tích biến động theo ngày.
-          </p>
-        </div>
+      <PageHeader
+        title="Rank Tracking (Google SERP)"
+        description="Theo dõi thứ hạng Top 100 từ khóa tự động qua Serper.dev, phân tích biến động theo ngày."
+        actions={
+          <>
+            {/* Website Selector */}
+            <div className="w-56">
+              <Select
+                value={selectedWebsiteId ? String(selectedWebsiteId) : ''}
+                onValueChange={(val) => {
+                  if (val) setSelectedWebsiteId(Number(val));
+                }}
+                disabled={isLoadingWebsites || websites.length === 0}
+              >
+                <SelectTrigger className="h-9 text-xs sm:text-sm bg-white border-[#E8EDF3] rounded-[9px]">
+                  <SelectValue placeholder={isLoadingWebsites ? 'Đang tải...' : 'Chọn website'} />
+                </SelectTrigger>
+                <SelectContent>
+                  {websites.map((w) => (
+                    <SelectItem key={w.id} value={String(w.id)}>
+                      <span className="flex items-center gap-2">
+                        <Globe className="w-3.5 h-3.5 text-[#667085]" />
+                        {w.name} ({w.domain})
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Website Selector */}
-          <div className="w-56">
-            <Select
-              value={selectedWebsiteId ? String(selectedWebsiteId) : ''}
-              onValueChange={(val) => {
-                if (val) setSelectedWebsiteId(Number(val));
-              }}
-              disabled={isLoadingWebsites || websites.length === 0}
+            <Button
+              onClick={() => setIsAddModalOpen(true)}
+              disabled={!selectedWebsiteId}
             >
-              <SelectTrigger className="h-10 text-xs sm:text-sm bg-white">
-                <SelectValue placeholder={isLoadingWebsites ? 'Đang tải...' : 'Chọn website'} />
-              </SelectTrigger>
-              <SelectContent>
-                {websites.map((w) => (
-                  <SelectItem key={w.id} value={String(w.id)}>
-                    <span className="flex items-center gap-2">
-                      <Globe className="w-3.5 h-3.5 text-slate-500" />
-                      {w.name} ({w.domain})
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <Button
-            onClick={() => setIsAddModalOpen(true)}
-            disabled={!selectedWebsiteId}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 h-10 shadow-xs"
-          >
-            <Plus className="w-4 h-4" />
-            Thêm từ khóa
-          </Button>
-        </div>
-      </div>
+              <Plus className="w-4 h-4" />
+              Thêm từ khóa
+            </Button>
+          </>
+        }
+      />
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
-        <Card className="border border-slate-200 shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Tổng từ khóa</span>
-              <Target className="w-4 h-4 text-slate-400" />
-            </div>
-            <div className="text-2xl font-extrabold text-slate-900 mt-2">
-              {summary.total_keywords}
-            </div>
-            <div className="text-[11px] text-slate-400 mt-1">Đang theo dõi</div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+        <StatCard
+          title="Tổng từ khóa"
+          value={summary.total_keywords}
+          description="Đang theo dõi"
+          icon={Target}
+          tone="neutral"
+        />
 
-        <Card className="border border-emerald-100 bg-emerald-50/30 shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-emerald-800">Top 3 Google</span>
-              <Trophy className="w-4 h-4 text-emerald-600" />
-            </div>
-            <div className="text-2xl font-extrabold text-emerald-700 mt-2">{summary.top_3}</div>
-            <div className="text-[11px] text-emerald-600/80 mt-1">Vị trí #1 - #3</div>
-          </CardContent>
-        </Card>
+        <StatCard
+          title="Top 3 Google"
+          value={summary.top_3}
+          description="Vị trí #1 - #3"
+          icon={Trophy}
+          tone="success"
+        />
 
-        <Card className="border border-indigo-100 bg-indigo-50/30 shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-indigo-800">Top 10 Google</span>
-              <BarChart3 className="w-4 h-4 text-indigo-600" />
-            </div>
-            <div className="text-2xl font-extrabold text-indigo-700 mt-2">{summary.top_10}</div>
-            <div className="text-[11px] text-indigo-600/80 mt-1">Trang 1 tìm kiếm</div>
-          </CardContent>
-        </Card>
+        <StatCard
+          title="Top 10 Google"
+          value={summary.top_10}
+          description="Trang 1 tìm kiếm"
+          icon={BarChart3}
+          tone="primary"
+        />
 
-        <Card className="border border-blue-100 bg-blue-50/30 shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-blue-800">Top 30 Google</span>
-              <BarChart3 className="w-4 h-4 text-blue-600" />
-            </div>
-            <div className="text-2xl font-extrabold text-blue-700 mt-2">{summary.top_30}</div>
-            <div className="text-[11px] text-blue-600/80 mt-1">Trang 2 - 3</div>
-          </CardContent>
-        </Card>
+        <StatCard
+          title="Top 30 Google"
+          value={summary.top_30}
+          description="Trang 2 - 3"
+          icon={BarChart3}
+          tone="primary"
+        />
 
-        <Card className="border border-slate-200 shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-emerald-700">Tăng hạng</span>
-              <TrendingUp className="w-4 h-4 text-emerald-600" />
-            </div>
-            <div className="text-2xl font-extrabold text-emerald-600 mt-2">+{summary.improved}</div>
-            <div className="text-[11px] text-slate-400 mt-1">So với kỳ trước</div>
-          </CardContent>
-        </Card>
+        <StatCard
+          title="Tăng hạng"
+          value={`+${summary.improved}`}
+          description="So với kỳ trước"
+          icon={TrendingUp}
+          tone="success"
+        />
 
-        <Card className="border border-slate-200 shadow-xs">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-rose-700">Tụt hạng</span>
-              <TrendingDown className="w-4 h-4 text-rose-600" />
-            </div>
-            <div className="text-2xl font-extrabold text-rose-600 mt-2">-{summary.declined}</div>
-            <div className="text-[11px] text-slate-400 mt-1">So với kỳ trước</div>
-          </CardContent>
-        </Card>
+        <StatCard
+          title="Tụt hạng"
+          value={`-${summary.declined}`}
+          description="So với kỳ trước"
+          icon={TrendingDown}
+          tone="danger"
+        />
       </div>
 
       {/* Selected Keyword History Chart */}
@@ -227,11 +201,11 @@ export default function RankTrackerPage() {
       {/* Tracked Keywords List Table */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base font-semibold text-[#172B4D]">
             Danh sách từ khóa ({keywords.length})
           </h2>
           {isLoadingKeywords && (
-            <span className="flex items-center gap-1.5 text-xs text-slate-400">
+            <span className="flex items-center gap-1.5 text-xs text-[#98A2B3]">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
               Đang tải dữ liệu...
             </span>

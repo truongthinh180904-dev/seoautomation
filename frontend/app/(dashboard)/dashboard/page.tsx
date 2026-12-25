@@ -60,13 +60,13 @@ import {
 } from 'recharts';
 
 const STATUS_COLORS: Record<string, string> = {
-  draft: '#94a3b8',
-  review: '#3b82f6',
-  approved: '#10b981',
-  publishing: '#a855f7',
-  published: '#22c55e',
-  rejected: '#f97316',
-  failed: '#ef4444',
+  draft: '#98A2B3',
+  review: '#2583E9',
+  approved: '#16A36A',
+  publishing: '#E9A23B',
+  published: '#16A36A',
+  rejected: '#E35D5B',
+  failed: '#E35D5B',
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -85,28 +85,28 @@ function QuotaProgress({
   limit,
   prefix = '',
   suffix = '',
-  colorClass = 'from-blue-500 to-indigo-600',
+  barColor = 'bg-[#2583E9]',
 }: {
   title: string;
   used: number;
   limit: number | null;
   prefix?: string;
   suffix?: string;
-  colorClass?: string;
+  barColor?: string;
 }) {
   const percent = limit && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   const isWarning = percent >= 80;
 
   return (
-    <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-xs transition-all duration-200 hover:shadow-sm">
+    <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-[#D5E0EC]">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs font-medium text-slate-500">{title}</p>
-          <p className="mt-1 text-2xl font-bold text-slate-800">
+          <p className="text-[13px] font-medium text-[#667085]">{title}</p>
+          <p className="mt-1 text-2xl font-semibold text-[#172B4D] tracking-tight">
             {prefix}
             {used.toLocaleString()}
             {suffix}
-            <span className="text-xs font-normal text-slate-400">
+            <span className="text-xs font-normal text-[#98A2B3]">
               {' / '}
               {limit === null ? 'Không giới hạn' : `${prefix}${limit.toLocaleString()}${suffix}`}
             </span>
@@ -114,18 +114,18 @@ function QuotaProgress({
         </div>
         <div
           className={cn(
-            'rounded-full px-2.5 py-0.5 text-[11px] font-medium tracking-wide',
-            isWarning ? 'bg-rose-100 text-rose-700 animate-pulse' : 'bg-slate-100 text-slate-600'
+            'rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+            isWarning ? 'bg-[#FEF2F2] text-[#E35D5B]' : 'bg-[#F1F5F9] text-[#667085]'
           )}
         >
           {percent}%
         </div>
       </div>
-      <div className="mt-3.5 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+      <div className="mt-3.5 h-2 w-full rounded-full bg-[#F1F5F9] overflow-hidden">
         <div
           className={cn(
-            'h-2 rounded-full bg-gradient-to-r transition-all duration-500',
-            isWarning ? 'from-rose-500 to-red-600' : colorClass
+            'h-2 rounded-full transition-all duration-500',
+            isWarning ? 'bg-[#E35D5B]' : barColor
           )}
           style={{ width: `${limit === null ? 100 : percent}%` }}
         />
@@ -220,48 +220,48 @@ export default function DashboardPage() {
   // User name display
   const userName = user?.name ? user.name.split(' ').pop() || 'User' : 'User';
 
-  // 6 Main Stat Metric Cards (Tối ưu font không bị quá đậm)
+  // 6 Main Stat Metric Cards (Minimalist SaaS palette)
   const stats = [
     {
       title: 'Số dư Credit',
       value: subQuery.isLoading ? '...' : availableCredits.toLocaleString(),
       icon: Coins,
-      iconBg: 'bg-amber-50 text-amber-600',
+      iconBg: 'bg-[#FEF6E7] text-[#E9A23B]',
       description: 'Khả dụng cho bài viết & AI',
     },
     {
       title: 'Tổng bài viết',
       value: summary.isLoading ? '...' : String(summary.data?.total ?? 0),
       icon: FileText,
-      iconBg: 'bg-blue-50 text-blue-600',
+      iconBg: 'bg-[#EAF3FF] text-[#2583E9]',
       description: 'Tổng số bài viết đã tạo',
     },
     {
       title: 'Tổng từ khóa',
       value: summary.isLoading ? '...' : String(summary.data?.total_keywords ?? 0),
       icon: Search,
-      iconBg: 'bg-cyan-50 text-cyan-600',
+      iconBg: 'bg-[#EAF3FF] text-[#3895E8]',
       description: 'Từ khóa hạt giống đã nạp',
     },
     {
       title: 'Tổng chiến dịch',
       value: summary.isLoading ? '...' : String(summary.data?.total_campaigns ?? 0),
       icon: Layers,
-      iconBg: 'bg-indigo-50 text-indigo-600',
+      iconBg: 'bg-[#F1F5F9] text-[#172B4D]',
       description: 'Chiến dịch đang quản lý',
     },
     {
       title: 'Điểm SEO TB',
       value: summary.isLoading ? '...' : `${summary.data?.avg_seo ?? 95}/100`,
       icon: Award,
-      iconBg: 'bg-emerald-50 text-emerald-600',
+      iconBg: 'bg-[#ECFDF5] text-[#16A36A]',
       description: 'Độ tối ưu SEO trung bình',
     },
     {
       title: 'Chi phí AI tiêu thụ',
       value: summary.isLoading ? '...' : `$${(summary.data?.total_cost || 0).toFixed(4)}`,
       icon: Wallet,
-      iconBg: 'bg-purple-50 text-purple-600',
+      iconBg: 'bg-[#F1F5F9] text-[#667085]',
       description: 'Ngân sách API đã tiêu thụ',
     },
   ];
@@ -334,26 +334,26 @@ export default function DashboardPage() {
     <div className="max-w-[1400px] mx-auto space-y-6 font-sans animate-in fade-in duration-300">
       {/* Error Alert State if any API error occurs */}
       {isAnyError && (
-        <div className="rounded-3xl border border-rose-200 bg-rose-50/80 p-4 text-rose-900 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="rounded-[14px] border border-[#FECACA] bg-[#FEF2F2] p-4 text-[#172B4D] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0" />
+            <AlertTriangle className="h-5 w-5 text-[#E35D5B] shrink-0" />
             <div>
-              <p className="text-sm font-semibold">Không thể tải một số dữ liệu phân tích</p>
-              <p className="text-xs text-rose-600">Đã xảy ra lỗi khi lấy dữ liệu thời gian thực. Bấm thử lại để nạp lại.</p>
+              <p className="text-sm font-semibold text-[#172B4D]">Không thể tải một số dữ liệu phân tích</p>
+              <p className="text-xs text-[#667085]">Đã xảy ra lỗi khi lấy dữ liệu thời gian thực. Bấm thử lại để nạp lại.</p>
             </div>
           </div>
           <Button
             variant="outline"
             size="sm"
             onClick={handleRefresh}
-            className="rounded-2xl border-rose-300 bg-white text-rose-700 hover:bg-rose-100 text-xs font-semibold"
+            className="text-xs"
           >
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Thử lại
           </Button>
         </div>
       )}
 
-      {/* Onboarding Checklist & Workspace Health (Archust-inspired) */}
+      {/* Onboarding Checklist & Workspace Health */}
       <OnboardingAndHealthBanner
         userName={userName}
         totalArticles={Number(summary.data?.total ?? 0)}
@@ -362,21 +362,21 @@ export default function DashboardPage() {
       />
 
       {/* ========================================================= */}
-      {/* 1. KHỐI THAY THẾ: BIỂU ĐỒ CỘT & BIỂU ĐỒ GỢN SÓNG (TABS)  */}
+      {/* 1. BIỂU ĐỒ CỘT & BIỂU ĐỒ GỢN SÓNG (TABS)                 */}
       {/* ========================================================= */}
-      <div className="rounded-3xl bg-white border border-slate-100 p-6 md:p-7 shadow-xs space-y-6">
-        {/* Header Khối: Tiêu đề + Tabs chuyển đổi trên 1 dòng duy nhất */}
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+      <div className="rounded-[14px] bg-white border border-[#E8EDF3] p-5 md:p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-5">
+        {/* Header Khối: Tiêu đề + Tabs chuyển đổi */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-4 border-b border-[#E8EDF3]">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-lg md:text-xl font-bold text-slate-800 tracking-tight whitespace-nowrap">
+              <h1 className="text-lg sm:text-xl font-semibold text-[#172B4D] tracking-tight whitespace-nowrap">
                 Thống Kê Xu Hướng & Hiệu Suất
               </h1>
-              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-100 shrink-0">
-                AuraSEO Engine
+              <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#EAF3FF] text-[#2583E9] shrink-0">
+                AuraSeo Engine
               </span>
             </div>
-            <p className="text-xs text-slate-500 font-normal mt-0.5 truncate">
+            <p className="text-[13px] text-[#667085] font-normal mt-0.5 truncate">
               Chào buổi sáng, {userName}! Biến động tiêu thụ Credit, chi phí AI và tiến độ bài viết.
             </p>
           </div>
@@ -384,15 +384,15 @@ export default function DashboardPage() {
           {/* Action Tabs: Chuyển biểu đồ & Bộ chọn Metric */}
           <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
             {/* Metric Selector */}
-            <div className="flex items-center gap-0.5 bg-slate-100/90 p-0.5 rounded-2xl shrink-0">
+            <div className="flex items-center gap-0.5 bg-[#F1F5F9] p-1 rounded-[10px] shrink-0">
               <button
                 type="button"
                 onClick={() => setSelectedMetric('credits')}
                 className={cn(
-                  'rounded-xl px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap',
+                  'rounded-[8px] px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap cursor-pointer',
                   selectedMetric === 'credits'
-                    ? 'bg-white text-blue-600 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#2583E9] shadow-[0_1px_2px_rgba(16,24,40,0.06)]'
+                    : 'text-[#667085] hover:text-[#172B4D]'
                 )}
               >
                 Tiêu thụ Credit
@@ -401,10 +401,10 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => setSelectedMetric('costs')}
                 className={cn(
-                  'rounded-xl px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap',
+                  'rounded-[8px] px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap cursor-pointer',
                   selectedMetric === 'costs'
-                    ? 'bg-white text-purple-600 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#2583E9] shadow-[0_1px_2px_rgba(16,24,40,0.06)]'
+                    : 'text-[#667085] hover:text-[#172B4D]'
                 )}
               >
                 Chi phí AI ($)
@@ -413,10 +413,10 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => setSelectedMetric('tasks')}
                 className={cn(
-                  'rounded-xl px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap',
+                  'rounded-[8px] px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap cursor-pointer',
                   selectedMetric === 'tasks'
-                    ? 'bg-white text-emerald-600 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#16A36A] shadow-[0_1px_2px_rgba(16,24,40,0.06)]'
+                    : 'text-[#667085] hover:text-[#172B4D]'
                 )}
               >
                 Tác vụ bài viết
@@ -424,15 +424,15 @@ export default function DashboardPage() {
             </div>
 
             {/* Chart Type Toggle: Biểu đồ Cột vs Biểu đồ Gợn Sóng */}
-            <div className="flex items-center gap-0.5 bg-blue-50/70 p-0.5 rounded-2xl border border-blue-100/80 shrink-0">
+            <div className="flex items-center gap-0.5 bg-[#EAF3FF] p-1 rounded-[10px] shrink-0">
               <button
                 type="button"
                 onClick={() => setChartType('bar')}
                 className={cn(
-                  'flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap',
+                  'flex items-center gap-1 rounded-[8px] px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap cursor-pointer',
                   chartType === 'bar'
-                    ? 'bg-blue-600 text-white shadow-2xs'
-                    : 'text-blue-700 hover:bg-white/60'
+                    ? 'bg-[#2583E9] text-white'
+                    : 'text-[#2583E9] hover:bg-white/70'
                 )}
               >
                 <BarChart3 className="w-3.5 h-3.5" />
@@ -442,10 +442,10 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => setChartType('wave')}
                 className={cn(
-                  'flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap',
+                  'flex items-center gap-1 rounded-[8px] px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap cursor-pointer',
                   chartType === 'wave'
-                    ? 'bg-blue-600 text-white shadow-2xs'
-                    : 'text-blue-700 hover:bg-white/60'
+                    ? 'bg-[#2583E9] text-white'
+                    : 'text-[#2583E9] hover:bg-white/70'
                 )}
               >
                 <Activity className="w-3.5 h-3.5" />
@@ -461,26 +461,26 @@ export default function DashboardPage() {
             {chartType === 'bar' ? (
               /* Biểu đồ Cột (Bar Chart) */
               <BarChart data={chartDisplayData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E8EDF3" />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#98A2B3' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#98A2B3' }} axisLine={false} tickLine={false} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: '#ffffff',
-                    borderRadius: '16px',
-                    border: '1px solid #e2e8f0',
-                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
+                    borderRadius: '10px',
+                    border: '1px solid #E8EDF3',
+                    boxShadow: '0 4px 12px rgba(16, 24, 40, 0.08)',
                     fontSize: '12px',
                   }}
                 />
                 {selectedMetric === 'credits' && (
-                  <Bar dataKey="credits" fill="#3b82f6" radius={[6, 6, 0, 0]} name="Credit đã dùng" />
+                  <Bar dataKey="credits" fill="#2583E9" radius={[6, 6, 0, 0]} name="Credit đã dùng" />
                 )}
                 {selectedMetric === 'costs' && (
-                  <Bar dataKey="cost" fill="#8b5cf6" radius={[6, 6, 0, 0]} name="Chi phí USD ($)" />
+                  <Bar dataKey="cost" fill="#3895E8" radius={[6, 6, 0, 0]} name="Chi phí USD ($)" />
                 )}
                 {selectedMetric === 'tasks' && (
-                  <Bar dataKey="tasks" fill="#10b981" radius={[6, 6, 0, 0]} name="Số tác vụ hoàn thành" />
+                  <Bar dataKey="tasks" fill="#16A36A" radius={[6, 6, 0, 0]} name="Số tác vụ hoàn thành" />
                 )}
               </BarChart>
             ) : (
@@ -488,27 +488,27 @@ export default function DashboardPage() {
               <AreaChart data={chartDisplayData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="waveGradientBlue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor="#2583E9" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="#2583E9" stopOpacity={0.0} />
                   </linearGradient>
-                  <linearGradient id="waveGradientPurple" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.0} />
+                  <linearGradient id="waveGradientInfo" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#3895E8" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="#3895E8" stopOpacity={0.0} />
                   </linearGradient>
                   <linearGradient id="waveGradientGreen" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor="#16A36A" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="#16A36A" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E8EDF3" />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#98A2B3' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#98A2B3' }} axisLine={false} tickLine={false} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: '#ffffff',
-                    borderRadius: '16px',
-                    border: '1px solid #e2e8f0',
-                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
+                    borderRadius: '10px',
+                    border: '1px solid #E8EDF3',
+                    boxShadow: '0 4px 12px rgba(16, 24, 40, 0.08)',
                     fontSize: '12px',
                   }}
                 />
@@ -516,8 +516,8 @@ export default function DashboardPage() {
                   <Area
                     type="monotone"
                     dataKey="credits"
-                    stroke="#2563eb"
-                    strokeWidth={2.5}
+                    stroke="#2583E9"
+                    strokeWidth={2}
                     fillOpacity={1}
                     fill="url(#waveGradientBlue)"
                     name="Credit đã dùng"
@@ -527,10 +527,10 @@ export default function DashboardPage() {
                   <Area
                     type="monotone"
                     dataKey="cost"
-                    stroke="#7c3aed"
-                    strokeWidth={2.5}
+                    stroke="#3895E8"
+                    strokeWidth={2}
                     fillOpacity={1}
-                    fill="url(#waveGradientPurple)"
+                    fill="url(#waveGradientInfo)"
                     name="Chi phí USD ($)"
                   />
                 )}
@@ -538,8 +538,8 @@ export default function DashboardPage() {
                   <Area
                     type="monotone"
                     dataKey="tasks"
-                    stroke="#059669"
-                    strokeWidth={2.5}
+                    stroke="#16A36A"
+                    strokeWidth={2}
                     fillOpacity={1}
                     fill="url(#waveGradientGreen)"
                     name="Số tác vụ hoàn thành"
@@ -551,13 +551,12 @@ export default function DashboardPage() {
         </div>
 
         {/* Thanh tóm tắt nhanh dưới biểu đồ */}
-        <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between text-xs text-slate-500 font-normal gap-3">
+        <div className="pt-4 border-t border-[#E8EDF3] flex flex-wrap items-center justify-between text-xs text-[#667085] font-normal gap-3">
           <div className="flex items-center gap-6">
-            <span>Dự án: <strong className="font-semibold text-slate-800">Nha Khoa Smile Luxury</strong></span>
-            <span>Credit khả dụng: <strong className="font-semibold text-blue-600">{availableCredits.toLocaleString()}</strong></span>
-            <span>SEO Score TB: <strong className="font-semibold text-emerald-600">95/100</strong></span>
+            <span>Credit khả dụng: <strong className="font-semibold text-[#2583E9]">{availableCredits.toLocaleString()}</strong></span>
+            <span>SEO Score TB: <strong className="font-semibold text-[#16A36A]">{summary.data?.avg_seo ?? 95}/100</strong></span>
           </div>
-          <Link href="/analytics" className="text-blue-600 font-semibold hover:underline flex items-center gap-1">
+          <Link href="/analytics" className="text-[#2583E9] font-medium hover:text-[#1474D4] hover:underline flex items-center gap-1">
             <span>Xem phân tích chi tiết</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
@@ -569,43 +568,43 @@ export default function DashboardPage() {
       {/* ========================================================= */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2">
-            <BarChart3 className="h-4 w-4 text-blue-600" />
+          <h2 className="text-[15px] font-semibold text-[#172B4D] flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-[#2583E9]" />
             Chỉ số thống kê KPI & Vận hành SEO
           </h2>
           <Button
             variant="ghost"
             size="sm"
             onClick={handleRefresh}
-            className="text-xs text-slate-500 hover:text-blue-600 rounded-xl"
+            className="text-xs text-[#667085] hover:text-[#2583E9]"
           >
             <RefreshCw className="mr-1 h-3.5 w-3.5" /> Làm mới
           </Button>
         </div>
 
-        {/* 6 Metric Stat Cards (Đã giảm font bold) */}
+        {/* 6 Metric Stat Cards */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
           {stats.map((stat) => {
             const IconComp = stat.icon;
             return (
               <div
                 key={stat.title}
-                className="rounded-3xl bg-white border border-slate-100 p-5 shadow-xs hover:shadow-sm transition-all duration-200 flex flex-col justify-between"
+                className="rounded-[14px] bg-white border border-[#E8EDF3] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] hover:border-[#D5E0EC] transition-colors flex flex-col justify-between"
               >
                 <div className="flex items-center justify-between">
-                  <div className={cn('flex h-10 w-10 items-center justify-center rounded-2xl shadow-2xs', stat.iconBg)}>
-                    <IconComp className="h-5 w-5" />
+                  <div className={cn('flex h-9 w-9 items-center justify-center rounded-[10px]', stat.iconBg)}>
+                    <IconComp className="h-[18px] w-[18px]" />
                   </div>
                 </div>
 
-                <div className="mt-4">
-                  <p className="text-xs font-medium text-slate-500">
+                <div className="mt-3.5">
+                  <p className="text-xs font-medium text-[#667085]">
                     {stat.title}
                   </p>
-                  <p className="mt-1 text-2xl font-bold text-slate-800 tracking-tight">
+                  <p className="mt-1 text-xl font-semibold text-[#172B4D] tracking-tight">
                     {stat.value}
                   </p>
-                  <p className="mt-1 text-[11px] font-normal text-slate-400 truncate">
+                  <p className="mt-1 text-[11px] font-normal text-[#98A2B3] truncate">
                     {stat.description}
                   </p>
                 </div>
@@ -621,14 +620,14 @@ export default function DashboardPage() {
             used={articlesUsed}
             limit={articlesLimit}
             suffix=" bài"
-            colorClass="from-blue-600 to-indigo-600"
+            barColor="bg-[#2583E9]"
           />
           <QuotaProgress
             title="Ngân sách AI tiêu thụ tháng"
             used={costUsed}
             limit={costLimit}
             prefix="$"
-            colorClass="from-purple-600 to-indigo-600"
+            barColor="bg-[#3895E8]"
           />
         </div>
       </div>
@@ -640,55 +639,55 @@ export default function DashboardPage() {
         {/* LEFT / CENTER COLUMN: Recent Files & Status Distribution */}
         <div className="xl:col-span-8 space-y-6">
           {/* Tệp gần đây / Bài viết SEO gần đây */}
-          <div className="rounded-3xl bg-white border border-slate-100 p-6 md:p-7 shadow-xs space-y-5">
+          <div className="rounded-[14px] bg-white border border-[#E8EDF3] p-5 md:p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-5">
             {/* Header: Title & Link */}
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-800 tracking-tight">
+              <h2 className="text-base font-semibold text-[#172B4D] tracking-tight">
                 Tệp gần đây
               </h2>
               <Link
                 href="/articles"
-                className="inline-flex items-center gap-1.5 text-xs md:text-sm font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2583E9] hover:text-[#1474D4] transition-colors"
               >
                 <span>Xem tất cả</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
             {/* Toolbar: + Tạo mới, Filter Pills, View Toggle */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <div className="flex flex-wrap items-center gap-2">
-                {/* + Tạo mới pill button */}
+                {/* + Tạo mới button */}
                 <DropdownMenu>
-                  <DropdownMenuTrigger className="inline-flex items-center gap-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-xs md:text-sm font-semibold shadow-xs transition-colors cursor-pointer outline-hidden">
-                    <Plus className="h-4 w-4 stroke-[2.5]" />
+                  <DropdownMenuTrigger className="inline-flex items-center gap-1.5 rounded-[9px] bg-[#2583E9] hover:bg-[#1474D4] text-white px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer outline-hidden">
+                    <Plus className="h-4 w-4" />
                     <span>Tạo mới</span>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-52 rounded-2xl shadow-xl p-1.5">
+                  <DropdownMenuContent className="w-52 p-1.5">
                     <DropdownMenuItem className="p-0">
                       <Link
                         href="/content-studio"
-                        className="flex items-center gap-2.5 px-3 py-2 w-full text-xs font-medium text-slate-700 hover:text-blue-600"
+                        className="flex items-center gap-2.5 px-3 py-2 w-full text-xs font-medium text-[#172B4D] hover:text-[#2583E9]"
                       >
-                        <FileText className="h-4 w-4 text-blue-600" />
+                        <FileText className="h-4 w-4 text-[#2583E9]" />
                         <span>Bài viết SEO mới</span>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem className="p-0">
                       <Link
                         href="/keywords"
-                        className="flex items-center gap-2.5 px-3 py-2 w-full text-xs font-medium text-slate-700 hover:text-emerald-600"
+                        className="flex items-center gap-2.5 px-3 py-2 w-full text-xs font-medium text-[#172B4D] hover:text-[#2583E9]"
                       >
-                        <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                        <FileSpreadsheet className="h-4 w-4 text-[#16A36A]" />
                         <span>Bảng từ khóa mới</span>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem className="p-0">
                       <Link
                         href="/campaigns"
-                        className="flex items-center gap-2.5 px-3 py-2 w-full text-xs font-medium text-slate-700 hover:text-amber-600"
+                        className="flex items-center gap-2.5 px-3 py-2 w-full text-xs font-medium text-[#172B4D] hover:text-[#2583E9]"
                       >
-                        <Presentation className="h-4 w-4 text-amber-600" />
+                        <Presentation className="h-4 w-4 text-[#E9A23B]" />
                         <span>Chiến dịch SEO mới</span>
                       </Link>
                     </DropdownMenuItem>
@@ -696,7 +695,7 @@ export default function DashboardPage() {
                 </DropdownMenu>
 
                 {/* Filter Pills */}
-                <div className="flex items-center gap-1 bg-slate-100/70 p-1 rounded-full">
+                <div className="flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-[10px]">
                   {(
                     [
                       { key: 'all', label: 'Tất cả' },
@@ -710,10 +709,10 @@ export default function DashboardPage() {
                       type="button"
                       onClick={() => setActiveFilter(f.key)}
                       className={cn(
-                        'rounded-full px-3.5 py-1 text-xs font-medium transition-all',
+                        'rounded-[7px] px-3 py-1 text-xs font-medium transition-all cursor-pointer',
                         activeFilter === f.key
-                          ? 'bg-white text-slate-900 shadow-2xs font-semibold'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.06)] font-semibold'
+                          : 'text-[#667085] hover:text-[#172B4D]'
                       )}
                     >
                       {f.label}
@@ -723,15 +722,15 @@ export default function DashboardPage() {
               </div>
 
               {/* View toggle (List / Grid) */}
-              <div className="flex items-center gap-0.5 rounded-xl border border-slate-200/80 p-0.5 bg-slate-50">
+              <div className="flex items-center gap-0.5 rounded-[9px] border border-[#E8EDF3] p-0.5 bg-[#F8FAFC]">
                 <button
                   type="button"
                   onClick={() => setViewMode('list')}
                   className={cn(
-                    'p-1.5 rounded-lg transition-colors',
+                    'p-1.5 rounded-[7px] transition-colors cursor-pointer',
                     viewMode === 'list'
-                      ? 'bg-white text-blue-600 shadow-2xs font-semibold'
-                      : 'text-slate-400 hover:text-slate-700'
+                      ? 'bg-white text-[#2583E9] shadow-[0_1px_2px_rgba(16,24,40,0.06)]'
+                      : 'text-[#98A2B3] hover:text-[#172B4D]'
                   )}
                   title="Xem dạng danh sách"
                 >
@@ -741,10 +740,10 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setViewMode('grid')}
                   className={cn(
-                    'p-1.5 rounded-lg transition-colors',
+                    'p-1.5 rounded-[7px] transition-colors cursor-pointer',
                     viewMode === 'grid'
-                      ? 'bg-white text-blue-600 shadow-2xs font-semibold'
-                      : 'text-slate-400 hover:text-slate-700'
+                      ? 'bg-white text-[#2583E9] shadow-[0_1px_2px_rgba(16,24,40,0.06)]'
+                      : 'text-[#98A2B3] hover:text-[#172B4D]'
                   )}
                   title="Xem dạng lưới"
                 >
@@ -756,9 +755,9 @@ export default function DashboardPage() {
             {/* List / Table View */}
             {viewMode === 'list' ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-slate-700">
+                <table className="w-full text-left text-sm text-[#172B4D]">
                   <thead>
-                    <tr className="border-b border-slate-100 text-xs font-medium text-slate-400">
+                    <tr className="border-b border-[#E8EDF3] text-xs font-medium text-[#667085]">
                       <th className="pb-3 pl-2">Tên tài liệu / bài viết</th>
                       <th className="pb-3 px-4 hidden sm:table-cell">Trạng thái</th>
                       <th className="pb-3 px-4">Được chỉnh sửa ↓</th>
@@ -767,52 +766,52 @@ export default function DashboardPage() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100/70">
+                  <tbody className="divide-y divide-[#E8EDF3]/70">
                     {filteredArticles.map((item) => (
                       <tr
                         key={item.id}
-                        className="group hover:bg-[#f8fafc] transition-colors rounded-xl"
+                        className="group hover:bg-[#F8FAFC] transition-colors"
                       >
                         <td className="py-3 pl-2 font-medium">
                           <Link
                             href={`/articles/${item.id}`}
-                            className="flex items-center gap-3 text-slate-800 group-hover:text-blue-600 transition-colors"
+                            className="flex items-center gap-3 text-[#172B4D] group-hover:text-[#2583E9] transition-colors"
                           >
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-100/70 text-blue-600">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#EAF3FF] text-[#2583E9]">
                               <FileText className="h-4 w-4" />
                             </div>
-                            <span className="truncate max-w-[260px] md:max-w-md font-medium text-slate-800 group-hover:text-blue-600">
+                            <span className="truncate max-w-[260px] md:max-w-md font-medium text-[#172B4D] group-hover:text-[#2583E9]">
                               {item.title}
                             </span>
-                            <Users className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                            <Users className="h-3.5 w-3.5 text-[#98A2B3] shrink-0" />
                           </Link>
                         </td>
 
                         <td className="py-3 px-4 text-xs font-normal hidden sm:table-cell">
                           <span
                             className={cn(
-                              'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium',
+                              'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium',
                               item.status === 'published'
-                                ? 'bg-emerald-100 text-emerald-800'
+                                ? 'bg-[#ECFDF5] text-[#16A36A]'
                                 : item.status === 'review'
-                                ? 'bg-blue-100 text-blue-800'
-                                : 'bg-slate-100 text-slate-700'
+                                ? 'bg-[#EAF3FF] text-[#2583E9]'
+                                : 'bg-[#F1F5F9] text-[#667085]'
                             )}
                           >
                             {STATUS_LABELS[item.status] || item.status}
                           </span>
                         </td>
 
-                        <td className="py-3 px-4 text-xs font-normal text-slate-500">
+                        <td className="py-3 px-4 text-xs font-normal text-[#667085]">
                           {item.updated_at}
                         </td>
 
                         <td className="py-3 pr-2 text-right">
                           <DropdownMenu>
-                            <DropdownMenuTrigger className="rounded-full p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 transition-colors outline-hidden">
+                            <DropdownMenuTrigger className="rounded-[8px] p-1.5 text-[#98A2B3] hover:bg-[#F1F5F9] hover:text-[#172B4D] transition-colors outline-hidden cursor-pointer">
                               <MoreHorizontal className="h-4 w-4" />
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent className="w-40 rounded-xl" align="end">
+                            <DropdownMenuContent className="w-40" align="end">
                               <DropdownMenuItem className="p-0">
                                 <Link
                                   href={`/articles/${item.id}`}
@@ -836,19 +835,19 @@ export default function DashboardPage() {
                 {filteredArticles.map((item) => (
                   <Link
                     key={item.id}
-                    href={`/articles`}
-                    className="group flex flex-col justify-between rounded-2xl border border-slate-100 bg-[#f8fafc] p-4 hover:bg-white hover:shadow-md transition-all duration-200"
+                    href={`/articles/${item.id}`}
+                    className="group flex flex-col justify-between rounded-[12px] border border-[#E8EDF3] bg-[#F8FAFC] p-4 hover:bg-white hover:border-[#2583E9]/40 transition-all duration-200"
                   >
                     <div className="flex items-start justify-between">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
-                        <FileText className="h-5 w-5" />
+                      <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#EAF3FF] text-[#2583E9]">
+                        <FileText className="h-4 w-4" />
                       </div>
                       <span
                         className={cn(
-                          'px-2 py-0.5 rounded-full text-[10px] font-medium',
+                          'px-2.5 py-0.5 rounded-full text-[11px] font-medium',
                           item.status === 'published'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-blue-100 text-blue-800'
+                            ? 'bg-[#ECFDF5] text-[#16A36A]'
+                            : 'bg-[#EAF3FF] text-[#2583E9]'
                         )}
                       >
                         {STATUS_LABELS[item.status] || item.status}
@@ -856,10 +855,10 @@ export default function DashboardPage() {
                     </div>
 
                     <div className="mt-4">
-                      <p className="font-medium text-slate-800 group-hover:text-blue-600 transition-colors line-clamp-2 text-sm">
+                      <p className="font-medium text-[#172B4D] group-hover:text-[#2583E9] transition-colors line-clamp-2 text-sm">
                         {item.title}
                       </p>
-                      <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+                      <div className="mt-2 flex items-center justify-between text-[11px] text-[#98A2B3]">
                         <span>Điểm SEO: {item.seo_score}/100</span>
                         <span>{item.updated_at}</span>
                       </div>
@@ -873,14 +872,14 @@ export default function DashboardPage() {
           {/* Biểu đồ Donut & Bảng Chi Phí Website */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Donut Chart: Phân bổ Trạng thái */}
-            <div className="rounded-3xl bg-white border border-slate-100 p-6 shadow-xs space-y-4">
+            <div className="rounded-[14px] bg-white border border-[#E8EDF3] p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-4">
               <div>
-                <h3 className="text-base font-semibold text-slate-800">Phân bổ Trạng thái Bài viết</h3>
-                <p className="text-xs text-slate-400">Tổng quan tình trạng duyệt và đăng bài</p>
+                <h3 className="text-[15px] font-semibold text-[#172B4D]">Phân bổ Trạng thái Bài viết</h3>
+                <p className="text-xs text-[#667085]">Tổng quan tình trạng duyệt và đăng bài</p>
               </div>
 
               {donutData.length === 0 ? (
-                <div className="flex h-56 items-center justify-center text-xs text-slate-400">
+                <div className="flex h-56 items-center justify-center text-xs text-[#98A2B3]">
                   Chưa có dữ liệu bài viết
                 </div>
               ) : (
@@ -907,35 +906,35 @@ export default function DashboardPage() {
             </div>
 
             {/* Bảng Chi phí AI theo Website */}
-            <div className="rounded-3xl bg-white border border-slate-100 p-6 shadow-xs space-y-4">
+            <div className="rounded-[14px] bg-white border border-[#E8EDF3] p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-4">
               <div>
-                <h3 className="text-base font-semibold text-slate-800">Chi phí AI theo Website</h3>
-                <p className="text-xs text-slate-400">Ngân sách tiêu thụ cho từng tên miền</p>
+                <h3 className="text-[15px] font-semibold text-[#172B4D]">Chi phí AI theo Website</h3>
+                <p className="text-xs text-[#667085]">Ngân sách tiêu thụ cho từng tên miền</p>
               </div>
 
               {websiteCosts.length === 0 ? (
-                <div className="flex h-56 items-center justify-center text-xs text-slate-400">
+                <div className="flex h-56 items-center justify-center text-xs text-[#98A2B3]">
                   Chưa có dữ liệu website
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-slate-600">
+                  <table className="w-full text-left text-xs text-[#667085]">
                     <thead>
-                      <tr className="border-b border-slate-100 text-slate-400 font-medium">
+                      <tr className="border-b border-[#E8EDF3] text-[#98A2B3] font-medium">
                         <th className="pb-2">Website</th>
                         <th className="pb-2 text-right">Cuộc gọi AI</th>
                         <th className="pb-2 text-right">Chi phí (USD)</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100/70">
+                    <tbody className="divide-y divide-[#E8EDF3]/70">
                       {websiteCosts.slice(0, 5).map((site: { website_id: number; name: string; domain: string; calls: number; cost_usd: number }) => (
                         <tr key={site.website_id}>
-                          <td className="py-2.5 font-medium text-slate-800">
+                          <td className="py-2.5 font-medium text-[#172B4D]">
                             <div>{site.name}</div>
-                            {site.domain && <div className="text-[10px] text-slate-400">{site.domain}</div>}
+                            {site.domain && <div className="text-[10px] text-[#98A2B3]">{site.domain}</div>}
                           </td>
-                          <td className="py-2.5 text-right text-slate-500">{site.calls}</td>
-                          <td className="py-2.5 text-right font-semibold text-slate-800">${site.cost_usd.toFixed(4)}</td>
+                          <td className="py-2.5 text-right text-[#667085]">{site.calls}</td>
+                          <td className="py-2.5 text-right font-semibold text-[#172B4D]">${site.cost_usd.toFixed(4)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -951,16 +950,16 @@ export default function DashboardPage() {
         {/* ========================================================= */}
         <div className="xl:col-span-4 space-y-6">
           {/* 1. Lịch hôm nay Card */}
-          <div className="rounded-3xl bg-white border border-slate-100 p-6 shadow-xs space-y-4">
+          <div className="rounded-[14px] bg-white border border-[#E8EDF3] p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-slate-800">Lịch hôm nay</h3>
+              <h3 className="text-[15px] font-semibold text-[#172B4D]">Lịch hôm nay</h3>
             </div>
 
-            <div className="flex items-center justify-between text-xs font-medium text-slate-600 capitalize">
+            <div className="flex items-center justify-between text-xs font-medium text-[#667085] capitalize">
               <span>{todayLabel}</span>
               <Link
                 href="/settings/schedules"
-                className="text-[11px] font-semibold text-blue-600 hover:text-blue-700"
+                className="text-[11px] font-medium text-[#2583E9] hover:text-[#1474D4]"
               >
                 Quản lý
               </Link>
@@ -974,32 +973,32 @@ export default function DashboardPage() {
                     key={art.id}
                     href={`/articles/${art.id}`}
                     className={cn(
-                      'block rounded-2xl p-3.5 transition-all',
+                      'block rounded-[10px] p-3 border border-[#E8EDF3] bg-[#F8FAFC] hover:bg-[#EAF3FF]/40 hover:border-[#2583E9]/30 transition-colors border-l-[3px]',
                       idx === 0
-                        ? 'bg-[#edf2fa] hover:bg-[#e4ebf7] border-l-4 border-blue-500'
+                        ? 'border-l-[#2583E9]'
                         : idx === 1
-                        ? 'bg-[#f6eefc] hover:bg-[#eedcf7] border-l-4 border-purple-500'
-                        : 'bg-[#eef8f1] hover:bg-[#dcf2e3] border-l-4 border-emerald-500'
+                        ? 'border-l-[#3895E8]'
+                        : 'border-l-[#16A36A]'
                     )}
                   >
-                    <p className="text-xs md:text-sm font-semibold text-slate-800 truncate">{art.title}</p>
-                    <p className="mt-1 text-[11px] font-normal text-slate-500">
-                      {STATUS_LABELS[art.status] || art.status} • {art.updated_at}
+                    <p className="text-xs font-semibold text-[#172B4D] truncate">{art.title}</p>
+                    <p className="mt-1 text-[11px] font-normal text-[#667085]">
+                      {STATUS_LABELS[art.status] || art.status} · {art.updated_at}
                     </p>
                   </Link>
                 ))
               ) : (
-                <div className="rounded-2xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+                <div className="rounded-[10px] border border-dashed border-[#E8EDF3] p-4 text-center text-xs text-[#667085]">
                   Chưa có bài viết hoặc lịch xuất bản nào hôm nay.
                 </div>
               )}
             </div>
 
             {/* Open Calendar Link */}
-            <div className="pt-2 border-t border-slate-100">
+            <div className="pt-2 border-t border-[#E8EDF3]">
               <Link
                 href="/settings/schedules"
-                className="inline-flex items-center gap-2 text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+                className="inline-flex items-center gap-2 text-xs font-medium text-[#2583E9] hover:text-[#1474D4] transition-colors"
               >
                 <Calendar className="h-3.5 w-3.5" />
                 <span>Mở lịch tự động</span>
@@ -1008,13 +1007,13 @@ export default function DashboardPage() {
           </div>
 
           {/* 2. Việc cần làm Card (To-Do List) */}
-          <div className="rounded-3xl bg-white border border-slate-100 p-6 shadow-xs space-y-4">
+          <div className="rounded-[14px] bg-white border border-[#E8EDF3] p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-slate-800">Việc cần làm</h3>
+              <h3 className="text-[15px] font-semibold text-[#172B4D]">Việc cần làm</h3>
               <button
                 type="button"
                 onClick={() => setIsAddingTodo(!isAddingTodo)}
-                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                className="rounded-[8px] p-1 text-[#98A2B3] hover:bg-[#F1F5F9] hover:text-[#172B4D] transition-colors cursor-pointer"
                 title="Thêm việc mới"
               >
                 <Plus className="h-4 w-4" />
@@ -1030,11 +1029,11 @@ export default function DashboardPage() {
                   value={newTodoInput}
                   onChange={(e) => setNewTodoInput(e.target.value)}
                   placeholder="Nhập tên công việc..."
-                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 outline-hidden focus:border-blue-500 font-normal"
+                  className="flex-1 rounded-[8px] border border-[#E8EDF3] bg-white px-3 py-1.5 text-xs text-[#172B4D] placeholder:text-[#98A2B3] outline-hidden focus:border-[#2583E9]"
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-blue-600 text-white px-3 py-1.5 text-xs font-semibold hover:bg-blue-700"
+                  className="rounded-[8px] bg-[#2583E9] text-white px-3 py-1.5 text-xs font-medium hover:bg-[#1474D4] cursor-pointer"
                 >
                   Lưu
                 </button>
@@ -1050,18 +1049,18 @@ export default function DashboardPage() {
                   className="flex items-center gap-3 group cursor-pointer select-none"
                 >
                   {todo.completed ? (
-                    <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white shadow-2xs">
-                      <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                    <div className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[5px] bg-[#2583E9] text-white">
+                      <Check className="h-3 w-3 stroke-[2.5]" />
                     </div>
                   ) : (
-                    <div className="h-5 w-5 shrink-0 rounded-md border-2 border-slate-300 group-hover:border-blue-500 transition-colors" />
+                    <div className="h-4.5 w-4.5 shrink-0 rounded-[5px] border border-[#D0D9E4] group-hover:border-[#2583E9] transition-colors" />
                   )}
                   <span
                     className={cn(
-                      'text-xs md:text-sm transition-colors',
+                      'text-[13px] transition-colors',
                       todo.completed
-                        ? 'text-slate-400 line-through font-normal'
-                        : 'text-slate-700 font-normal group-hover:text-slate-900'
+                        ? 'text-[#98A2B3] line-through font-normal'
+                        : 'text-[#172B4D] font-normal group-hover:text-[#2583E9]'
                     )}
                   >
                     {todo.text}
@@ -1070,10 +1069,10 @@ export default function DashboardPage() {
               ))}
             </div>
 
-            <div className="pt-2 border-t border-slate-100">
+            <div className="pt-2 border-t border-[#E8EDF3]">
               <Link
                 href="/queue"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2583E9] hover:text-[#1474D4] transition-colors"
               >
                 <span>Xem tất cả việc</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -1081,36 +1080,36 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* 3. System Operational Status Card (Clean White + #0060AF + 5px radius) */}
-          <div className="rounded-[5px] bg-white p-5 text-[#0f2537] space-y-4 shadow-2xs border border-[#CFEBFC]">
-            <h3 className="text-sm font-bold text-[#0060AF] flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              Trạng thái vận hành AuraSEO
+          {/* 3. System Operational Status Card */}
+          <div className="rounded-[14px] bg-white p-5 text-[#172B4D] space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] border border-[#E8EDF3]">
+            <h3 className="text-[15px] font-semibold text-[#172B4D] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#16A36A]" />
+              Trạng thái vận hành AuraSeo
             </h3>
             <div className="space-y-2.5 pt-1">
-              <div className="flex items-center justify-between py-1.5 border-b border-[#eef7fe] text-xs">
-                <span className="text-[#52718a] font-medium">AI Horizon Workers</span>
-                <span className="flex items-center gap-1.5 font-semibold text-emerald-600">
+              <div className="flex items-center justify-between py-1.5 border-b border-[#E8EDF3] text-xs">
+                <span className="text-[#667085] font-medium">AI Horizon Workers</span>
+                <span className="flex items-center gap-1.5 font-medium text-[#16A36A]">
                   <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#16A36A] opacity-60"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-[#16A36A]"></span>
                   </span>
                   Active
                 </span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-[#eef7fe] text-xs">
-                <span className="text-[#52718a] font-medium">Multi-Agent Pipeline</span>
-                <span className="flex items-center gap-1.5 font-semibold text-emerald-600">
+              <div className="flex items-center justify-between py-1.5 border-b border-[#E8EDF3] text-xs">
+                <span className="text-[#667085] font-medium">Multi-Agent Pipeline</span>
+                <span className="flex items-center gap-1.5 font-medium text-[#16A36A]">
                   <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#16A36A] opacity-60"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-[#16A36A]"></span>
                   </span>
                   Operational
                 </span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-[#eef7fe] text-xs">
-                <span className="text-[#52718a] font-medium">Credit Ledger</span>
-                <span className="inline-flex px-2 py-0.5 rounded-[5px] bg-emerald-50 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
+              <div className="flex items-center justify-between py-1.5 border-b border-[#E8EDF3] text-xs">
+                <span className="text-[#667085] font-medium">Credit Ledger</span>
+                <span className="inline-flex px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[11px] font-medium text-[#16A36A]">
                   Synchronized
                 </span>
               </div>
@@ -1119,7 +1118,7 @@ export default function DashboardPage() {
               <Button
                 asChild
                 variant="outline"
-                className="w-full rounded-[5px] border-[#9FD7F9] bg-[#f5faff] hover:bg-[#CFEBFC]/50 text-[#0060AF] text-xs font-semibold py-4 cursor-pointer"
+                className="w-full text-xs cursor-pointer"
               >
                 <Link href="/queue">Theo dõi hàng đợi AI (Queue)</Link>
               </Button>

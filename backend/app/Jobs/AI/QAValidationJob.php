@@ -44,27 +44,50 @@ class QAValidationJob implements ShouldQueue
         $wordCount = $article->word_count ?? 0;
         $density = 0;
 
-        $content = mb_strtolower(strip_tags($article->content ?? ''));
+        $rawHtml = (string) ($article->content ?? '');
+        $plainText = trim(strip_tags($rawHtml));
+        $contentLower = mb_strtolower($plainText);
         if (! empty($keyword) && $wordCount > 0) {
-            $keywordCount = substr_count($content, mb_strtolower($keyword));
+            $keywordCount = substr_count($contentLower, mb_strtolower($keyword));
             $density = ($keywordCount / $wordCount) * 100;
         }
+
+        $h1Count = preg_match_all('/<h1\b/i', $rawHtml) ?: 0;
+        $h2Count = preg_match_all('/<h2\b/i', $rawHtml) ?: 0;
+        $h3Count = preg_match_all('/<h3\b/i', $rawHtml) ?: 0;
+        $tableCount = preg_match_all('/<table\b/i', $rawHtml) ?: 0;
+        $listCount = preg_match_all('/<(ul|ol)\b/i', $rawHtml) ?: 0;
+        $linkCount = preg_match_all('/<a\s[^>]*href=/i', $rawHtml) ?: 0;
+        $imgCount = preg_match_all('/<img\b/i', $rawHtml) ?: 0;
+        $imgWithAltCount = preg_match_all('/<img\b[^>]*\balt\s*=\s*["\'][^"\']+["\']/i', $rawHtml) ?: 0;
 
         $articleData = [
             'keyword' => $keyword,
             'title' => $article->title,
             'seo_title' => $article->seo_title,
+            'seo_title_length' => mb_strlen($article->seo_title ?? ''),
             'seo_description' => $article->seo_description,
             'seo_description_length' => mb_strlen($article->seo_description ?? ''),
             'word_count' => $wordCount,
             'keyword_density_percentage' => round($density, 2),
             'has_faqs' => ! empty($article->faqs),
-            'content_excerpt' => mb_substr($content, 0, 1000).'...',
+            'structure' => [
+                'h1_in_body' => $h1Count,
+                'h2_count' => $h2Count,
+                'h3_count' => $h3Count,
+                'table_count' => $tableCount,
+                'list_count' => $listCount,
+                'link_count' => $linkCount,
+                'image_count' => $imgCount,
+                'images_missing_alt' => max(0, $imgCount - $imgWithAltCount),
+            ],
+            'full_content' => mb_substr($plainText, 0, 24000),
         ];
 
         $context = [
             'article_data' => $articleData,
             'tenant_id' => $article->tenant_id,
+            'workspace_id' => $article->workspace_id,
             'article_id' => $article->id,
             'keyword_id' => $article->keyword_id,
         ];

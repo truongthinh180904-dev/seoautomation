@@ -26,6 +26,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { StatCard } from '@/components/shared/StatCard';
 import { toast } from 'sonner';
 import {
   useKeywordResearch,
@@ -39,38 +41,11 @@ import { useCampaigns } from '@/hooks/useCampaigns';
 import { useWebsites } from '@/hooks/useWebsites';
 import { cn } from '@/lib/utils';
 
-function StatCard({
-  title,
-  value,
-  subtext,
-  icon: Icon,
-  iconBg,
-}: {
-  title: string;
-  value: string | number;
-  subtext: string;
-  icon: React.ComponentType<{ className?: string }>;
-  iconBg: string;
-}) {
-  return (
-    <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-xs transition-all duration-200 hover:shadow-sm">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-medium text-slate-500">{title}</p>
-        <div className={cn('p-2 rounded-xl', iconBg)}>
-          <Icon className="w-4 h-4" />
-        </div>
-      </div>
-      <p className="mt-2 text-2xl font-bold text-slate-800">{value}</p>
-      <p className="mt-1 text-xs text-slate-400">{subtext}</p>
-    </div>
-  );
-}
-
 const INTENT_MAP: Record<SearchIntent, { label: string; bg: string; text: string }> = {
-  informational: { label: 'Thông tin', bg: 'bg-blue-50', text: 'text-blue-700' },
-  commercial: { label: 'Thương mại', bg: 'bg-purple-50', text: 'text-purple-700' },
-  transactional: { label: 'Giao dịch', bg: 'bg-emerald-50', text: 'text-emerald-700' },
-  navigational: { label: 'Điều hướng', bg: 'bg-amber-50', text: 'text-amber-700' },
+  informational: { label: 'Thông tin', bg: 'bg-[#EAF3FF]', text: 'text-[#2583E9]' },
+  commercial: { label: 'Thương mại', bg: 'bg-[#F1F5F9]', text: 'text-[#172B4D]' },
+  transactional: { label: 'Giao dịch', bg: 'bg-[#ECFDF5]', text: 'text-[#16A36A]' },
+  navigational: { label: 'Điều hướng', bg: 'bg-[#FEF6E7]', text: 'text-[#E9A23B]' },
 };
 
 function KeywordResearchContent() {
@@ -251,35 +226,27 @@ function KeywordResearchContent() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-blue-600" />
-            Khám phá & Gom cụm Từ khóa AI
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Khai phá từ khóa liên quan, phân loại Intent, kiến tạo cụm chủ đề Silo và đẩy thẳng vào Chiến dịch xuất bản.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="bg-amber-50 text-amber-800 border-amber-200 text-xs px-3 py-1 font-semibold">
-            <Coins className="w-3.5 h-3.5 text-amber-600 mr-1.5" />
+      <PageHeader
+        title="Khám phá & Gom cụm Từ khóa AI"
+        description="Khai phá từ khóa liên quan, phân loại Intent, kiến tạo cụm chủ đề Silo và đẩy thẳng vào Chiến dịch xuất bản."
+        actions={
+          <Badge variant="outline" className="bg-[#FEF6E7] text-[#E9A23B] border-[#FDE68A] text-xs px-3 py-1 font-medium">
+            <Coins className="w-3.5 h-3.5 mr-1" />
             Phí nghiên cứu: 2 Credits / đợt
           </Badge>
-        </div>
-      </div>
+        }
+      />
 
       {/* Hero Search Box Card */}
-      <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-xs">
+      <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
         <form onSubmit={handleResearch} className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#98A2B3]" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Nhập từ khóa hạt giống (VD: bọc răng sứ, niềng răng trong suốt, dán sứ veneer...)"
-              className="pl-10 h-10 rounded-2xl text-xs font-medium border-slate-200 bg-slate-50/60 focus:bg-white"
+              className="pl-10 h-10 text-xs font-medium"
               disabled={researchMutation.isPending}
             />
           </div>
@@ -288,7 +255,7 @@ function KeywordResearchContent() {
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value as 'vi' | 'en')}
-              className="h-10 rounded-2xl border border-slate-200 bg-slate-50/60 px-3 text-xs font-medium focus:bg-white outline-none"
+              className="h-10 rounded-[9px] border border-[#E8EDF3] bg-white px-3 text-xs font-medium text-[#172B4D] focus:border-[#2583E9] outline-none"
               disabled={researchMutation.isPending}
             >
               <option value="vi">Tiếng Việt (VN)</option>
@@ -298,7 +265,7 @@ function KeywordResearchContent() {
             <select
               value={limit}
               onChange={(e) => setLimit(Number(e.target.value))}
-              className="h-10 rounded-2xl border border-slate-200 bg-slate-50/60 px-3 text-xs font-medium focus:bg-white outline-none"
+              className="h-10 rounded-[9px] border border-[#E8EDF3] bg-white px-3 text-xs font-medium text-[#172B4D] focus:border-[#2583E9] outline-none"
               disabled={researchMutation.isPending}
             >
               <option value={25}>25 từ khóa</option>
@@ -308,8 +275,8 @@ function KeywordResearchContent() {
 
             <Button
               type="submit"
+              size="lg"
               disabled={researchMutation.isPending || !query.trim()}
-              className="h-10 px-5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white shadow-xs"
             >
               {researchMutation.isPending ? (
                 <>
@@ -333,30 +300,30 @@ function KeywordResearchContent() {
           <StatCard
             title="Từ khóa tìm thấy"
             value={keywords.length}
-            subtext="Gợi ý liên quan từ Google"
+            description="Gợi ý liên quan từ Google"
             icon={Search}
-            iconBg="bg-blue-50 text-blue-600"
+            tone="primary"
           />
           <StatCard
             title="Tổng Search Volume"
             value={totalVolume.toLocaleString()}
-            subtext="Lượt tìm kiếm/tháng"
+            description="Lượt tìm kiếm/tháng"
             icon={TrendingUp}
-            iconBg="bg-emerald-50 text-emerald-600"
+            tone="success"
           />
           <StatCard
             title="Độ khó TB (KD)"
             value={`${avgDifficulty}/100`}
-            subtext={avgDifficulty <= 30 ? 'Dễ cạnh tranh' : avgDifficulty <= 60 ? 'Mức độ vừa' : 'Cạnh tranh cao'}
+            description={avgDifficulty <= 30 ? 'Dễ cạnh tranh' : avgDifficulty <= 60 ? 'Mức độ vừa' : 'Cạnh tranh cao'}
             icon={BarChart3}
-            iconBg="bg-amber-50 text-amber-600"
+            tone="warning"
           />
           <StatCard
             title="Cụm chủ đề Silo"
             value={clusters.length > 0 ? clusters.length : 'Chưa gom cụm'}
-            subtext="Phân nhóm semantic"
+            description="Phân nhóm semantic"
             icon={Layers}
-            iconBg="bg-purple-50 text-purple-600"
+            tone="neutral"
           />
         </div>
       )}
@@ -365,15 +332,15 @@ function KeywordResearchContent() {
       {keywords.length > 0 && (
         <div className="space-y-4">
           {/* Action Toolbar & Switcher */}
-          <div className="rounded-3xl border border-slate-100 bg-white p-3.5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             {/* View switcher */}
-            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl">
+            <div className="flex items-center gap-1 bg-[#F8FAFC] border border-[#E8EDF3] p-1 rounded-[10px]">
               <button
                 type="button"
                 onClick={() => setActiveTab('table')}
                 className={cn(
-                  'px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all',
-                  activeTab === 'table' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  'px-3.5 py-1.5 text-xs font-medium rounded-[8px] transition-colors',
+                  activeTab === 'table' ? 'bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.06)]' : 'text-[#667085] hover:text-[#172B4D]'
                 )}
               >
                 Danh sách từ khóa ({filteredKeywords.length})
@@ -388,11 +355,11 @@ function KeywordResearchContent() {
                   }
                 }}
                 className={cn(
-                  'px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5',
-                  activeTab === 'clusters' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  'px-3.5 py-1.5 text-xs font-medium rounded-[8px] transition-colors flex items-center gap-1.5',
+                  activeTab === 'clusters' ? 'bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.06)]' : 'text-[#667085] hover:text-[#172B4D]'
                 )}
               >
-                <Layers className="w-3.5 h-3.5 text-purple-600" />
+                <Layers className="w-3.5 h-3.5 text-[#2583E9]" />
                 Cụm chủ đề Silo {clusters.length > 0 ? `(${clusters.length})` : ''}
               </button>
             </div>
@@ -404,7 +371,6 @@ function KeywordResearchContent() {
                 size="sm"
                 onClick={handleCluster}
                 disabled={clusterMutation.isPending || keywords.length < 2}
-                className="rounded-xl border-slate-200 text-xs font-semibold hover:bg-slate-50"
               >
                 {clusterMutation.isPending ? (
                   <>
@@ -413,7 +379,7 @@ function KeywordResearchContent() {
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-3.5 h-3.5 mr-1.5 text-purple-600" />
+                    <Sparkles className="w-3.5 h-3.5 mr-1.5 text-[#2583E9]" />
                     Gom cụm Semantic Silo
                   </>
                 )}
@@ -423,7 +389,6 @@ function KeywordResearchContent() {
                 size="sm"
                 onClick={() => setIsSaveOpen(true)}
                 disabled={selectedKeywords.size === 0 || saveMutation.isPending}
-                className="rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white shadow-xs"
               >
                 <FolderPlus className="w-3.5 h-3.5 mr-1.5" />
                 Lưu vào Chiến dịch ({selectedKeywords.size})
@@ -435,14 +400,14 @@ function KeywordResearchContent() {
           {activeTab === 'table' && (
             <div className="space-y-4">
               {/* Filter controls */}
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 rounded-2xl border border-slate-100 bg-white p-3 shadow-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 rounded-[14px] border border-[#E8EDF3] bg-white p-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#98A2B3]" />
                   <input
                     value={filterSearch}
                     onChange={(e) => setFilterSearch(e.target.value)}
                     placeholder="Lọc từ khóa trong kết quả..."
-                    className="w-full pl-9 pr-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white outline-none"
+                    className="w-full h-9 pl-9 pr-3 text-xs font-medium rounded-[9px] border border-[#E8EDF3] bg-white text-[#172B4D] placeholder:text-[#98A2B3] focus:border-[#2583E9] outline-none"
                   />
                 </div>
 
@@ -450,7 +415,7 @@ function KeywordResearchContent() {
                   <select
                     value={intentFilter}
                     onChange={(e) => setIntentFilter(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white outline-none text-slate-700"
+                    className="w-full h-9 px-3 text-xs font-medium rounded-[9px] border border-[#E8EDF3] bg-white focus:border-[#2583E9] outline-none text-[#172B4D]"
                   >
                     <option value="all">Tất cả Ý định (Intent)</option>
                     <option value="informational">Thông tin</option>
@@ -464,7 +429,7 @@ function KeywordResearchContent() {
                   <select
                     value={difficultyFilter}
                     onChange={(e) => setDifficultyFilter(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white outline-none text-slate-700"
+                    className="w-full h-9 px-3 text-xs font-medium rounded-[9px] border border-[#E8EDF3] bg-white focus:border-[#2583E9] outline-none text-[#172B4D]"
                   >
                     <option value="all">Độ khó: Tất cả</option>
                     <option value="easy">Dễ (KD 0 - 30)</option>
@@ -477,7 +442,7 @@ function KeywordResearchContent() {
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                    className="w-full px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white outline-none text-slate-700"
+                    className="w-full h-9 px-3 text-xs font-medium rounded-[9px] border border-[#E8EDF3] bg-white focus:border-[#2583E9] outline-none text-[#172B4D]"
                   >
                     <option value="volume_desc">Volume cao nhất</option>
                     <option value="volume_asc">Volume thấp nhất</option>
@@ -488,28 +453,28 @@ function KeywordResearchContent() {
               </div>
 
               {/* Research Table */}
-              <div className="rounded-3xl border border-slate-100 bg-white shadow-xs overflow-hidden">
+              <div className="rounded-[14px] border border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)] overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-slate-100">
-                    <thead className="bg-slate-50/70">
+                  <table className="min-w-full divide-y divide-[#E8EDF3]">
+                    <thead className="bg-[#F8FAFC]">
                       <tr>
                         <th className="px-5 py-3.5 text-left w-10">
                           <input
                             type="checkbox"
                             checked={selectedKeywords.size === filteredKeywords.length && filteredKeywords.length > 0}
                             onChange={() => handleToggleSelectAll(filteredKeywords)}
-                            className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                            className="w-4 h-4 rounded border-[#D0D9E4] text-[#2583E9] focus:ring-[#2583E9] cursor-pointer"
                           />
                         </th>
-                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-slate-500">Từ khóa & LSI</th>
-                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-slate-500">Ý định (Intent)</th>
-                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-slate-500">Search Volume</th>
-                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-slate-500">Độ khó (KD)</th>
-                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-slate-500">Giá CPC</th>
-                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-slate-500">Gợi ý Silo</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-[#667085]">Từ khóa & LSI</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-[#667085]">Ý định (Intent)</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-[#667085]">Search Volume</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-[#667085]">Độ khó (KD)</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-[#667085]">Giá CPC</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-[#667085]">Gợi ý Silo</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
+                    <tbody className="divide-y divide-[#E8EDF3] bg-white">
                       {filteredKeywords.map((kw, idx) => {
                         const isChecked = selectedKeywords.has(kw.keyword);
                         const intentConfig = INTENT_MAP[kw.search_intent] || INTENT_MAP.informational;
@@ -520,73 +485,73 @@ function KeywordResearchContent() {
                             onClick={() => handleToggleSelectOne(kw.keyword)}
                             className={cn(
                               'cursor-pointer transition-colors duration-150',
-                              isChecked ? 'bg-blue-50/40' : 'hover:bg-slate-50/70'
+                              isChecked ? 'bg-[#EAF3FF]/50' : 'hover:bg-[#F8FAFC]'
                             )}
                           >
-                            <td className="px-5 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            <td className="px-5 py-3.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                               <input
                                 type="checkbox"
                                 checked={isChecked}
                                 onChange={() => handleToggleSelectOne(kw.keyword)}
-                                className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                className="w-4 h-4 rounded border-[#D0D9E4] text-[#2583E9] focus:ring-[#2583E9] cursor-pointer"
                               />
                             </td>
 
-                            <td className="px-4 py-4">
+                            <td className="px-4 py-3.5">
                               <div className="flex flex-col gap-1">
-                                <span className="text-sm font-semibold text-slate-900">{kw.keyword}</span>
+                                <span className="text-sm font-semibold text-[#172B4D]">{kw.keyword}</span>
                                 {kw.lsi_keywords && kw.lsi_keywords.length > 0 && (
                                   <div className="flex flex-wrap gap-1">
                                     {kw.lsi_keywords.slice(0, 3).map((lsi, lsiIdx) => (
-                                      <span key={lsiIdx} className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-slate-100 text-slate-500">
+                                      <span key={lsiIdx} className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#667085]">
                                         {lsi}
                                       </span>
                                     ))}
                                     {kw.lsi_keywords.length > 3 && (
-                                      <span className="text-[10px] text-slate-400">+{kw.lsi_keywords.length - 3}</span>
+                                      <span className="text-[10px] text-[#98A2B3]">+{kw.lsi_keywords.length - 3}</span>
                                     )}
                                   </div>
                                 )}
                               </div>
                             </td>
 
-                            <td className="px-4 py-4 whitespace-nowrap">
-                              <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-semibold', intentConfig.bg, intentConfig.text)}>
+                            <td className="px-4 py-3.5 whitespace-nowrap">
+                              <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-medium', intentConfig.bg, intentConfig.text)}>
                                 {intentConfig.label}
                               </span>
                             </td>
 
-                            <td className="px-4 py-4 whitespace-nowrap text-sm font-semibold text-slate-800">
+                            <td className="px-4 py-3.5 whitespace-nowrap text-sm font-semibold text-[#172B4D]">
                               {kw.search_volume.toLocaleString()}
                             </td>
 
-                            <td className="px-4 py-4 whitespace-nowrap">
+                            <td className="px-4 py-3.5 whitespace-nowrap">
                               <span
                                 className={cn(
-                                  'px-2 py-0.5 rounded-full text-[11px] font-semibold border',
+                                  'px-2.5 py-0.5 rounded-full text-[11px] font-medium border',
                                   kw.difficulty <= 30
-                                    ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                                    ? 'text-[#16A36A] bg-[#ECFDF5] border-[#A7F3D0]'
                                     : kw.difficulty <= 60
-                                    ? 'text-amber-700 bg-amber-50 border-amber-200'
-                                    : 'text-rose-700 bg-rose-50 border-rose-200'
+                                    ? 'text-[#E9A23B] bg-[#FEF6E7] border-[#FDE68A]'
+                                    : 'text-[#E35D5B] bg-[#FEF2F2] border-[#FECACA]'
                                 )}
                               >
                                 {kw.difficulty}/100
                               </span>
                             </td>
 
-                            <td className="px-4 py-4 whitespace-nowrap text-xs font-medium text-slate-600">
+                            <td className="px-4 py-3.5 whitespace-nowrap text-xs font-medium text-[#667085]">
                               ${kw.cpc ? Number(kw.cpc).toFixed(2) : '0.35'}
                             </td>
 
-                            <td className="px-4 py-4 whitespace-nowrap text-xs text-slate-500">
+                            <td className="px-4 py-3.5 whitespace-nowrap text-xs text-[#667085]">
                               {kw.pillar_topic ? (
-                                <span className="inline-flex items-center gap-1 font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md">
-                                  <Network className="w-3 h-3" />
+                                <span className="inline-flex items-center gap-1 font-medium text-[#172B4D] bg-[#F1F5F9] px-2.5 py-0.5 rounded-full">
+                                  <Network className="w-3 h-3 text-[#2583E9]" />
                                   {kw.pillar_topic}
                                 </span>
                               ) : (
-                                <span className="text-slate-400">-</span>
+                                <span className="text-[#98A2B3]">-</span>
                               )}
                             </td>
                           </tr>
@@ -603,18 +568,18 @@ function KeywordResearchContent() {
           {activeTab === 'clusters' && (
             <div className="space-y-4">
               {clusters.length === 0 ? (
-                <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center shadow-xs">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-600">
+                <div className="rounded-[14px] border border-dashed border-[#D5E0EC] bg-white p-12 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] bg-[#EAF3FF] text-[#2583E9]">
                     <Sparkles className="h-6 w-6" />
                   </div>
-                  <h3 className="mt-4 text-base font-bold text-slate-800">Chưa gom cụm chủ đề Semantic</h3>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <h3 className="mt-4 text-base font-semibold text-[#172B4D]">Chưa gom cụm chủ đề Semantic</h3>
+                  <p className="mt-1 text-sm text-[#667085]">
                     Bấm &quot;Gom cụm Semantic bằng AI&quot; để nhóm từ khóa theo kiến trúc Pillar & Cluster Silo.
                   </p>
                   <Button
                     onClick={handleCluster}
                     disabled={clusterMutation.isPending}
-                    className="mt-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-xs font-semibold text-white shadow-xs"
+                    className="mt-4"
                   >
                     <Sparkles className="w-3.5 h-3.5 mr-1.5" />
                     Bắt đầu gom cụm AI
@@ -625,42 +590,42 @@ function KeywordResearchContent() {
                   {clusters.map((cluster, cIdx) => (
                     <div
                       key={cIdx}
-                      className="rounded-3xl border border-slate-100 bg-white p-5 shadow-xs transition-all hover:shadow-sm flex flex-col justify-between"
+                      className="rounded-[14px] border border-[#E8EDF3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-[#D5E0EC] flex flex-col justify-between"
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E8EDF3]">
                           <div>
-                            <span className="text-[10px] font-bold text-purple-600 uppercase tracking-wider">Cụm Silo #{cIdx + 1}</span>
-                            <h3 className="text-base font-bold text-slate-900 mt-0.5">{cluster.cluster_name}</h3>
+                            <span className="text-[10px] font-semibold text-[#2583E9] uppercase tracking-wider">Cụm Silo #{cIdx + 1}</span>
+                            <h3 className="text-base font-semibold text-[#172B4D] mt-0.5">{cluster.cluster_name}</h3>
                           </div>
                           <div className="text-right">
-                            <span className="text-xs font-bold text-slate-800">{cluster.total_search_volume.toLocaleString()} vol</span>
-                            <p className="text-[10px] text-slate-400">KD TB: {Math.round(cluster.avg_difficulty)}</p>
+                            <span className="text-xs font-semibold text-[#172B4D]">{cluster.total_search_volume.toLocaleString()} vol</span>
+                            <p className="text-[10px] text-[#98A2B3]">KD TB: {Math.round(cluster.avg_difficulty)}</p>
                           </div>
                         </div>
 
                         {/* Pillar keyword box */}
-                        <div className="mt-3.5 p-3 rounded-2xl bg-blue-50/70 border border-blue-100/80">
-                          <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wide">Trang trụ cột (Pillar Page)</p>
-                          <p className="text-xs font-bold text-slate-900 mt-1 flex items-center gap-1.5">
-                            <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <div className="mt-3.5 p-3 rounded-[12px] bg-[#EAF3FF]/60 border border-[#2583E9]/20">
+                          <p className="text-[10px] font-semibold text-[#2583E9] uppercase tracking-wide">Trang trụ cột (Pillar Page)</p>
+                          <p className="text-xs font-semibold text-[#172B4D] mt-1 flex items-center gap-1.5">
+                            <Check className="w-3.5 h-3.5 text-[#2583E9] shrink-0" />
                             {cluster.primary_keyword}
                           </p>
                         </div>
 
                         {/* Supporting keywords */}
                         <div className="mt-3">
-                          <p className="text-xs font-semibold text-slate-600 mb-2">
+                          <p className="text-xs font-medium text-[#667085] mb-2">
                             Bài viết vệ tinh ({cluster.keywords.length}):
                           </p>
                           <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                             {cluster.keywords.map((kw, kwIdx) => (
                               <div
                                 key={kwIdx}
-                                className="flex items-center justify-between text-xs p-1.5 rounded-xl hover:bg-slate-50 transition-colors"
+                                className="flex items-center justify-between text-xs p-1.5 rounded-[8px] hover:bg-[#F8FAFC] transition-colors"
                               >
-                                <span className="text-slate-800 font-medium">{kw.keyword}</span>
-                                <span className="text-[11px] text-slate-400 font-mono">
+                                <span className="text-[#172B4D] font-medium">{kw.keyword}</span>
+                                <span className="text-[11px] text-[#98A2B3] font-mono">
                                   {kw.search_volume.toLocaleString()} vol
                                 </span>
                               </div>
@@ -669,18 +634,17 @@ function KeywordResearchContent() {
                         </div>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                        <span className="text-xs text-slate-400 font-medium">{cluster.keywords.length + 1} bài viết</span>
+                      <div className="mt-4 pt-3 border-t border-[#E8EDF3] flex items-center justify-between">
+                        <span className="text-xs text-[#98A2B3] font-medium">{cluster.keywords.length + 1} bài viết</span>
                         <Button
-                          size="sm"
-                          variant="ghost"
+                          size="xs"
+                          variant="secondary"
                           onClick={() => {
                             // Chọn tất cả từ khóa trong cụm này
                             const clusterKws = [cluster.primary_keyword, ...cluster.keywords.map((k) => k.keyword)];
                             setSelectedKeywords(new Set(clusterKws));
                             setIsSaveOpen(true);
                           }}
-                          className="h-7 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
                         >
                           Lưu cụm này vào Chiến dịch
                         </Button>
@@ -696,26 +660,26 @@ function KeywordResearchContent() {
 
       {/* Save to Campaign & Silo Clusters Dialog */}
       <Dialog open={isSaveOpen} onOpenChange={setIsSaveOpen}>
-        <DialogContent className="sm:max-w-lg rounded-3xl">
+        <DialogContent className="sm:max-w-lg rounded-[16px] border-[#E8EDF3]">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold flex items-center gap-2">
-              <FolderPlus className="w-5 h-5 text-blue-600" />
+            <DialogTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+              <FolderPlus className="w-5 h-5 text-[#2583E9]" />
               Lưu vào Chiến dịch & Cụm chủ đề Silo
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[#667085]">
               Lưu <strong>{selectedKeywords.size}</strong> từ khóa đã chọn vào chiến dịch SEO để sẵn sàng cho module sản xuất bài viết hàng loạt.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
             {/* Mode: Existing Campaign vs New Campaign */}
-            <div className="flex rounded-2xl bg-slate-100 p-1">
+            <div className="flex rounded-[10px] bg-[#F8FAFC] border border-[#E8EDF3] p-1">
               <button
                 type="button"
                 onClick={() => setCampaignMode('existing')}
                 className={cn(
-                  'flex-1 py-1.5 text-xs font-semibold rounded-xl transition-all',
-                  campaignMode === 'existing' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  'flex-1 py-1.5 text-xs font-medium rounded-[8px] transition-colors',
+                  campaignMode === 'existing' ? 'bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.06)]' : 'text-[#667085]'
                 )}
               >
                 Gán vào Chiến dịch có sẵn
@@ -724,8 +688,8 @@ function KeywordResearchContent() {
                 type="button"
                 onClick={() => setCampaignMode('new')}
                 className={cn(
-                  'flex-1 py-1.5 text-xs font-semibold rounded-xl transition-all',
-                  campaignMode === 'new' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  'flex-1 py-1.5 text-xs font-medium rounded-[8px] transition-colors',
+                  campaignMode === 'new' ? 'bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.06)]' : 'text-[#667085]'
                 )}
               >
                 + Tạo Chiến dịch mới
@@ -734,11 +698,11 @@ function KeywordResearchContent() {
 
             {campaignMode === 'existing' ? (
               <div>
-                <label className="text-xs font-semibold text-slate-700">Chọn Chiến dịch đích</label>
+                <label className="text-xs font-medium text-[#172B4D]">Chọn Chiến dịch đích</label>
                 <select
                   value={targetCampaignId || ''}
                   onChange={(e) => setTargetCampaignId(e.target.value ? Number(e.target.value) : undefined)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-medium bg-white outline-none focus:border-blue-500"
+                  className="mt-1 h-9 w-full rounded-[9px] border border-[#E8EDF3] px-3 text-xs font-medium bg-white text-[#172B4D] outline-none focus:border-[#2583E9]"
                 >
                   <option value="">-- Không gắn chiến dịch (Lưu kho chung) --</option>
                   {campaignsList.map((camp) => (
@@ -750,28 +714,28 @@ function KeywordResearchContent() {
               </div>
             ) : (
               <div>
-                <label className="text-xs font-semibold text-slate-700">Tên Chiến dịch mới</label>
+                <label className="text-xs font-medium text-[#172B4D]">Tên Chiến dịch mới</label>
                 <Input
                   value={newCampaignName}
                   onChange={(e) => setNewCampaignName(e.target.value)}
                   placeholder="VD: Chiến dịch SEO Dịch vụ Nha khoa Q1"
-                  className="mt-1 rounded-xl text-xs"
+                  className="mt-1 text-xs"
                 />
               </div>
             )}
 
             {/* Silo Options */}
-            <div className="space-y-2.5 pt-2 border-t border-slate-100">
+            <div className="space-y-2.5 pt-2 border-t border-[#E8EDF3]">
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoCreateClusters}
                   onChange={(e) => setAutoCreateClusters(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  className="mt-0.5 w-4 h-4 rounded border-[#D0D9E4] text-[#2583E9] focus:ring-[#2583E9]"
                 />
                 <div className="text-xs">
-                  <span className="font-semibold text-slate-800">Tự động tạo Cụm chủ đề (Topic Clusters) tương ứng</span>
-                  <p className="text-[11px] text-slate-400">
+                  <span className="font-medium text-[#172B4D]">Tự động tạo Cụm chủ đề (Topic Clusters) tương ứng</span>
+                  <p className="text-[11px] text-[#98A2B3]">
                     Hệ thống sẽ tự động cấu trúc các bài viết theo chuẩn Silo: 1 Pillar Page kết nối các Supporting Articles.
                   </p>
                 </div>
@@ -782,11 +746,11 @@ function KeywordResearchContent() {
                   type="checkbox"
                   checked={distributeSchedule}
                   onChange={(e) => setDistributeSchedule(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  className="mt-0.5 w-4 h-4 rounded border-[#D0D9E4] text-[#2583E9] focus:ring-[#2583E9]"
                 />
                 <div className="text-xs">
-                  <span className="font-semibold text-slate-800">Tự động phân bổ lịch xuất bản đều đặn (Cadence)</span>
-                  <p className="text-[11px] text-slate-400">
+                  <span className="font-medium text-[#172B4D]">Tự động phân bổ lịch xuất bản đều đặn (Cadence)</span>
+                  <p className="text-[11px] text-[#98A2B3]">
                     Tránh đăng hàng loạt trong 1 ngày làm Google nghi ngờ; chia đều các bài viết theo ngày.
                   </p>
                 </div>
@@ -795,22 +759,22 @@ function KeywordResearchContent() {
 
             {/* Cadence Settings if distributeSchedule is true */}
             {distributeSchedule && (
-              <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 grid grid-cols-2 gap-3 animate-in fade-in">
+              <div className="p-3.5 bg-[#F8FAFC] rounded-[12px] border border-[#E8EDF3] grid grid-cols-2 gap-3 animate-in fade-in">
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-600">Ngày bắt đầu đăng</label>
+                  <label className="text-[11px] font-medium text-[#667085]">Ngày bắt đầu đăng</label>
                   <Input
                     type="date"
                     value={scheduleStartDate}
                     onChange={(e) => setScheduleStartDate(e.target.value)}
-                    className="mt-1 rounded-xl text-xs bg-white"
+                    className="mt-1 text-xs bg-white"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-600">Số bài đăng / ngày</label>
+                  <label className="text-[11px] font-medium text-[#667085]">Số bài đăng / ngày</label>
                   <select
                     value={scheduleArticlesPerDay}
                     onChange={(e) => setScheduleArticlesPerDay(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium outline-none"
+                    className="mt-1 h-9 w-full rounded-[9px] border border-[#E8EDF3] bg-white px-2.5 text-xs font-medium text-[#172B4D] outline-none focus:border-[#2583E9]"
                   >
                     <option value={1}>1 bài / ngày</option>
                     <option value={2}>2 bài / ngày (Khuyên dùng)</option>
@@ -828,7 +792,6 @@ function KeywordResearchContent() {
               size="sm"
               onClick={() => setIsSaveOpen(false)}
               disabled={saveMutation.isPending}
-              className="rounded-xl text-xs"
             >
               Hủy
             </Button>
@@ -836,7 +799,6 @@ function KeywordResearchContent() {
               size="sm"
               onClick={handleSaveToCampaign}
               disabled={saveMutation.isPending || selectedKeywords.size === 0}
-              className="rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white shadow-xs"
             >
               {saveMutation.isPending ? (
                 <>
@@ -859,7 +821,7 @@ export default function KeywordResearchPage() {
     <Suspense
       fallback={
         <div className="flex h-60 items-center justify-center">
-          <div className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+          <div className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-[#2583E9] border-t-transparent" />
         </div>
       }
     >

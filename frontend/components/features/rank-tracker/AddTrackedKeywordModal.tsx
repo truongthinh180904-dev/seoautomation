@@ -86,28 +86,28 @@ export default function AddTrackedKeywordModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[500px] rounded-[16px] border-[#E8EDF3]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-lg font-bold text-slate-900">
-            <Plus className="w-5 h-5 text-indigo-600" />
+          <DialogTitle className="flex items-center gap-2 text-base font-semibold text-[#172B4D]">
+            <Plus className="w-5 h-5 text-[#2583E9]" />
             Thêm từ khóa theo dõi thứ hạng
           </DialogTitle>
-          <DialogDescription className="text-sm text-slate-500">
+          <DialogDescription className="text-xs text-[#667085]">
             Theo dõi vị trí Top 100 Google Search hàng ngày cho website{' '}
-            <span className="font-semibold text-slate-700">{websiteDomain}</span>.
+            <span className="font-semibold text-[#172B4D]">{websiteDomain}</span>.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           {errorMessage && (
-            <div className="p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">
+            <div className="p-3 text-xs font-medium text-[#E35D5B] bg-[#FEF2F2] border border-[#FECACA]/60 rounded-[10px]">
               {errorMessage}
             </div>
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="keyword" className="text-xs font-semibold text-slate-700">
-              Từ khóa theo dõi <span className="text-red-500">*</span>
+            <Label htmlFor="keyword" className="text-xs font-medium text-[#172B4D]">
+              Từ khóa theo dõi <span className="text-[#E35D5B]">*</span>
             </Label>
             <Input
               id="keyword"
@@ -120,7 +120,7 @@ export default function AddTrackedKeywordModal({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="targetUrl" className="text-xs font-semibold text-slate-700">
+            <Label htmlFor="targetUrl" className="text-xs font-medium text-[#172B4D]">
               URL bài viết mục tiêu (Tùy chọn)
             </Label>
             <Input
@@ -130,14 +130,14 @@ export default function AddTrackedKeywordModal({
               onChange={(e) => setTargetUrl(e.target.value)}
               disabled={addMutation.isPending}
             />
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-[#98A2B3]">
               Để trống nếu muốn tự động khớp bất kỳ URL nào thuộc domain.
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-slate-700">Quốc gia (Vị trí)</Label>
+              <Label className="text-xs font-medium text-[#172B4D]">Quốc gia (Vị trí)</Label>
               <Select
                 value={country}
                 onValueChange={(val) => {
@@ -145,25 +145,25 @@ export default function AddTrackedKeywordModal({
                 }}
                 disabled={addMutation.isPending}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="w-full rounded-[9px] border-[#E8EDF3]">
                   <SelectValue placeholder="Chọn quốc gia" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="vn">
                     <span className="flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5 text-slate-500" />
+                      <Globe className="w-3.5 h-3.5 text-[#667085]" />
                       Việt Nam (vn)
                     </span>
                   </SelectItem>
                   <SelectItem value="us">
                     <span className="flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5 text-slate-500" />
+                      <Globe className="w-3.5 h-3.5 text-[#667085]" />
                       Hoa Kỳ (us)
                     </span>
                   </SelectItem>
                   <SelectItem value="uk">
                     <span className="flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5 text-slate-500" />
+                      <Globe className="w-3.5 h-3.5 text-[#667085]" />
                       Vương Quốc Anh (uk)
                     </span>
                   </SelectItem>
@@ -172,7 +172,7 @@ export default function AddTrackedKeywordModal({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-slate-700">Thiết bị</Label>
+              <Label className="text-xs font-medium text-[#172B4D]">Thiết bị</Label>
               <Select
                 value={device}
                 onValueChange={(val) => {
@@ -182,19 +182,19 @@ export default function AddTrackedKeywordModal({
                 }}
                 disabled={addMutation.isPending}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="w-full rounded-[9px] border-[#E8EDF3]">
                   <SelectValue placeholder="Chọn thiết bị" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="desktop">
                     <span className="flex items-center gap-1.5">
-                      <Monitor className="w-3.5 h-3.5 text-slate-500" />
+                      <Monitor className="w-3.5 h-3.5 text-[#667085]" />
                       Máy tính (Desktop)
                     </span>
                   </SelectItem>
                   <SelectItem value="mobile">
                     <span className="flex items-center gap-1.5">
-                      <Smartphone className="w-3.5 h-3.5 text-slate-500" />
+                      <Smartphone className="w-3.5 h-3.5 text-[#667085]" />
                       Điện thoại (Mobile)
                     </span>
                   </SelectItem>
@@ -204,7 +204,7 @@ export default function AddTrackedKeywordModal({
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-slate-700">Tần suất kiểm tra</Label>
+            <Label className="text-xs font-medium text-[#172B4D]">Tần suất kiểm tra</Label>
             <Select
               value={trackingFrequency}
               onValueChange={(val) => {
@@ -214,7 +214,7 @@ export default function AddTrackedKeywordModal({
               }}
               disabled={addMutation.isPending}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger className="w-full rounded-[9px] border-[#E8EDF3]">
                 <SelectValue placeholder="Tần suất kiểm tra" />
               </SelectTrigger>
               <SelectContent>
@@ -235,7 +235,6 @@ export default function AddTrackedKeywordModal({
             </Button>
             <Button
               type="submit"
-              className="bg-indigo-600 hover:bg-indigo-700 text-white"
               disabled={addMutation.isPending || !keyword.trim()}
             >
               {addMutation.isPending ? (

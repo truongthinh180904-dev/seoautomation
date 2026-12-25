@@ -86,19 +86,19 @@ export function StyleCloningModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] sm:max-w-2xl rounded-2xl p-6 max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[95vw] sm:max-w-2xl rounded-[16px] border-[#E8EDF3] bg-white p-6 max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-lg">
-            <PenTool className="h-5 w-5 text-violet-600" />
+          <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-[#172B4D]">
+            <PenTool className="h-5 w-5 text-[#2583E9]" />
             Copy Văn Phong từ Link Bài Viết Mẫu (Style Cloning)
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-xs text-[#667085]">
             Dán 1–3 link bài viết có cách trình bày &amp; giọng văn bạn thích. Hệ thống sẽ học <strong>khuôn văn phong</strong> và lưu lại để tái sử dụng ($0 phí phân tích lại), trong khi <strong>nội dung &amp; dữ liệu vẫn lấy từ Top 3 SERP</strong>.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="rounded-xl border border-violet-200 bg-violet-50/70 px-3.5 py-2.5 flex items-center gap-2 text-xs text-violet-800">
-          <ShieldCheck className="h-4 w-4 text-violet-600 shrink-0" />
+        <div className="rounded-[12px] border border-[#2583E9]/20 bg-[#EAF3FF] px-3.5 py-2.5 flex items-center gap-2 text-xs text-[#172B4D]">
+          <ShieldCheck className="h-4 w-4 text-[#2583E9] shrink-0" />
           <span>
             Cam kết tách biệt: <strong>Chỉ học văn phong, nhịp câu, bố cục trình bày &amp; CTA</strong> — tuyệt đối không sao chép thông tin hay bịa dữ liệu từ bài mẫu.
           </span>
@@ -107,11 +107,11 @@ export function StyleCloningModal({
         <div className="space-y-4 py-1">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-700">Gắn vào Hồ sơ Doanh nghiệp (Skill)</label>
+              <label className="text-xs font-semibold text-[#172B4D]">Gắn vào Hồ sơ Doanh nghiệp (Skill)</label>
               <select
                 value={selectedBrandId}
                 onChange={(e) => setSelectedBrandId(e.target.value)}
-                className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800"
+                className="w-full h-9 rounded-[9px] border border-[#E8EDF3] bg-white px-3 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-none"
               >
                 <option value="">-- Chỉ phân tích xem trước --</option>
                 {brands.map((b) => (
@@ -123,20 +123,21 @@ export function StyleCloningModal({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-700">Tên gọi phong cách (Tùy chọn)</label>
+              <label className="text-xs font-semibold text-[#172B4D]">Tên gọi phong cách (Tùy chọn)</label>
               <Input
                 placeholder="VD: Văn phong chuyên gia dễ hiểu"
                 value={styleName}
                 onChange={(e) => setStyleName(e.target.value)}
+                className="rounded-[9px]"
               />
             </div>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-slate-700">Link bài viết mẫu (Tối đa 3 link)</label>
+              <label className="text-xs font-semibold text-[#172B4D]">Link bài viết mẫu (Tối đa 3 link)</label>
               {urls.length < 3 && (
-                <Button type="button" variant="ghost" size="sm" onClick={handleAddUrl} className="h-7 text-xs text-violet-700">
+                <Button type="button" variant="ghost" size="sm" onClick={handleAddUrl} className="h-7 text-xs text-[#2583E9] hover:bg-[#EAF3FF] rounded-[9px]">
                   <Plus className="h-3.5 w-3.5 mr-1" /> Thêm link
                 </Button>
               )}
@@ -147,6 +148,7 @@ export function StyleCloningModal({
                   placeholder={`https://example.com/bai-viet-mau-${idx + 1}`}
                   value={u}
                   onChange={(e) => handleUpdateUrl(idx, e.target.value)}
+                  className="rounded-[9px]"
                 />
                 {urls.length > 1 && (
                   <Button
@@ -154,7 +156,7 @@ export function StyleCloningModal({
                     variant="ghost"
                     size="icon"
                     onClick={() => handleRemoveUrl(idx)}
-                    className="text-slate-400 hover:text-rose-600"
+                    className="text-[#98A2B3] hover:text-[#E35D5B] hover:bg-[#FEF2F2] rounded-[9px]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -164,17 +166,17 @@ export function StyleCloningModal({
           </div>
 
           {result && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-2.5 text-xs">
+            <div className="rounded-[12px] border border-[#16A36A]/20 bg-[#ECFDF5] p-4 space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-emerald-800 flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                <span className="font-semibold text-[#16A36A] flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-[#16A36A]" />
                   Style Blueprint: {result.style_blueprint.style_name || 'Đã trích xuất'}
                 </span>
-                <Badge variant="secondary" className="bg-white text-emerald-700">
+                <Badge variant="secondary" className="rounded-full bg-white text-[#16A36A]">
                   Đã lưu tái sử dụng
                 </Badge>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-700">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[#172B4D]">
                 <div><strong>Giọng văn:</strong> {result.style_blueprint.voice_and_tone}</div>
                 <div><strong>Xưng hô:</strong> {result.style_blueprint.pronoun_usage}</div>
                 <div><strong>Mở bài (Hook):</strong> {result.style_blueprint.opening_hook_style}</div>
@@ -187,14 +189,14 @@ export function StyleCloningModal({
         </div>
 
         <DialogFooter className="pt-2">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="rounded-[9px] border-[#E8EDF3] text-[#667085]">
             Đóng
           </Button>
           <Button
             type="button"
             disabled={extractMutation.isPending}
             onClick={handleExtract}
-            className="bg-violet-600 hover:bg-violet-700 text-white"
+            className="rounded-[9px] bg-[#2583E9] hover:bg-[#1474D4] text-white"
           >
             {extractMutation.isPending ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />

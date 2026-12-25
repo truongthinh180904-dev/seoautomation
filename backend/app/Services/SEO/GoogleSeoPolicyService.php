@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Services\SEO;
+
+/**
+ * Centralizes official Google Search Central policies & People-First SEO editorial standards
+ * (Google Search Essentials, Helpful People-First Content, Spam Policies / Scaled Content Abuse,
+ * Generative AI Content Guidance, E-E-A-T & Quality Rater Guidelines, Title Links, Meta Description,
+ * Image SEO, Crawlable Links & Structured Data).
+ */
+class GoogleSeoPolicyService
+{
+    public function outlinePolicyBlock(): string
+    {
+        return <<<'TXT'
+=== CHUẨN DÀN Ý GOOGLE PEOPLE-FIRST & SEARCH ESSENTIALS (BẮT BUỘC) ===
+1. Bám sát Search Intent & trả lời trực diện ngay từ đầu:
+   - Mở bài phải đi thẳng vào vấn đề và câu trả lời cốt lõi mà người tìm kiếm đang cần, KHÔNG lan man nhập đề sáo rỗng.
+2. Tạo Information Gain (giá trị mới vượt trội đối thủ Top 10):
+   - Dựa trên dữ liệu đối thủ (nếu có), tìm khoảng trống thông tin họ còn thiếu (ví dụ thực tế, tiêu chí chọn lựa, bảng so sánh, sai lầm cần tránh, quy trình từng bước) để đưa vào H2/H3.
+   - TUYỆT ĐỐI không sao chép cấu trúc hay nội dung đối thủ một cách máy móc.
+3. Cấu trúc H1 -> H2 -> H3 logic, mạch lạc, không trùng ý:
+   - H1 thể hiện chủ đề chính rõ ràng; mỗi H2 giải quyết một khía cạnh độc lập; H3 phân tích chi tiết, ví dụ thực tế hoặc hướng dẫn thực hiện.
+   - KHÔNG tạo heading vô nghĩa chỉ để nhồi từ khóa (chống Keyword Stuffing & Search-Engine-First).
+4. Không kéo dài dàn ý giả tạo:
+   - Số lượng mục H2/H3 phải vừa đủ để giải quyết trọn vẹn ý định tìm kiếm (không nhồi mục thừa chỉ để chạy theo số từ).
+5. Bao gồm mục Câu hỏi thường gặp (FAQ) sát câu hỏi thật của người dùng và Kết luận + CTA phù hợp mục đích trang.
+TXT;
+    }
+
+    public function writingPolicyBlock(int $targetWordCount, int $minWordCount, int $maxWordCount): string
+    {
+        return <<<TXT
+=== TIÊU CHUẨN VIẾT BÀI GOOGLE SEARCH ESSENTIALS, PEOPLE-FIRST & E-E-A-T (BẮT BUỘC) ===
+
+1. TUÂN THỦ CHÍNH SÁCH CHỐNG SPAM CỦA GOOGLE (VI PHẠM = LOẠI):
+- KHÔNG Keyword Stuffing: không lặp từ khóa chính/phụ một cách máy móc hay ép từ khóa vào mọi heading.
+- KHÔNG Scaled Content Abuse / Thin Content: không viết lại bề mặt kiểu "tóm tắt lại bài có sẵn trên mạng" mà không mang lại phân tích sâu, ví dụ cụ thể hoặc giá trị thực cho người đọc.
+- KHÔNG kéo dài bài bằng đoạn văn vô nghĩa: Google không quy định số từ tối thiểu hay tối đa để lên top. Độ dài mục tiêu tham khảo khoảng {$targetWordCount} từ (linh hoạt trong {$minWordCount}–{$maxWordCount} từ tùy chiều sâu chủ đề), chỉ viết những gì thật sự hữu ích.
+
+2. NGUYÊN TẮC E-E-A-T & CHỐNG BỊA ĐẶT (ZERO HALLUCINATION):
+- TUYỆT ĐỐI KHÔNG tự bịa số liệu thống kê, tỷ lệ phần trăm, năm nghiên cứu, tên tổ chức, giấy phép, chứng nhận hay review khách hàng. Chỉ dùng dữ liệu đã có trong Fact Sheet / Brand Knowledge / dữ liệu đối thủ đã cung cấp.
+- KHÔNG tự nhận mình là bác sĩ, luật sư, chuyên gia có bằng cấp hoặc bịa trải nghiệm cá nhân giả tạo.
+- Với nhóm ngành YMYL (Y tế/Nha khoa, Pháp lý, Tài chính, Bất động sản), giữ văn phong khách quan, thận trọng, có căn cứ và đặt hộp lưu ý tham khảo chuyên môn (Disclaimer) ở cuối bài.
+
+3. VĂN PHONG TỰ NHIÊN NHƯ NGƯỜI THẬT (ANTI-AI PATTERNS):
+- Viết tiếng Việt tự nhiên, sắc sảo, giàu tính thực chiến như một biên tập viên chuyên ngành đang chia sẻ cho người đọc.
+- CẤM các câu mở đầu & cụm từ sáo rỗng kiểu AI: "Trong thời đại công nghệ số hiện nay...", "Trong bối cảnh ngày càng phát triển...", "Như chúng ta đã biết...", "Không thể phủ nhận rằng...", "Tóm lại, có thể thấy rằng...", "Đóng vai trò vô cùng quan trọng...".
+- Đa dạng độ dài câu và nhịp điệu đoạn văn: xen kẽ câu ngắn dứt khoát với câu phân tích sâu; tránh lặp cùng một cấu trúc mở đoạn liên tiếp.
+- Mở bài đi thẳng vào câu trả lời nhanh (Direct Answer / Key Takeaway) trong 1–2 đoạn đầu để thỏa mãn ngay Search Intent và tối ưu hiển thị Featured Snippet / AI Overview.
+- Mỗi mục H2 cần có giá trị thực tế: phân tích nguyên nhân/cơ chế, ví dụ cụ thể, tình huống áp dụng, ưu nhược điểm hoặc bảng so sánh dễ đối chiếu.
+
+4. CẤU TRÚC ON-PAGE SEO & TRẢI NGHIỆM ĐỌC (SCANNABLE HTML):
+- Trả về DUY NHẤT JSON hợp lệ gồm 3 khóa: title, content, excerpt (không bọc markdown ```json).
+- content phải là HTML sạch chuẩn WordPress: chỉ dùng <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <blockquote>, <table>, <thead>, <tbody>, <tr>, <th>, <td>.
+- KHÔNG dùng thẻ <h1> trong content (vì title đã lưu riêng) và KHÔNG lặp lại title ở đầu content.
+- Đoạn văn ngắn gọn 2–4 câu; dùng danh sách gạch đầu dòng (<ul>/<ol>) và ít nhất 1 bảng so sánh hoặc bảng tóm tắt tiêu chí (<table>) khi phù hợp để người đọc quét nhanh.
+- Chèn Internal Links tự nhiên với anchor text giàu ngữ nghĩa nếu có trong danh sách cơ hội liên kết; chỉ trích dẫn External Link nếu là nguồn uy tín đã được cung cấp trong dữ liệu (không tự bịa URL).
+- Cuối bài có mục <h2>Câu hỏi thường gặp</h2> (trả lời thẳng, ngắn gọn, chính xác từng câu) và mục <h2>Kết luận</h2> kèm CTA tự nhiên, đúng mục đích trang.
+TXT;
+    }
+
+    public function seoMetadataPolicyBlock(): string
+    {
+        return <<<'TXT'
+=== CHUẨN GOOGLE TITLE LINKS, META DESCRIPTION & FAQ ===
+1. seo_title (tối đa 60 ký tự):
+   - Độc nhất, mô tả chính xác giá trị cốt lõi của bài viết, chứa từ khóa chính tự nhiên (ưu tiên gần đầu tiêu đề nhưng không gượng ép).
+   - Không giật tít sai sự thật, không lặp từ khóa vô nghĩa, không viết HOA toàn bộ.
+2. seo_description (135–160 ký tự):
+   - Tóm tắt ngắn gọn lợi ích/câu trả lời người đọc nhận được khi bấm vào trang; tạo động lực click tự nhiên, không nhồi danh sách từ khóa.
+3. faqs (3–5 câu hỏi):
+   - Chọn các thắc mắc thực tế nhất mà người tìm kiếm đặt ra; mỗi câu trả lời súc tích (2–4 câu), đi thẳng vào trọng tâm, hoàn toàn không bịa số liệu.
+TXT;
+    }
+
+    public function qaAuditPolicyBlock(): string
+    {
+        return <<<'TXT'
+=== BỘ TIÊU CHÍ KIỂM DUYỆT BÀI VIẾT CHUẨN GOOGLE SEARCH CENTRAL (THANG 100 ĐIỂM) ===
+Đánh giá toàn diện bài viết theo 10 tiêu chí chính thức của Google (Helpful People-First Content, Spam Policies, E-E-A-T, On-Page SEO):
+1. Search Intent & Direct Answer: Có trả lời thẳng nhu cầu tìm kiếm ngay phần đầu không?
+2. Information Gain (Giá trị thực): Có phân tích sâu, ví dụ cụ thể, bảng đối chiếu thay vì viết chung chung/viết lại bề mặt không?
+3. Anti-Spam & Keyword Naturalness: Từ khóa chính/phụ phân bổ tự nhiên, KHÔNG nhồi từ khóa (keyword stuffing), KHÔNG lạm dụng heading?
+4. Human-Like Prose (Văn phong tự nhiên): Tránh được các câu sáo rỗng kiểu AI, đọc tự nhiên và cuốn hút như người viết thật không?
+5. Zero Hallucination & E-E-A-T: Không bịa số liệu/nghiên cứu/chứng nhận; có lưu ý chuyên môn nếu thuộc ngành YMYL không?
+6. Heading Hierarchy: Phân cấp H2/H3 rõ ràng, logic, không dùng H1 trong body, không trùng ý?
+7. On-Page Metadata: SEO Title (<=60 ký tự, hấp dẫn, chính xác) và Meta Description (120–160 ký tự, rõ lợi ích)?
+8. Readability & Scannability: Đoạn văn ngắn 2–4 câu, có danh sách/bảng biểu giúp dễ đọc trên di động không?
+9. Internal/External Links & Image ALT: Liên kết tự nhiên (không nhồi/không link rác), hình ảnh (nếu có) có ALT mô tả đúng ngữ cảnh không?
+10. FAQ & CTA: Có giải đáp thắc mắc thực tế và kết luận/CTA phù hợp mục đích trang không?
+TXT;
+    }
+}

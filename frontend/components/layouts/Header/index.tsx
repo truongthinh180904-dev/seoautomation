@@ -152,16 +152,16 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between gap-3 bg-white/90 backdrop-blur-md px-4 md:px-6 border-b border-[#CFEBFC] font-sans">
+      <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between gap-3 bg-white/95 backdrop-blur-sm px-4 md:px-6 border-b border-[#E8EDF3] font-sans">
         {/* Left: Mobile trigger, Collapse restore & Breadcrumb */}
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="flex items-center md:hidden">
             <Sheet>
-              <SheetTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#9FD7F9] bg-[#CFEBFC]/30 text-[#0b5fa5] hover:bg-[#CFEBFC]/60 cursor-pointer">
+              <SheetTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[#E8EDF3] bg-white text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D] cursor-pointer">
                 <Menu className="h-4 w-4" />
                 <span className="sr-only">Mở menu</span>
               </SheetTrigger>
-              <SheetContent side="left" className="w-64 p-0 border-r-[#CFEBFC] bg-white">
+              <SheetContent side="left" className="w-64 p-0 border-r-[#E8EDF3] bg-white">
                 <SheetTitle className="sr-only">Menu Điều Hướng</SheetTitle>
                 <div className="h-full overflow-y-auto">
                   <Sidebar />
@@ -174,47 +174,47 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
             <button
               type="button"
               onClick={onToggleSidebar}
-              className="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#9FD7F9] bg-[#CFEBFC]/30 text-[#27A4F2] hover:bg-[#CFEBFC]/60 transition-colors cursor-pointer"
+              className="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[#E8EDF3] bg-white text-[#667085] hover:bg-[#EAF3FF] hover:text-[#2583E9] hover:border-[#2583E9]/30 transition-colors cursor-pointer"
               title="Mở thanh bên"
             >
               <PanelLeftOpen className="h-4 w-4" />
             </button>
           )}
 
-          {/* AuraSEO Breadcrumb */}
-          <nav className="flex items-center gap-1.5 text-xs text-[#52718a] truncate">
+          {/* Clean SaaS Breadcrumb */}
+          <nav className="flex items-center gap-1.5 text-[13px] text-[#667085] truncate">
             <Link
               href="/dashboard"
-              className="font-bold text-[#0060AF] hover:text-[#27A4F2] transition-colors hidden sm:inline"
+              className="font-medium text-[#667085] hover:text-[#2583E9] transition-colors hidden sm:inline"
             >
               AuraSeo
             </Link>
-            <ChevronRight className="h-3.5 w-3.5 text-[#9FD7F9] hidden sm:inline shrink-0" />
-            <span className="font-bold text-[#0f2537] truncate">{pageTitle}</span>
+            <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3] hidden sm:inline shrink-0" />
+            <span className="font-semibold text-[#172B4D] truncate">{pageTitle}</span>
           </nav>
         </div>
 
-        {/* Center: Signature Ice-Blue Command Search Bar (5px radius) */}
+        {/* Center: Minimalist Command Search Bar */}
         <button
           type="button"
           onClick={() => setPaletteOpen(true)}
-          className="hidden sm:flex items-center justify-between gap-3 h-9 w-full max-w-sm px-3.5 rounded-[5px] border border-[#9FD7F9]/80 bg-[#CFEBFC]/25 hover:bg-[#CFEBFC]/45 text-xs text-[#52718a] transition-colors cursor-pointer"
+          className="hidden sm:flex items-center justify-between gap-3 h-9 w-full max-w-sm px-3 rounded-[10px] border border-[#E8EDF3] bg-[#F8FAFC] hover:bg-white hover:border-[#D0D9E4] text-[13px] text-[#98A2B3] transition-colors cursor-pointer"
         >
           <span className="flex items-center gap-2 truncate">
-            <Search className="h-3.5 w-3.5 text-[#0060AF] shrink-0" />
+            <Search className="h-4 w-4 text-[#98A2B3] shrink-0" />
             <span className="truncate">Tìm bài viết, từ khóa, công cụ...</span>
           </span>
-          <kbd className="inline-flex items-center rounded-[5px] border border-[#9FD7F9] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#0060AF] shrink-0">
+          <kbd className="inline-flex items-center rounded-[6px] border border-[#E8EDF3] bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#667085] shrink-0">
             Ctrl K
           </kbd>
         </button>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="flex sm:hidden h-8 w-8 items-center justify-center rounded-[5px] bg-[#CFEBFC]/40 text-[#0060AF] cursor-pointer"
+            className="flex sm:hidden h-8 w-8 items-center justify-center rounded-[9px] border border-[#E8EDF3] bg-white text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D] cursor-pointer"
             title="Tìm kiếm nhanh"
           >
             <Search className="h-4 w-4" />
@@ -222,36 +222,36 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
 
           <Link
             href="/settings/ai-providers"
-            className="hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[5px] border border-[#9FD7F9]/80 bg-white hover:bg-[#CFEBFC]/35 text-[11px] font-semibold text-[#0060AF] transition-colors"
+            className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-[9px] border border-[#E8EDF3] bg-white hover:bg-[#F8FAFC] hover:border-[#D0D9E4] text-xs font-medium text-[#172B4D] transition-colors"
             title="Cấu hình AI & API Keys"
           >
-            <Cpu className="h-3.5 w-3.5 text-[#0060AF]" />
+            <Cpu className="h-3.5 w-3.5 text-[#2583E9]" />
             <span>AI Keys</span>
           </Link>
 
           <Link
             href="/notifications"
-            className="relative flex h-8 w-8 items-center justify-center rounded-[5px] text-[#52718a] hover:bg-[#CFEBFC]/40 hover:text-[#0060AF] transition-colors"
+            className="relative flex h-8 w-8 items-center justify-center rounded-[9px] text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D] transition-colors"
             title="Thông báo"
           >
-            <Bell className="h-4 w-4" />
+            <Bell className="h-[18px] w-[18px]" />
           </Link>
 
           <DropdownMenu>
             <DropdownMenuTrigger className="ml-0.5 outline-hidden cursor-pointer group">
-              <Avatar className="h-8 w-8 rounded-[5px] ring-1 ring-[#9FD7F9] group-hover:ring-[#0060AF] transition-all">
+              <Avatar className="h-8 w-8 rounded-full ring-1 ring-[#E8EDF3] group-hover:ring-[#2583E9] transition-all">
                 <AvatarImage src={user?.avatar_url || ''} alt={user?.name || 'User'} />
-                <AvatarFallback className="rounded-[5px] bg-[#0060AF] text-white text-[11px] font-bold">
+                <AvatarFallback className="rounded-full bg-[#EAF3FF] text-[#2583E9] text-xs font-semibold">
                   {user?.name ? getInitials(user.name) : 'U'}
                 </AvatarFallback>
               </Avatar>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-56 rounded-xl border-[#9FD7F9] shadow-lg" align="end">
+            <DropdownMenuContent className="w-56" align="end">
               <DropdownMenuLabel className="font-normal p-2.5">
-                <p className="text-xs font-bold text-[#0f2537] leading-none truncate">
+                <p className="text-[13px] font-semibold text-[#172B4D] leading-none truncate">
                   {user?.name || 'Tài khoản'}
                 </p>
-                <p className="text-[11px] text-[#52718a] leading-none mt-1 truncate">
+                <p className="text-[11px] text-[#667085] leading-none mt-1.5 truncate">
                   {user?.email || ''}
                 </p>
               </DropdownMenuLabel>
@@ -259,27 +259,27 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
               <DropdownMenuItem className="p-0">
                 <Link
                   href="/settings/ai-providers"
-                  className="flex items-center gap-2 px-2.5 py-2 w-full cursor-pointer text-xs text-[#334e68]"
+                  className="flex items-center gap-2.5 px-2.5 py-2 w-full cursor-pointer text-[13px] text-[#172B4D]"
                 >
-                  <Cpu className="w-3.5 h-3.5 text-[#27A4F2]" />
+                  <Cpu className="w-4 h-4 text-[#2583E9]" />
                   <span>Cấu hình AI & API Keys</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem className="p-0">
                 <Link
                   href="/settings/subscription"
-                  className="flex items-center gap-2 px-2.5 py-2 w-full cursor-pointer text-xs text-[#334e68]"
+                  className="flex items-center gap-2.5 px-2.5 py-2 w-full cursor-pointer text-[13px] text-[#172B4D]"
                 >
-                  <CreditCard className="w-3.5 h-3.5 text-[#27A4F2]" />
+                  <CreditCard className="w-4 h-4 text-[#2583E9]" />
                   <span>Ví Credit & Gói cước</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem className="p-0">
                 <Link
                   href="/settings"
-                  className="flex items-center gap-2 px-2.5 py-2 w-full cursor-pointer text-xs text-[#334e68]"
+                  className="flex items-center gap-2.5 px-2.5 py-2 w-full cursor-pointer text-[13px] text-[#172B4D]"
                 >
-                  <Settings className="w-3.5 h-3.5 text-[#52718a]" />
+                  <Settings className="w-4 h-4 text-[#667085]" />
                   <span>Cài đặt chung</span>
                 </Link>
               </DropdownMenuItem>
@@ -287,9 +287,9 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
                 <DropdownMenuItem className="p-0">
                   <Link
                     href="/admin"
-                    className="flex items-center gap-2 px-2.5 py-2 w-full text-[#27A4F2] cursor-pointer text-xs font-semibold"
+                    className="flex items-center gap-2.5 px-2.5 py-2 w-full text-[#2583E9] cursor-pointer text-[13px] font-semibold"
                   >
-                    <Shield className="w-3.5 h-3.5" />
+                    <Shield className="w-4 h-4" />
                     <span>Trang Quản trị Admin</span>
                   </Link>
                 </DropdownMenuItem>
@@ -298,9 +298,10 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
               <DropdownMenuItem
                 onClick={() => logout()}
                 disabled={isLoggingOut}
-                className="text-rose-600 cursor-pointer focus:text-rose-600 flex items-center gap-2 px-2.5 py-2 text-xs font-medium"
+                variant="destructive"
+                className="cursor-pointer flex items-center gap-2.5 px-2.5 py-2 text-[13px] font-medium"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-4 h-4" />
                 <span>Đăng xuất</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -310,10 +311,10 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
 
       {/* Ctrl+K Command Palette */}
       <Dialog open={paletteOpen} onOpenChange={setPaletteOpen}>
-        <DialogContent className="sm:max-w-lg p-0 overflow-hidden rounded-2xl border-[#9FD7F9] gap-0">
+        <DialogContent className="sm:max-w-lg p-0 overflow-hidden gap-0">
           <DialogTitle className="sr-only">Tìm kiếm nhanh AuraSeo</DialogTitle>
-          <div className="flex items-center border-b border-[#CFEBFC] bg-[#f8fcff] px-3.5">
-            <Search className="h-4 w-4 text-[#27A4F2] shrink-0" />
+          <div className="flex items-center border-b border-[#E8EDF3] bg-[#F8FAFC] px-4">
+            <Search className="h-4 w-4 text-[#2583E9] shrink-0" />
             <input
               type="text"
               autoFocus
@@ -327,7 +328,7 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
                 }
               }}
               placeholder="Đi tới trang, công cụ hoặc gõ từ khóa tìm bài viết..."
-              className="w-full h-12 px-3 text-sm text-[#0f2537] placeholder:text-[#627d98] outline-hidden bg-transparent"
+              className="w-full h-12 px-3 text-sm text-[#172B4D] placeholder:text-[#98A2B3] outline-hidden bg-transparent"
             />
           </div>
 
@@ -339,13 +340,13 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
                   key={item.href + item.title}
                   type="button"
                   onClick={() => handleSelectCommand(item.href)}
-                  className="flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[#334e68] hover:bg-[#CFEBFC]/45 hover:text-[#0b5fa5] transition-colors cursor-pointer"
+                  className="flex w-full items-center justify-between gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13px] text-[#172B4D] hover:bg-[#EAF3FF] hover:text-[#2583E9] transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <IconComp className="h-4 w-4 text-[#27A4F2] shrink-0" />
+                    <IconComp className="h-4 w-4 text-[#2583E9] shrink-0" />
                     <span className="truncate font-medium">{item.title}</span>
                   </div>
-                  <span className="rounded-full bg-[#eef7fe] px-2 py-0.5 text-[10px] font-medium text-[#52718a] shrink-0">
+                  <span className="rounded-full bg-[#F8FAFC] border border-[#E8EDF3] px-2.5 py-0.5 text-[10px] font-medium text-[#667085] shrink-0">
                     {item.group}
                   </span>
                 </button>
@@ -356,9 +357,9 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
               <button
                 type="button"
                 onClick={handleSearchArticles}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[#0b5fa5] bg-[#CFEBFC]/60 hover:bg-[#CFEBFC] transition-colors cursor-pointer"
+                className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-left text-[13px] font-semibold text-[#2583E9] bg-[#EAF3FF] hover:bg-[#DCEBFF] transition-colors cursor-pointer"
               >
-                <Search className="h-4 w-4 text-[#27A4F2] shrink-0" />
+                <Search className="h-4 w-4 text-[#2583E9] shrink-0" />
                 <span>Tìm trong Kho bài viết: &ldquo;{commandQuery.trim()}&rdquo;</span>
               </button>
             )}

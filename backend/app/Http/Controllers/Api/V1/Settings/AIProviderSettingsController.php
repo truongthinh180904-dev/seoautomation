@@ -34,13 +34,16 @@ class AIProviderSettingsController extends Controller
         }
 
         $validated = $request->validate([
+            'anthropic_api_key' => ['nullable', 'string', 'max:500'],
             'openai_api_key' => ['nullable', 'string', 'max:500'],
             'gemini_api_key' => ['nullable', 'string', 'max:500'],
             'pexels_api_key' => ['nullable', 'string', 'max:500'],
             'unsplash_access_key' => ['nullable', 'string', 'max:500'],
             'hybrid_routing_enabled' => ['nullable', 'boolean'],
+            'writing_provider' => ['nullable', 'string', 'in:auto,anthropic,openai,gemini'],
             'writing_quality_tier' => ['nullable', 'string', 'in:standard,premium'],
             'image_source_strategy' => ['nullable', 'string', 'in:stock,hybrid,ai'],
+            'anthropic_writing_model' => ['nullable', 'string', 'max:100'],
             'openai_writing_model' => ['nullable', 'string', 'max:100'],
             'openai_premium_model' => ['nullable', 'string', 'max:100'],
             'gemini_utility_model' => ['nullable', 'string', 'max:100'],

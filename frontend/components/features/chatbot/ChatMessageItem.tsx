@@ -466,7 +466,7 @@ function RichContentRenderer({
       elements.push(
         <div
           key={`img-block-${i}`}
-          className="my-3 overflow-hidden rounded-xl border border-sky-100 bg-gradient-to-b from-sky-50/40 to-white shadow-2xs dark:border-sky-900/60 dark:from-sky-950/20 dark:to-background"
+          className="my-3 overflow-hidden rounded-[12px] border border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
         >
           <div
             className="group/article-img relative cursor-pointer overflow-hidden"
@@ -713,14 +713,14 @@ export function ChatMessageItem({
         )}
       >
         {/* Author & Timestamp Bar */}
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground px-1">
-          <span className="font-semibold text-foreground">
+        <div className="flex items-center gap-2 text-[11px] text-[#667085] px-1">
+          <span className="font-semibold text-[#172B4D]">
             {isUser ? userName : isAssistant ? 'Aura SEO Specialist' : 'System Tool'}
           </span>
           <span>•</span>
           <span>{message.createdAt}</span>
           {isAssistant && (
-            <Badge variant="outline" className="text-[10px] py-0 px-1.5 h-4 border-purple-200 text-purple-700 bg-purple-50/50">
+            <Badge variant="outline" className="text-[10px] py-0 px-1.5 h-4 border-[#2583E9]/25 text-[#2583E9] bg-[#EAF3FF]">
               AI Copilot
             </Badge>
           )}
@@ -729,10 +729,10 @@ export function ChatMessageItem({
         {/* Message Card Container */}
         <div
           className={cn(
-            'relative rounded-2xl px-4 py-3 shadow-2xs text-sm transition-all',
+            'relative rounded-[14px] px-4 py-3 text-sm transition-all',
             isUser
-              ? 'bg-primary text-primary-foreground rounded-tr-xs selection:bg-white/20'
-              : 'bg-card border border-border text-card-foreground rounded-tl-xs'
+              ? 'bg-[#2583E9] text-white rounded-tr-[4px] selection:bg-white/20'
+              : 'bg-white border border-[#E8EDF3] text-[#172B4D] rounded-tl-[4px] shadow-[0_1px_2px_rgba(16,24,40,0.03)]'
           )}
         >
           {/* Attached Images Grid */}
@@ -778,7 +778,7 @@ export function ChatMessageItem({
                 onClick={() => setShowToolCalls(!showToolCalls)}
                 className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground font-medium"
               >
-                <Wrench className="h-3.5 w-3.5 text-purple-600" />
+                <Wrench className="h-3.5 w-3.5 text-[#2583E9]" />
                 <span>
                   {message.toolCalls.length} công cụ SEO đã thực thi
                 </span>
@@ -814,26 +814,26 @@ export function ChatMessageItem({
 
           {/* Rich Metadata Card: Article Preview */}
           {message.metadata?.articleTitle && (
-            <div className="mt-3 rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/90 via-white to-blue-50/30 p-4 text-slate-800 shadow-xs">
+            <div className="mt-3 rounded-[14px] border border-[#E8EDF3] bg-[#F8FAFC] p-4 text-[#172B4D]">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div className="space-y-1.5 flex-1">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-sky-700">
-                    <FileText className="h-4 w-4 text-sky-600" />
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2583E9]">
+                    <FileText className="h-4 w-4 text-[#2583E9]" />
                     <span>Bài viết SEO đã khởi tạo thành công</span>
                   </div>
-                  <h4 className="text-sm font-extrabold text-slate-900 leading-snug">
+                  <h4 className="text-sm font-semibold text-[#172B4D] leading-snug">
                     {message.metadata.articleTitle}
                   </h4>
 
                   {/* Thời gian tạo & Skill áp dụng */}
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                      <Clock className="h-3 w-3 text-slate-400" />
-                      <span>Thời gian tạo: <strong className="text-slate-700 font-bold">{formattedArticleCreated}</strong></span>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#667085]">
+                      <Clock className="h-3 w-3 text-[#98A2B3]" />
+                      <span>Thời gian tạo: <strong className="text-[#172B4D] font-semibold">{formattedArticleCreated}</strong></span>
                     </span>
                     {message.metadata.skillName && (
-                      <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 text-[11px] font-bold gap-1 py-0">
-                        🎯 Skill: {message.metadata.skillName}
+                      <Badge variant="outline" className="bg-[#EAF3FF] text-[#2583E9] border-[#2583E9]/20 text-[11px] font-medium gap-1 py-0">
+                        Skill: {message.metadata.skillName}
                       </Badge>
                     )}
                   </div>
@@ -841,17 +841,17 @@ export function ChatMessageItem({
 
                 <div className="flex flex-wrap gap-1.5 shrink-0 self-start">
                   {message.metadata.seoScore !== undefined && (
-                    <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-bold">
+                    <Badge variant="outline" className="bg-[#ECFDF5] text-[#16A36A] border-[#16A36A]/20 text-xs font-semibold">
                       SEO {message.metadata.seoScore}/100
                     </Badge>
                   )}
                   {message.metadata.wordCount !== undefined && (
-                    <Badge variant="outline" className="bg-sky-100/80 text-sky-800 border-sky-200 text-xs font-bold">
+                    <Badge variant="outline" className="bg-[#EAF3FF] text-[#2583E9] border-[#2583E9]/20 text-xs font-semibold">
                       {message.metadata.wordCount} từ
                     </Badge>
                   )}
                   {message.metadata.inlineImageCount !== undefined && (
-                    <Badge variant="outline" className="bg-indigo-50 text-indigo-700 border-indigo-200 text-xs font-bold">
+                    <Badge variant="outline" className="bg-white text-[#667085] border-[#E8EDF3] text-xs font-medium">
                       1 + {message.metadata.inlineImageCount} ảnh
                     </Badge>
                   )}
@@ -859,7 +859,7 @@ export function ChatMessageItem({
               </div>
 
               {/* Action Buttons Row */}
-              <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-sky-100/80 pt-3">
+              <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[#E8EDF3] pt-3">
                 {message.metadata.articleId ? (
                   <>
                     {/* Nút 1: Đăng ngay lên WordPress */}
@@ -869,10 +869,10 @@ export function ChatMessageItem({
                       disabled={isPublishing || currentArticleStatus === 'published'}
                       onClick={handleApprovePublish}
                       className={cn(
-                        'h-8 gap-1.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer',
+                        'h-8 gap-1.5 rounded-[9px] text-xs font-medium transition-all cursor-pointer',
                         currentArticleStatus === 'published'
-                          ? 'bg-emerald-600 text-white cursor-default opacity-90'
-                          : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-emerald-500/20'
+                          ? 'bg-[#16A36A] text-white cursor-default opacity-90'
+                          : 'bg-[#16A36A] hover:bg-[#138A59] text-white'
                       )}
                     >
                       {isPublishing ? (
@@ -885,7 +885,7 @@ export function ChatMessageItem({
                       <span>
                         {currentArticleStatus === 'published'
                           ? 'Đã đăng WordPress'
-                          : '🚀 Đăng ngay lên WordPress'}
+                          : 'Đăng ngay lên WordPress'}
                       </span>
                     </Button>
 
@@ -897,23 +897,23 @@ export function ChatMessageItem({
                       disabled={currentArticleStatus === 'published'}
                       onClick={() => setIsScheduleModalOpen(true)}
                       className={cn(
-                        'h-8 gap-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer',
+                        'h-8 gap-1.5 rounded-[9px] text-xs font-medium transition-colors cursor-pointer',
                         scheduledTime
-                          ? 'border-purple-300 bg-purple-50 text-purple-800 font-extrabold'
-                          : 'border-purple-200 bg-white text-purple-700 hover:bg-purple-50 hover:border-purple-300'
+                          ? 'border-[#2583E9]/35 bg-[#EAF3FF] text-[#2583E9] font-semibold'
+                          : 'border-[#E8EDF3] bg-white text-[#172B4D] hover:bg-[#F8FAFC] hover:border-[#2583E9]/40'
                       )}
                     >
-                      <Clock className="h-3.5 w-3.5 text-purple-600" />
+                      <Clock className="h-3.5 w-3.5 text-[#2583E9]" />
                       <span>
                         {scheduledTime
-                          ? `⏰ Đã lên lịch: ${scheduledTime}`
-                          : '⏰ Hẹn giờ đăng (Chọn giờ)'}
+                          ? `Đã lên lịch: ${scheduledTime}`
+                          : 'Hẹn giờ đăng (Chọn giờ)'}
                       </span>
                     </Button>
 
                     <a
                       href={`/articles/${message.metadata.articleId}/edit`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:from-sky-600 hover:to-blue-700 transition-all"
+                      className="inline-flex items-center gap-1.5 rounded-[9px] bg-[#2583E9] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1474D4] transition-colors"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       <span>Mở trong Content Studio (#{message.metadata.articleId})</span>
@@ -921,9 +921,9 @@ export function ChatMessageItem({
 
                     <a
                       href={`/articles/${message.metadata.articleId}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-1.5 text-xs font-medium text-[#172B4D] hover:bg-[#F8FAFC] transition-colors"
                     >
-                      <FileText className="h-3.5 w-3.5" />
+                      <FileText className="h-3.5 w-3.5 text-[#667085]" />
                       <span>Xem Chi Tiết Bài</span>
                     </a>
                   </>
@@ -931,7 +931,7 @@ export function ChatMessageItem({
 
                 <a
                   href="/articles"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-50 transition-colors ml-auto"
+                  className="inline-flex items-center gap-1.5 rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-1.5 text-xs font-medium text-[#667085] hover:text-[#172B4D] hover:bg-[#F8FAFC] transition-colors ml-auto"
                 >
                   <FileText className="h-3.5 w-3.5" />
                   <span>Kho Bài Viết</span>
@@ -963,19 +963,19 @@ export function ChatMessageItem({
 
           {/* Rich Metadata Card: Task Progress */}
           {message.metadata?.taskProgress !== undefined && (
-            <div className="mt-3 space-y-2 rounded-xl border border-border bg-muted/40 p-3">
+            <div className="mt-3 space-y-2 rounded-[12px] border border-[#E8EDF3] bg-[#F8FAFC] p-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-foreground flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5 text-purple-600 animate-spin" />
+                <span className="font-medium text-[#172B4D] flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-[#2583E9] animate-spin" />
                   {message.metadata.taskStep || 'Đang xử lý tác vụ ngầm...'}
                 </span>
-                <span className="font-bold text-primary">
+                <span className="font-semibold text-[#2583E9]">
                   {message.metadata.taskProgress}%
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[#E8EDF3]">
                 <div
-                  className="h-full bg-primary transition-all duration-300 rounded-full"
+                  className="h-full bg-[#2583E9] transition-all duration-300 rounded-full"
                   style={{ width: `${message.metadata.taskProgress}%` }}
                 />
               </div>
@@ -984,42 +984,42 @@ export function ChatMessageItem({
 
           {/* Rich Metadata Card: GSC Performance Widget */}
           {message.metadata?.gscData && (
-            <div className="mt-3 space-y-2 rounded-xl border border-sky-200 bg-sky-50/50 p-3 text-slate-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+            <div className="mt-3 space-y-2 rounded-[12px] border border-[#2583E9]/20 bg-[#EAF3FF]/50 p-3 text-[#172B4D]">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2583E9]">
                   <BarChart3 className="h-4 w-4" />
                   <span>Google Search Console Data</span>
                 </div>
                 {message.metadata.gscData.dateRange && (
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-[10px] text-[#667085]">
                     {message.metadata.gscData.dateRange}
                   </span>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
-                <div className="rounded-lg bg-background/80 p-2 border border-sky-100 dark:border-sky-900/60">
-                  <div className="text-[10px] text-muted-foreground">Clicks</div>
-                  <div className="text-sm font-bold text-foreground">
+                <div className="rounded-[9px] bg-white p-2 border border-[#E8EDF3]">
+                  <div className="text-[10px] text-[#667085]">Clicks</div>
+                  <div className="text-sm font-semibold text-[#172B4D]">
                     {message.metadata.gscData.clicks?.toLocaleString() ?? 0}
                   </div>
                 </div>
-                <div className="rounded-lg bg-background/80 p-2 border border-sky-100 dark:border-sky-900/60">
-                  <div className="text-[10px] text-muted-foreground">Impressions</div>
-                  <div className="text-sm font-bold text-foreground">
+                <div className="rounded-[9px] bg-white p-2 border border-[#E8EDF3]">
+                  <div className="text-[10px] text-[#667085]">Impressions</div>
+                  <div className="text-sm font-semibold text-[#172B4D]">
                     {message.metadata.gscData.impressions?.toLocaleString() ?? 0}
                   </div>
                 </div>
-                <div className="rounded-lg bg-background/80 p-2 border border-sky-100 dark:border-sky-900/60">
-                  <div className="text-[10px] text-muted-foreground">CTR TB</div>
-                  <div className="text-sm font-bold text-foreground">
+                <div className="rounded-[9px] bg-white p-2 border border-[#E8EDF3]">
+                  <div className="text-[10px] text-[#667085]">CTR TB</div>
+                  <div className="text-sm font-semibold text-[#172B4D]">
                     {typeof message.metadata.gscData.ctr === 'number'
                       ? `${(message.metadata.gscData.ctr * 100).toFixed(1)}%`
                       : '0%'}
                   </div>
                 </div>
-                <div className="rounded-lg bg-background/80 p-2 border border-sky-100 dark:border-sky-900/60">
-                  <div className="text-[10px] text-muted-foreground">Vị trí TB</div>
-                  <div className="text-sm font-bold text-foreground">
+                <div className="rounded-[9px] bg-white p-2 border border-[#E8EDF3]">
+                  <div className="text-[10px] text-[#667085]">Vị trí TB</div>
+                  <div className="text-sm font-semibold text-[#172B4D]">
                     {typeof message.metadata.gscData.position === 'number'
                       ? message.metadata.gscData.position.toFixed(1)
                       : 'N/A'}
@@ -1031,36 +1031,36 @@ export function ChatMessageItem({
 
           {/* Rich Metadata Card: Rank Tracker Widget */}
           {message.metadata?.rankData && (
-            <div className="mt-3 space-y-2 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 text-slate-800 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
+            <div className="mt-3 space-y-2 rounded-[12px] border border-[#3895E8]/25 bg-[#EAF3FF]/50 p-3 text-[#172B4D]">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2583E9]">
                   <TrendingUp className="h-4 w-4" />
                   <span>Xếp hạng từ khóa</span>
                 </div>
                 {message.metadata.rankData.changeLabel && (
-                  <Badge variant="outline" className="text-[10px] border-indigo-200 bg-indigo-100/60 text-indigo-800 dark:text-indigo-200">
+                  <Badge variant="outline" className="text-[10px] border-[#2583E9]/25 bg-white text-[#2583E9]">
                     {message.metadata.rankData.changeLabel}
                   </Badge>
                 )}
               </div>
-              <div className="flex items-center justify-between rounded-lg bg-background/80 p-2.5 border border-indigo-100 dark:border-indigo-900/60">
+              <div className="flex items-center justify-between rounded-[9px] bg-white p-2.5 border border-[#E8EDF3]">
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-muted-foreground">Từ khóa theo dõi</span>
-                  <div className="text-xs font-bold text-foreground">
+                  <span className="text-[11px] text-[#667085]">Từ khóa theo dõi</span>
+                  <div className="text-xs font-semibold text-[#172B4D]">
                     {message.metadata.rankData.keyword || 'Chưa xác định'}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="text-right">
-                    <span className="text-[10px] text-muted-foreground">Hiện tại</span>
-                    <div className="text-sm font-extrabold text-indigo-600 dark:text-indigo-400">
+                    <span className="text-[10px] text-[#667085]">Hiện tại</span>
+                    <div className="text-sm font-bold text-[#2583E9]">
                       {message.metadata.rankData.position ? `#${message.metadata.rankData.position}` : 'N/A'}
                     </div>
                   </div>
                   {message.metadata.rankData.bestPosition && (
-                    <div className="text-right border-l pl-3 border-border">
-                      <span className="text-[10px] text-muted-foreground">Tốt nhất</span>
-                      <div className="text-xs font-semibold text-muted-foreground">
+                    <div className="text-right border-l pl-3 border-[#E8EDF3]">
+                      <span className="text-[10px] text-[#667085]">Tốt nhất</span>
+                      <div className="text-xs font-semibold text-[#667085]">
                         #{message.metadata.rankData.bestPosition}
                       </div>
                     </div>
@@ -1072,15 +1072,15 @@ export function ChatMessageItem({
 
           {/* Rich Metadata Card: SEO Intelligence Widget */}
           {message.metadata?.insightData && (
-            <div className="mt-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3 text-slate-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+            <div className="mt-3 space-y-2 rounded-[12px] border border-[#E9A23B]/30 bg-[#FEF6E7] p-3 text-[#172B4D]">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                  <Lightbulb className="h-4 w-4 text-amber-600" />
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#172B4D]">
+                  <Lightbulb className="h-4 w-4 text-[#E9A23B]" />
                   <span>Cơ hội SEO thông minh</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   {message.metadata.insightData.opportunityScore !== undefined && (
-                    <Badge variant="outline" className="text-[10px] bg-amber-100/70 text-amber-800 border-amber-300">
+                    <Badge variant="outline" className="text-[10px] bg-white text-[#E9A23B] border-[#E9A23B]/30">
                       Điểm: {message.metadata.insightData.opportunityScore}/100
                     </Badge>
                   )}
@@ -1088,12 +1088,12 @@ export function ChatMessageItem({
                     <Badge
                       variant="outline"
                       className={cn(
-                        'text-[10px] uppercase font-bold',
+                        'text-[10px] uppercase font-semibold',
                         message.metadata.insightData.severity === 'critical'
-                          ? 'border-rose-300 bg-rose-100 text-rose-800'
+                          ? 'border-[#E35D5B]/30 bg-[#FEF2F2] text-[#E35D5B]'
                           : message.metadata.insightData.severity === 'warning'
-                          ? 'border-amber-300 bg-amber-100 text-amber-800'
-                          : 'border-blue-300 bg-blue-100 text-blue-800'
+                          ? 'border-[#E9A23B]/30 bg-[#FEF6E7] text-[#E9A23B]'
+                          : 'border-[#2583E9]/30 bg-[#EAF3FF] text-[#2583E9]'
                       )}
                     >
                       {message.metadata.insightData.severity}
@@ -1102,13 +1102,13 @@ export function ChatMessageItem({
                 </div>
               </div>
               {message.metadata.insightData.title && (
-                <div className="text-xs font-bold text-foreground">
+                <div className="text-xs font-semibold text-[#172B4D]">
                   {message.metadata.insightData.title}
                 </div>
               )}
               {message.metadata.insightData.suggestedAction && (
-                <p className="text-[11px] leading-relaxed text-muted-foreground bg-background/70 p-2 rounded-lg border border-amber-100 dark:border-amber-900/50">
-                  <strong className="text-foreground">Đề xuất: </strong>
+                <p className="text-[11px] leading-relaxed text-[#667085] bg-white p-2 rounded-[9px] border border-[#E9A23B]/20">
+                  <strong className="text-[#172B4D]">Đề xuất: </strong>
                   {message.metadata.insightData.suggestedAction}
                 </p>
               )}
@@ -1117,30 +1117,30 @@ export function ChatMessageItem({
 
           {/* Rich Metadata Card: Content Refresh Diff Widget */}
           {message.metadata?.diffData && (
-            <div className="mt-3 space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 text-slate-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+            <div className="mt-3 space-y-2 rounded-[12px] border border-[#16A36A]/25 bg-[#ECFDF5] p-3 text-[#172B4D]">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#16A36A]">
                   <RefreshCw className="h-4 w-4" />
                   <span>Kết quả làm mới nội dung (Content Refresh)</span>
                 </div>
                 {message.metadata.diffData.scoreDelta !== undefined && (
-                  <Badge variant="outline" className="text-[10px] bg-emerald-100 text-emerald-800 border-emerald-300 font-bold">
+                  <Badge variant="outline" className="text-[10px] bg-white text-[#16A36A] border-[#16A36A]/25 font-semibold">
                     +{message.metadata.diffData.scoreDelta} Điểm SEO
                   </Badge>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-2 pt-1">
-                <div className="rounded-lg bg-background/80 p-2 border border-emerald-100 dark:border-emerald-900/60">
-                  <div className="text-[10px] text-muted-foreground">Điểm SEO ước tính</div>
-                  <div className="text-xs font-bold text-foreground flex items-center gap-1 mt-0.5">
-                    <span className="text-muted-foreground">{message.metadata.diffData.scoreBefore ?? 0}</span>
+                <div className="rounded-[9px] bg-white p-2 border border-[#E8EDF3]">
+                  <div className="text-[10px] text-[#667085]">Điểm SEO ước tính</div>
+                  <div className="text-xs font-semibold text-[#172B4D] flex items-center gap-1 mt-0.5">
+                    <span className="text-[#667085]">{message.metadata.diffData.scoreBefore ?? 0}</span>
                     <span>→</span>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-extrabold">{message.metadata.diffData.scoreAfter ?? 0}/100</span>
+                    <span className="text-[#16A36A] font-bold">{message.metadata.diffData.scoreAfter ?? 0}/100</span>
                   </div>
                 </div>
-                <div className="rounded-lg bg-background/80 p-2 border border-emerald-100 dark:border-emerald-900/60">
-                  <div className="text-[10px] text-muted-foreground">Chênh lệch số từ</div>
-                  <div className="text-xs font-bold text-foreground mt-0.5">
+                <div className="rounded-[9px] bg-white p-2 border border-[#E8EDF3]">
+                  <div className="text-[10px] text-[#667085]">Chênh lệch số từ</div>
+                  <div className="text-xs font-semibold text-[#172B4D] mt-0.5">
                     {message.metadata.diffData.wordCountDelta !== undefined
                       ? `${message.metadata.diffData.wordCountDelta >= 0 ? '+' : ''}${message.metadata.diffData.wordCountDelta} từ`
                       : '0 từ'}
@@ -1152,18 +1152,18 @@ export function ChatMessageItem({
 
           {/* Rich Metadata Card: Confirmation Needed (Human-in-the-Loop) */}
           {message.metadata?.actionType === 'confirmation_needed' && (
-            <div className="mt-3 space-y-3 rounded-xl border border-amber-300 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/40">
-              <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                <AlertCircle className="h-4 w-4 text-amber-600" />
+            <div className="mt-3 space-y-3 rounded-[12px] border border-[#E9A23B]/35 bg-[#FEF6E7] p-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#172B4D]">
+                <AlertCircle className="h-4 w-4 text-[#E9A23B]" />
                 <span>Cần bạn xác nhận trước khi thực hiện</span>
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-[#667085]">
                 Hành động này sẽ tác động lên website đích{' '}
-                <strong className="text-foreground">
+                <strong className="text-[#172B4D]">
                   {message.metadata.targetWebsite || 'Website mặc định'}
                 </strong>{' '}
                 và tiêu tốn{' '}
-                <strong className="text-foreground">
+                <strong className="text-[#172B4D]">
                   {message.metadata.creditCost ?? 0} Credits
                 </strong>
                 .
@@ -1171,7 +1171,7 @@ export function ChatMessageItem({
               <div className="flex items-center gap-2 pt-1">
                 <Button
                   size="sm"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 h-7 text-xs"
+                  className="bg-[#16A36A] hover:bg-[#138A59] text-white gap-1.5 h-7 text-xs rounded-[9px]"
                   onClick={() => onApproveAction?.(message.uuid)}
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1180,7 +1180,7 @@ export function ChatMessageItem({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs border-amber-300 text-amber-800 hover:bg-amber-100"
+                  className="h-7 text-xs rounded-[9px] border-[#E9A23B]/40 text-[#172B4D] bg-white hover:bg-[#FEF6E7]"
                   onClick={() => onRejectAction?.(message.uuid)}
                 >
                   Hủy bỏ

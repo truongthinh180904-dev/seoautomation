@@ -25,23 +25,23 @@ const STATUS_ICONS: Record<string, LucideIcon> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  draft: 'text-slate-400 bg-slate-100',
-  review: 'text-blue-500 bg-blue-50',
-  approved: 'text-emerald-500 bg-emerald-50',
-  rejected: 'text-rose-500 bg-rose-50',
-  publishing: 'text-purple-500 bg-purple-50',
-  published: 'text-emerald-500 bg-emerald-50',
+  draft: 'text-[#667085] bg-[#F8FAFC] border border-[#E8EDF3]',
+  review: 'text-[#2583E9] bg-[#EAF3FF]',
+  approved: 'text-[#16A36A] bg-[#ECFDF5]',
+  rejected: 'text-[#E35D5B] bg-[#FEF2F2]',
+  publishing: 'text-[#3895E8] bg-[#EAF3FF]',
+  published: 'text-[#16A36A] bg-[#ECFDF5]',
 };
 
 export default function ArticleTimeline({ events }: ArticleTimelineProps) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-      <h3 className="font-extrabold text-slate-900 mb-6">Activity Timeline</h3>
+    <div className="bg-white rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)] p-5">
+      <h3 className="font-semibold text-[15px] text-[#172B4D] mb-5">Activity Timeline</h3>
       
-      <div className="space-y-6 relative before:absolute before:left-4 before:top-2 before:bottom-2 before:w-px before:bg-slate-100">
+      <div className="space-y-5 relative before:absolute before:left-4 before:top-2 before:bottom-2 before:w-px before:bg-[#E8EDF3]">
         {events.map((event) => {
           const Icon = STATUS_ICONS[event.status] || Clock;
-          const colorClass = STATUS_COLORS[event.status] || 'text-slate-400 bg-slate-100';
+          const colorClass = STATUS_COLORS[event.status] || 'text-[#667085] bg-[#F8FAFC]';
           
           return (
             <div key={event.id} className="relative pl-10">
@@ -51,20 +51,20 @@ export default function ArticleTimeline({ events }: ArticleTimelineProps) {
               
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-sm font-bold text-slate-900 uppercase tracking-tight">
+                  <span className="text-xs font-semibold text-[#172B4D] uppercase tracking-tight">
                     {event.status.replace('_', ' ')}
                   </span>
-                  <span className="text-[10px] font-bold text-slate-400">
+                  <span className="text-[11px] font-medium text-[#98A2B3]">
                     {event.timestamp}
                   </span>
                 </div>
                 
-                <div className="text-xs font-medium text-slate-500">
-                  By <span className="text-slate-700">{event.user}</span>
+                <div className="text-xs text-[#667085]">
+                  By <span className="font-medium text-[#172B4D]">{event.user}</span>
                 </div>
                 
                 {event.note && (
-                  <div className="mt-2 text-xs text-slate-600 bg-slate-50 rounded-lg p-2 border border-slate-100 italic">
+                  <div className="mt-2 text-xs text-[#667085] bg-[#F8FAFC] rounded-[9px] p-2.5 border border-[#E8EDF3] italic">
                     &quot;{event.note}&quot;
                   </div>
                 )}

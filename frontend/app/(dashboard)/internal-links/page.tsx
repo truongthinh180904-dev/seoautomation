@@ -269,28 +269,28 @@ export default function InternalLinksPage() {
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between bg-white p-5 rounded-3xl border border-slate-100 shadow-xs">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between bg-white p-6 rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
         <div>
-          <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-800 flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
+          <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-[#172B4D] flex items-center gap-2.5">
+            <div className="p-2 rounded-[10px] bg-[#EAF3FF] text-[#2583E9]">
               <Link2 className="h-5 w-5" />
             </div>
-            Đồ Thị Liên Kết Nội Bộ & Đề Xuất Anchor Text
+            Đồ Thị Liên Kết Nội Bộ &amp; Đề Xuất Anchor Text
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-[#667085]">
             Tự động phát hiện cơ hội liên kết theo ngữ cảnh Silo, loại bỏ bài viết mồ côi và tối ưu hóa On-Page.
           </p>
         </div>
 
         {/* Website Selector & Scan Action */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1.5 shadow-2xs">
-            <Globe className="h-4 w-4 text-slate-400" />
+          <div className="flex items-center gap-2 rounded-[9px] border border-[#E8EDF3] bg-[#F8FAFC] px-3 py-1.5">
+            <Globe className="h-4 w-4 text-[#98A2B3]" />
             <select
               value={selectedWebsiteId || ''}
               onChange={(e) => setSelectedWebsiteId(Number(e.target.value))}
               disabled={isLoadingWebsites}
-              className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
+              className="bg-transparent text-xs font-semibold text-[#172B4D] focus:outline-none"
             >
               {websites.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -303,7 +303,7 @@ export default function InternalLinksPage() {
           <Button
             onClick={handleScanWebsite}
             disabled={isScanning || !selectedWebsiteId}
-            className="gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs"
+            className="gap-2 bg-[#2583E9] hover:bg-[#1474D4] text-white rounded-[9px] text-xs font-semibold"
           >
             {isScanning ? (
               <>
@@ -322,49 +322,49 @@ export default function InternalLinksPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border border-slate-100 rounded-2xl shadow-2xs bg-white">
+        <Card className="border border-[#E8EDF3] rounded-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.03)] bg-white">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium text-slate-500">Tổng đề xuất</p>
-              <h3 className="mt-1 text-xl font-bold text-slate-800">{suggestions.length}</h3>
+              <p className="text-xs font-medium text-[#667085]">Tổng đề xuất</p>
+              <h3 className="mt-1 text-xl font-bold text-[#172B4D]">{suggestions.length}</h3>
             </div>
-            <div className="rounded-xl bg-blue-50 p-2.5 text-blue-600">
+            <div className="rounded-[10px] bg-[#EAF3FF] p-2.5 text-[#2583E9]">
               <Link2 className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border border-amber-100 rounded-2xl shadow-2xs bg-amber-50/30">
+        <Card className="border border-[#E9A23B]/25 rounded-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.03)] bg-[#FEF6E7]">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium text-amber-800">Chờ duyệt (Pending)</p>
-              <h3 className="mt-1 text-xl font-bold text-amber-700">{pendingCount}</h3>
+              <p className="text-xs font-medium text-[#667085]">Chờ duyệt (Pending)</p>
+              <h3 className="mt-1 text-xl font-bold text-[#E9A23B]">{pendingCount}</h3>
             </div>
-            <div className="rounded-xl bg-amber-100/60 p-2.5 text-amber-600">
+            <div className="rounded-[10px] bg-white/80 p-2.5 text-[#E9A23B]">
               <AlertTriangle className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border border-emerald-100 rounded-2xl shadow-2xs bg-emerald-50/30">
+        <Card className="border border-[#16A36A]/25 rounded-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.03)] bg-[#ECFDF5]">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium text-emerald-800">Đã chèn (Applied)</p>
-              <h3 className="mt-1 text-xl font-bold text-emerald-700">{appliedCount}</h3>
+              <p className="text-xs font-medium text-[#667085]">Đã chèn (Applied)</p>
+              <h3 className="mt-1 text-xl font-bold text-[#16A36A]">{appliedCount}</h3>
             </div>
-            <div className="rounded-xl bg-emerald-100/60 p-2.5 text-emerald-600">
+            <div className="rounded-[10px] bg-white/80 p-2.5 text-[#16A36A]">
               <CheckCircle2 className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border border-rose-100 rounded-2xl shadow-2xs bg-rose-50/30">
+        <Card className="border border-[#E35D5B]/25 rounded-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.03)] bg-[#FEF2F2]">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium text-rose-800">Bài viết mồ côi</p>
-              <h3 className="mt-1 text-xl font-bold text-rose-700">{orphans.length}</h3>
+              <p className="text-xs font-medium text-[#667085]">Bài viết mồ côi</p>
+              <h3 className="mt-1 text-xl font-bold text-[#E35D5B]">{orphans.length}</h3>
             </div>
-            <div className="rounded-xl bg-rose-100/60 p-2.5 text-rose-600">
+            <div className="rounded-[10px] bg-white/80 p-2.5 text-[#E35D5B]">
               <Layers className="h-5 w-5" />
             </div>
           </CardContent>
@@ -374,16 +374,16 @@ export default function InternalLinksPage() {
       {/* Main Tabs Container */}
       <Tabs defaultValue="suggestions" className="space-y-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList className="bg-slate-100 p-1 rounded-2xl">
-            <TabsTrigger value="suggestions" className="gap-1.5 text-xs font-medium rounded-xl data-[state=active]:bg-white data-[state=active]:font-semibold">
+          <TabsList className="bg-[#F8FAFC] border border-[#E8EDF3] p-1 rounded-[10px]">
+            <TabsTrigger value="suggestions" className="gap-1.5 text-xs font-semibold rounded-[8px] text-[#667085] data-[state=active]:bg-[#2583E9] data-[state=active]:text-white">
               <Link2 className="h-3.5 w-3.5" />
               Cơ hội liên kết ({filteredSuggestions.length})
             </TabsTrigger>
-            <TabsTrigger value="orphans" className="gap-1.5 text-xs font-medium rounded-xl data-[state=active]:bg-white data-[state=active]:font-semibold">
+            <TabsTrigger value="orphans" className="gap-1.5 text-xs font-semibold rounded-[8px] text-[#667085] data-[state=active]:bg-[#2583E9] data-[state=active]:text-white">
               <Layers className="h-3.5 w-3.5" />
               Bài viết mồ côi ({orphans.length})
             </TabsTrigger>
-            <TabsTrigger value="graph" className="gap-1.5 text-xs font-medium rounded-xl data-[state=active]:bg-white data-[state=active]:font-semibold">
+            <TabsTrigger value="graph" className="gap-1.5 text-xs font-semibold rounded-[8px] text-[#667085] data-[state=active]:bg-[#2583E9] data-[state=active]:text-white">
               <Network className="h-3.5 w-3.5" />
               Đồ thị liên kết ({graphData.nodes.length} bài)
             </TabsTrigger>
@@ -392,24 +392,24 @@ export default function InternalLinksPage() {
 
         {/* TAB 1: SUGGESTIONS */}
         <TabsContent value="suggestions" className="space-y-4">
-          <Card className="border-slate-200 shadow-sm">
+          <Card className="rounded-[14px] border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
             <CardHeader className="pb-3">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <CardTitle className="text-lg font-bold text-slate-900">Danh sách đề xuất Anchor Text</CardTitle>
-                  <CardDescription className="text-xs text-slate-500">
+                  <CardTitle className="text-base font-semibold text-[#172B4D]">Danh sách đề xuất Anchor Text</CardTitle>
+                  <CardDescription className="text-xs text-[#667085]">
                     Thuật toán tự động tìm câu văn phù hợp trong bài nguồn để chèn link tới bài đích.
                   </CardDescription>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="relative w-64">
-                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#98A2B3]" />
                     <Input
                       placeholder="Tìm từ khóa / bài viết..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-9 text-sm"
+                      className="pl-9 text-xs rounded-[9px]"
                     />
                   </div>
 
@@ -420,7 +420,11 @@ export default function InternalLinksPage() {
                         variant={statusFilter === st ? 'default' : 'outline'}
                         size="sm"
                         onClick={() => setStatusFilter(st)}
-                        className="text-xs font-bold capitalize"
+                        className={`text-xs font-semibold capitalize rounded-[9px] ${
+                          statusFilter === st
+                            ? 'bg-[#2583E9] hover:bg-[#1474D4] text-white'
+                            : 'border-[#E8EDF3] text-[#667085] hover:bg-[#F8FAFC]'
+                        }`}
                       >
                         {st === 'all' ? 'Tất cả' : st}
                       </Button>
@@ -432,8 +436,8 @@ export default function InternalLinksPage() {
 
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-slate-600">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-400 font-bold">
+                <table className="w-full text-left text-sm text-[#667085]">
+                  <thead className="bg-[#F8FAFC] border-y border-[#E8EDF3] text-xs uppercase text-[#98A2B3] font-semibold">
                     <tr>
                       <th className="px-6 py-3">Bài viết nguồn</th>
                       <th className="px-6 py-3">Bài viết đích</th>
@@ -444,64 +448,64 @@ export default function InternalLinksPage() {
                       <th className="px-6 py-3 text-right whitespace-nowrap">Hành động</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#E8EDF3]">
                     {isLoadingSuggestions ? (
                       <tr>
-                        <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
-                          <Loader2 className="mx-auto h-6 w-6 animate-spin text-blue-500" />
+                        <td colSpan={7} className="px-6 py-8 text-center text-[#98A2B3]">
+                          <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#2583E9]" />
                           <p className="mt-2 text-xs">Đang tải đề xuất...</p>
                         </td>
                       </tr>
                     ) : filteredSuggestions.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-6 py-12 text-center text-slate-400">
-                          <Link2 className="mx-auto h-8 w-8 text-slate-300" />
-                          <p className="mt-2 font-medium">Chưa có đề xuất nào</p>
-                          <p className="text-xs">Bấm "Quét cơ hội liên kết" để AI phân tích toàn bộ website.</p>
+                        <td colSpan={7} className="px-6 py-12 text-center text-[#667085]">
+                          <Link2 className="mx-auto h-8 w-8 text-[#98A2B3]" />
+                          <p className="mt-2 font-semibold text-[#172B4D]">Chưa có đề xuất nào</p>
+                          <p className="text-xs text-[#667085]">Bấm &quot;Quét cơ hội liên kết&quot; để AI phân tích toàn bộ website.</p>
                         </td>
                       </tr>
                     ) : (
                       filteredSuggestions.map((item) => (
-                        <tr key={item.id} className="hover:bg-slate-50/50">
+                        <tr key={item.id} className="hover:bg-[#F8FAFC] transition-colors">
                           <td className="px-6 py-4 max-w-xs">
-                            <div className="font-bold text-slate-900 line-clamp-2">
+                            <div className="font-semibold text-[#172B4D] line-clamp-2">
                               {item.source_article?.title || `#${item.source_article_id}`}
                             </div>
-                            <span className="text-xs text-slate-400">
+                            <span className="text-xs text-[#98A2B3]">
                               Slug: {item.source_article?.slug}
                             </span>
                           </td>
 
                           <td className="px-6 py-4 max-w-xs">
-                            <div className="font-bold text-blue-700 line-clamp-2 flex items-center gap-1">
+                            <div className="font-semibold text-[#2583E9] line-clamp-2 flex items-center gap-1">
                               {item.target_article?.title || `#${item.target_article_id}`}
-                              <ArrowRight className="h-3 w-3 shrink-0 text-slate-400" />
+                              <ArrowRight className="h-3 w-3 shrink-0 text-[#98A2B3]" />
                             </div>
-                            <span className="text-xs text-slate-400">
+                            <span className="text-xs text-[#98A2B3]">
                               Keyword: {item.target_article?.focus_keyword || 'N/A'}
                             </span>
                           </td>
 
                           <td className="px-6 py-4">
-                            <Badge variant="secondary" className="font-bold text-blue-600 bg-blue-50">
+                            <Badge variant="secondary" className="rounded-full font-semibold text-[#2583E9] bg-[#EAF3FF]">
                               {item.suggested_anchor_text}
                             </Badge>
                           </td>
 
                           <td className="px-6 py-4 max-w-md">
-                            <p className="text-xs text-slate-600 italic bg-slate-50 p-2 rounded-lg border border-slate-100 line-clamp-3">
-                              "{item.context_sentence || 'N/A'}"
+                            <p className="text-xs text-[#667085] italic bg-[#F8FAFC] p-2.5 rounded-[9px] border border-[#E8EDF3] line-clamp-3">
+                              &quot;{item.context_sentence || 'N/A'}&quot;
                             </p>
                           </td>
 
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-xs text-slate-800">
+                              <span className="font-semibold text-xs text-[#172B4D]">
                                 {Number(item.relevance_score).toFixed(0)}%
                               </span>
-                              <div className="h-1.5 w-16 bg-slate-100 rounded-full overflow-hidden">
+                              <div className="h-1.5 w-16 bg-[#F8FAFC] border border-[#E8EDF3] rounded-full overflow-hidden">
                                 <div
-                                  className="h-full bg-emerald-500 rounded-full"
+                                  className="h-full bg-[#16A36A] rounded-full"
                                   style={{ width: `${Math.min(100, item.relevance_score)}%` }}
                                 />
                               </div>
@@ -510,22 +514,22 @@ export default function InternalLinksPage() {
 
                           <td className="px-6 py-4 whitespace-nowrap">
                             {item.status === 'applied' && (
-                              <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 font-bold text-xs gap-1">
+                              <Badge className="rounded-full bg-[#ECFDF5] text-[#16A36A] hover:bg-[#ECFDF5] font-semibold text-xs gap-1">
                                 <Check className="h-3 w-3" /> Đã chèn
                               </Badge>
                             )}
                             {item.status === 'accepted' && (
-                              <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100 font-bold text-xs">
+                              <Badge className="rounded-full bg-[#EAF3FF] text-[#2583E9] hover:bg-[#EAF3FF] font-semibold text-xs">
                                 Đã chấp nhận
                               </Badge>
                             )}
                             {item.status === 'pending' && (
-                              <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 font-bold text-xs">
+                              <Badge className="rounded-full bg-[#FEF6E7] text-[#E9A23B] hover:bg-[#FEF6E7] font-semibold text-xs">
                                 Chờ duyệt
                               </Badge>
                             )}
                             {item.status === 'rejected' && (
-                              <Badge className="bg-slate-100 text-slate-500 hover:bg-slate-100 font-bold text-xs">
+                              <Badge className="rounded-full bg-[#F8FAFC] text-[#667085] hover:bg-[#F8FAFC] border border-[#E8EDF3] font-semibold text-xs">
                                 Từ chối
                               </Badge>
                             )}
@@ -539,7 +543,7 @@ export default function InternalLinksPage() {
                                   variant="default"
                                   disabled={applyingId === item.id}
                                   onClick={() => handleApply(item.id)}
-                                  className="h-8 gap-1 bg-emerald-600 font-bold text-xs hover:bg-emerald-700"
+                                  className="h-8 gap-1 rounded-[9px] bg-[#16A36A] font-semibold text-xs hover:bg-[#16A36A]/90 text-white"
                                 >
                                   {applyingId === item.id ? (
                                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -556,7 +560,7 @@ export default function InternalLinksPage() {
                                     size="sm"
                                     variant="outline"
                                     onClick={() => handleAccept(item.id)}
-                                    className="h-8 text-xs font-bold"
+                                    className="h-8 text-xs font-semibold rounded-[9px] border-[#E8EDF3] text-[#172B4D]"
                                   >
                                     Chấp nhận
                                   </Button>
@@ -564,7 +568,7 @@ export default function InternalLinksPage() {
                                     size="sm"
                                     variant="ghost"
                                     onClick={() => handleReject(item.id)}
-                                    className="h-8 text-xs text-rose-600 hover:bg-rose-50"
+                                    className="h-8 text-xs rounded-[9px] text-[#E35D5B] hover:bg-[#FEF2F2]"
                                   >
                                     Từ chối
                                   </Button>
@@ -584,13 +588,13 @@ export default function InternalLinksPage() {
 
         {/* TAB 2: ORPHAN ARTICLES */}
         <TabsContent value="orphans" className="space-y-4">
-          <Card className="border-slate-200 shadow-sm">
+          <Card className="rounded-[14px] border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
             <CardHeader>
-              <CardTitle className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-amber-500" />
+              <CardTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-[#E9A23B]" />
                 Cảnh Báo: Các Bài Viết Chưa Được Liên Kết Nội Bộ (Orphan Articles)
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
+              <CardDescription className="text-xs text-[#667085]">
                 Bài viết mồ côi là những bài không có bất kỳ liên kết nội bộ nào trỏ về từ các bài viết khác trong website.
                 Google bot khó thu thập dữ liệu và xếp hạng những trang này.
               </CardDescription>
@@ -598,8 +602,8 @@ export default function InternalLinksPage() {
 
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-slate-600">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-400 font-bold">
+                <table className="w-full text-left text-sm text-[#667085]">
+                  <thead className="bg-[#F8FAFC] border-y border-[#E8EDF3] text-xs uppercase text-[#98A2B3] font-semibold">
                     <tr>
                       <th className="px-6 py-3">Tiêu đề bài viết</th>
                       <th className="px-6 py-3">Slug</th>
@@ -608,44 +612,44 @@ export default function InternalLinksPage() {
                       <th className="px-6 py-3 text-right whitespace-nowrap">Hành động</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#E8EDF3]">
                     {isLoadingOrphans ? (
                       <tr>
-                        <td colSpan={5} className="px-6 py-8 text-center text-slate-400">
-                          <Loader2 className="mx-auto h-6 w-6 animate-spin text-blue-500" />
+                        <td colSpan={5} className="px-6 py-8 text-center text-[#98A2B3]">
+                          <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#2583E9]" />
                           <p className="mt-2 text-xs">Đang kiểm tra bài viết mồ côi...</p>
                         </td>
                       </tr>
                     ) : orphans.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-6 py-12 text-center text-slate-500">
-                          <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-500" />
-                          <p className="mt-2 font-bold text-slate-800">Tuyệt vời! Không có bài viết mồ côi nào.</p>
-                          <p className="text-xs text-slate-400">Tất cả các bài viết đều có ít nhất 1 internal link trỏ về.</p>
+                        <td colSpan={5} className="px-6 py-12 text-center text-[#667085]">
+                          <CheckCircle2 className="mx-auto h-8 w-8 text-[#16A36A]" />
+                          <p className="mt-2 font-semibold text-[#172B4D]">Tuyệt vời! Không có bài viết mồ côi nào.</p>
+                          <p className="text-xs text-[#667085]">Tất cả các bài viết đều có ít nhất 1 internal link trỏ về.</p>
                         </td>
                       </tr>
                     ) : (
                       orphans.map((art) => (
-                        <tr key={art.id} className="hover:bg-slate-50/50">
-                          <td className="px-6 py-4 font-bold text-slate-900">
+                        <tr key={art.id} className="hover:bg-[#F8FAFC] transition-colors">
+                          <td className="px-6 py-4 font-semibold text-[#172B4D]">
                             {art.title}
                           </td>
-                          <td className="px-6 py-4 text-xs font-mono text-slate-500">
+                          <td className="px-6 py-4 text-xs font-mono text-[#667085]">
                             /{art.slug}
                           </td>
                           <td className="px-6 py-4">
-                            <Badge variant="outline" className="font-semibold text-slate-700">
+                            <Badge variant="outline" className="rounded-full font-medium border-[#E8EDF3] text-[#172B4D]">
                               {art.focus_keyword || 'Chưa đặt'}
                             </Badge>
                           </td>
                           <td className="px-6 py-4">
-                            <Badge className="capitalize text-xs font-bold">
+                            <Badge className="rounded-full capitalize text-xs font-semibold bg-[#EAF3FF] text-[#2583E9] hover:bg-[#EAF3FF]">
                               {art.status}
                             </Badge>
                           </td>
                           <td className="px-6 py-4 text-right whitespace-nowrap">
                             <Link href={`/content-studio/${art.id}`}>
-                              <Button size="sm" variant="outline" className="text-xs font-bold gap-1">
+                              <Button size="sm" variant="outline" className="text-xs font-semibold gap-1 rounded-[9px] border-[#E8EDF3] text-[#2583E9] hover:bg-[#EAF3FF]">
                                 <ExternalLink className="h-3 w-3" />
                                 Mở trong Studio
                               </Button>
@@ -663,20 +667,20 @@ export default function InternalLinksPage() {
 
         {/* TAB 3: LINK GRAPH */}
         <TabsContent value="graph" className="space-y-4">
-          <Card className="border-slate-200 shadow-sm">
+          <Card className="rounded-[14px] border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
             <CardHeader>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <CardTitle className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                    <Network className="h-5 w-5 text-blue-600" />
+                  <CardTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+                    <Network className="h-5 w-5 text-[#2583E9]" />
                     Bản Đồ Mạng Lưới Liên Kết Nội Bộ (Knowledge Graph)
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500">
+                  <CardDescription className="text-xs text-[#667085]">
                     Trực quan hóa cấu trúc liên kết bài viết: Vòng tròn biểu diễn bài viết, đường nối là liên kết nội bộ.
                   </CardDescription>
                 </div>
 
-                <Badge variant="secondary" className="font-bold text-xs text-slate-600">
+                <Badge variant="secondary" className="rounded-full font-semibold text-xs bg-[#F8FAFC] border border-[#E8EDF3] text-[#667085]">
                   {graphData.nodes.length} Nodes • {graphData.edges.length} Edges
                 </Badge>
               </div>
@@ -684,21 +688,21 @@ export default function InternalLinksPage() {
 
             <CardContent className="p-6">
               {isLoadingGraph ? (
-                <div className="h-96 flex flex-col items-center justify-center text-slate-400">
-                  <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+                <div className="h-96 flex flex-col items-center justify-center text-[#667085]">
+                  <Loader2 className="h-8 w-8 animate-spin text-[#2583E9]" />
                   <p className="mt-2 text-sm font-medium">Đang kết xuất đồ thị liên kết...</p>
                 </div>
               ) : graphData.nodes.length === 0 ? (
-                <div className="h-96 flex flex-col items-center justify-center text-slate-400 border border-dashed rounded-xl">
-                  <Network className="h-10 w-10 text-slate-300" />
-                  <p className="mt-2 font-bold text-slate-700">Chưa có bài viết nào trên website này</p>
-                  <p className="text-xs text-slate-400">Tạo thêm bài viết để xem bản đồ liên kết.</p>
+                <div className="h-96 flex flex-col items-center justify-center text-[#667085] border border-dashed border-[#E8EDF3] rounded-[14px] bg-[#F8FAFC]">
+                  <Network className="h-10 w-10 text-[#98A2B3]" />
+                  <p className="mt-2 font-semibold text-[#172B4D]">Chưa có bài viết nào trên website này</p>
+                  <p className="text-xs text-[#667085]">Tạo thêm bài viết để xem bản đồ liên kết.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                   {/* Visual Node Grid */}
-                  <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-slate-900 p-6 shadow-inner min-h-[460px] relative overflow-hidden flex flex-wrap gap-4 items-center justify-center">
-                    <div className="absolute top-3 left-4 text-xs font-mono text-slate-400 uppercase tracking-widest">
+                  <div className="lg:col-span-2 rounded-[14px] border border-[#E8EDF3] bg-[#F8FAFC] p-6 min-h-[460px] relative overflow-hidden flex flex-wrap gap-3.5 items-center justify-center">
+                    <div className="absolute top-3 left-4 text-[11px] font-mono text-[#98A2B3] uppercase tracking-widest">
                       Visual Cluster Graph
                     </div>
 
@@ -709,22 +713,22 @@ export default function InternalLinksPage() {
                         <div
                           key={node.id}
                           onClick={() => setSelectedNode(node)}
-                          className={`cursor-pointer rounded-2xl p-4 transition-all duration-200 border ${
+                          className={`cursor-pointer rounded-[12px] p-4 transition-all duration-200 border ${
                             isSelected
-                              ? 'bg-blue-600 border-white text-white shadow-lg scale-105 ring-4 ring-blue-400/30'
+                              ? 'bg-[#2583E9] border-[#2583E9] text-white shadow-sm ring-2 ring-[#2583E9]/25'
                               : hasInbound
-                              ? 'bg-slate-800 border-slate-700 text-slate-200 hover:border-blue-400'
-                              : 'bg-rose-950/40 border-rose-800 text-rose-200 hover:border-rose-400'
+                              ? 'bg-white border-[#E8EDF3] text-[#172B4D] hover:border-[#2583E9]/50'
+                              : 'bg-[#FEF2F2] border-[#E35D5B]/30 text-[#172B4D] hover:border-[#E35D5B]'
                           }`}
                         >
                           <div className="flex items-center gap-2">
-                            <FileText className="h-4 w-4 shrink-0 opacity-70" />
-                            <h4 className="font-bold text-xs max-w-[180px] truncate">
+                            <FileText className={`h-4 w-4 shrink-0 ${isSelected ? 'text-white/80' : hasInbound ? 'text-[#2583E9]' : 'text-[#E35D5B]'}`} />
+                            <h4 className="font-semibold text-xs max-w-[180px] truncate">
                               {node.title}
                             </h4>
                           </div>
 
-                          <div className="mt-3 flex items-center justify-between text-[11px] opacity-80">
+                          <div className={`mt-3 flex items-center justify-between text-[11px] ${isSelected ? 'text-white/85' : 'text-[#667085]'}`}>
                             <span className="flex items-center gap-1 font-mono">
                               📥 {node.inbound_count} in
                             </span>
@@ -738,39 +742,39 @@ export default function InternalLinksPage() {
                   </div>
 
                   {/* Node Inspector Details */}
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-                    <h3 className="font-bold text-slate-900 text-sm uppercase tracking-wider text-slate-400">
+                  <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-4">
+                    <h3 className="font-semibold text-xs uppercase tracking-wider text-[#98A2B3]">
                       Chi tiết bài viết đã chọn
                     </h3>
 
                     {selectedNode ? (
                       <div className="space-y-4">
                         <div>
-                          <h4 className="text-base font-black text-slate-900">{selectedNode.title}</h4>
-                          <p className="text-xs text-slate-400 font-mono mt-0.5">/{selectedNode.slug}</p>
+                          <h4 className="text-base font-semibold text-[#172B4D]">{selectedNode.title}</h4>
+                          <p className="text-xs text-[#98A2B3] font-mono mt-0.5">/{selectedNode.slug}</p>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 text-center">
-                          <div className="rounded-xl bg-slate-50 p-3">
-                            <p className="text-[11px] font-bold uppercase text-slate-400">Liên kết trỏ vào</p>
-                            <p className="text-xl font-black text-blue-600 mt-1">{selectedNode.inbound_count}</p>
+                        <div className="grid grid-cols-2 gap-2.5 text-center">
+                          <div className="rounded-[10px] bg-[#EAF3FF] p-3">
+                            <p className="text-[11px] font-semibold uppercase text-[#667085]">Liên kết trỏ vào</p>
+                            <p className="text-xl font-bold text-[#2583E9] mt-1">{selectedNode.inbound_count}</p>
                           </div>
-                          <div className="rounded-xl bg-slate-50 p-3">
-                            <p className="text-[11px] font-bold uppercase text-slate-400">Liên kết trỏ ra</p>
-                            <p className="text-xl font-black text-emerald-600 mt-1">{selectedNode.outbound_count}</p>
+                          <div className="rounded-[10px] bg-[#ECFDF5] p-3">
+                            <p className="text-[11px] font-semibold uppercase text-[#667085]">Liên kết trỏ ra</p>
+                            <p className="text-xl font-bold text-[#16A36A] mt-1">{selectedNode.outbound_count}</p>
                           </div>
                         </div>
 
                         {selectedNode.inbound_count === 0 && (
-                          <div className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700 font-medium flex items-center gap-2">
-                            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-500" />
+                          <div className="rounded-[10px] bg-[#FEF2F2] border border-[#E35D5B]/20 p-3 text-xs text-[#E35D5B] font-medium flex items-center gap-2">
+                            <AlertTriangle className="h-4 w-4 shrink-0 text-[#E35D5B]" />
                             Bài viết này chưa có liên kết nào trỏ vào!
                           </div>
                         )}
 
                         <div className="pt-2">
                           <Link href={`/content-studio/${selectedNode.id}`} className="w-full">
-                            <Button className="w-full gap-2 font-bold bg-blue-600 hover:bg-blue-700 text-xs">
+                            <Button className="w-full gap-2 font-semibold bg-[#2583E9] hover:bg-[#1474D4] text-white rounded-[9px] text-xs">
                               <ExternalLink className="h-3.5 w-3.5" />
                               Mở bài viết trong Studio
                             </Button>
@@ -778,9 +782,9 @@ export default function InternalLinksPage() {
                         </div>
                       </div>
                     ) : (
-                      <div className="p-8 text-center text-slate-400">
-                        <FileText className="mx-auto h-8 w-8 text-slate-300" />
-                        <p className="mt-2 text-xs">Click vào bất kỳ bài viết nào trong đồ thị để xem chi tiết liên kết.</p>
+                      <div className="p-8 text-center text-[#98A2B3]">
+                        <FileText className="mx-auto h-8 w-8 text-[#98A2B3]/70" />
+                        <p className="mt-2 text-xs text-[#667085]">Click vào bất kỳ bài viết nào trong đồ thị để xem chi tiết liên kết.</p>
                       </div>
                     )}
                   </div>

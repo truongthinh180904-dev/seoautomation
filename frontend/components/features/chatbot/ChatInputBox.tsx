@@ -143,13 +143,13 @@ export function ChatInputBox({
       )}
 
       {/* Main Input Box Card */}
-      <div className="relative rounded-2xl border border-border bg-background shadow-xs focus-within:border-primary/70 focus-within:ring-2 focus-within:ring-primary/20 transition-all overflow-hidden">
+      <div className="relative rounded-[14px] border border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)] focus-within:border-[#2583E9] focus-within:ring-2 focus-within:ring-[#2583E9]/15 transition-all overflow-hidden">
         {/* Dropzone drawer if open */}
         {showDropzone && (
-          <div className="border-b border-border/80 p-3 bg-muted/20">
+          <div className="border-b border-[#E8EDF3] p-3 bg-[#F8FAFC]">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                <ImageIcon className="h-3.5 w-3.5 text-primary" />
+              <span className="text-xs font-semibold text-[#172B4D] flex items-center gap-1.5">
+                <ImageIcon className="h-3.5 w-3.5 text-[#2583E9]" />
                 Đính kèm hình ảnh minh họa cho Vision AI
               </span>
               <Button
@@ -157,7 +157,7 @@ export function ChatInputBox({
                 variant="ghost"
                 size="icon-xs"
                 onClick={() => setShowDropzone(false)}
-                className="h-5 w-5 rounded-full text-muted-foreground hover:text-foreground"
+                className="h-5 w-5 rounded-full text-[#98A2B3] hover:text-[#172B4D]"
               >
                 <X className="h-3 w-3" />
                 <span className="sr-only">Đóng</span>
@@ -174,11 +174,11 @@ export function ChatInputBox({
 
         {/* Uploaded images quick preview strip if dropzone is closed */}
         {!showDropzone && images.length > 0 && (
-          <div className="flex flex-wrap gap-2 border-b border-border/60 p-2 bg-muted/20">
+          <div className="flex flex-wrap gap-2 border-b border-[#E8EDF3] p-2 bg-[#F8FAFC]">
             {images.map((img) => (
               <div
                 key={img.id}
-                className="group relative flex items-center gap-1.5 rounded-md border bg-background px-2 py-1 text-xs shadow-2xs"
+                className="group relative flex items-center gap-1.5 rounded-[9px] border border-[#E8EDF3] bg-white px-2 py-1 text-xs"
               >
                 <div className="relative h-6 w-6 shrink-0 overflow-hidden rounded">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -188,7 +188,7 @@ export function ChatInputBox({
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <span className="max-w-[100px] truncate text-[11px] text-foreground">
+                <span className="max-w-[100px] truncate text-[11px] text-[#172B4D]">
                   {img.name}
                 </span>
                 <button
@@ -196,7 +196,7 @@ export function ChatInputBox({
                   onClick={() =>
                     setImages(images.filter((i) => i.id !== img.id))
                   }
-                  className="rounded-full text-muted-foreground hover:text-destructive"
+                  className="rounded-full text-[#98A2B3] hover:text-[#E35D5B]"
                   title="Xóa ảnh"
                 >
                   <X className="h-3 w-3" />
@@ -216,7 +216,7 @@ export function ChatInputBox({
             disabled={disabled || isLoading}
             placeholder={placeholder}
             rows={1}
-            className="flex-1 max-h-48 resize-none border-0 bg-transparent p-0 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground outline-none focus:ring-0 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex-1 max-h-48 resize-none border-0 bg-transparent p-0 text-sm leading-relaxed text-[#172B4D] placeholder:text-[#98A2B3] outline-none focus:ring-0 disabled:cursor-not-allowed disabled:opacity-50"
           />
 
           {/* Action Buttons: Attach & Submit */}
@@ -229,8 +229,8 @@ export function ChatInputBox({
               onClick={() => setShowDropzone(!showDropzone)}
               disabled={disabled || isLoading}
               className={cn(
-                'size-8 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors',
-                showDropzone && 'bg-primary/10 text-primary'
+                'size-8 rounded-[9px] text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D] transition-colors',
+                showDropzone && 'bg-[#EAF3FF] text-[#2583E9]'
               )}
               title="Đính kèm hình ảnh (Hỗ trợ Vision AI ghim bài)"
             >
@@ -245,10 +245,10 @@ export function ChatInputBox({
               onClick={() => handleSubmit()}
               disabled={isSubmitDisabled}
               className={cn(
-                'size-8 rounded-lg transition-all',
+                'size-8 rounded-[9px] transition-all',
                 isSubmitDisabled
-                  ? 'bg-muted text-muted-foreground opacity-50 cursor-not-allowed'
-                  : 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90'
+                  ? 'bg-[#F1F5F9] text-[#98A2B3] opacity-60 cursor-not-allowed shadow-none'
+                  : 'bg-[#2583E9] text-white hover:bg-[#1474D4]'
               )}
               title={isLoading ? 'Aura đang phản hồi...' : 'Gửi tin nhắn (Enter)'}
             >
@@ -263,32 +263,32 @@ export function ChatInputBox({
         </div>
 
         {/* Archust-inspired Quick Selector Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 bg-muted/15 px-3 py-1.5 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E8EDF3] bg-[#F8FAFC] px-3 py-1.5 text-[11px] text-[#667085]">
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700">
-              <Cpu className="h-3 w-3 text-slate-500" />
+            <div className="inline-flex items-center gap-1 rounded-[8px] border border-[#E8EDF3] bg-white px-2 py-0.5 text-[11px] text-[#172B4D]">
+              <Cpu className="h-3 w-3 text-[#667085]" />
               <select
                 value={qualityTier}
                 onChange={(e) =>
                   updateQuickConfig(e.target.value as 'standard' | 'premium', imageMode)
                 }
                 aria-label="Chế độ viết AI"
-                className="bg-transparent text-[11px] font-medium text-slate-800 outline-none cursor-pointer"
+                className="bg-transparent text-[11px] font-medium text-[#172B4D] outline-none cursor-pointer"
               >
                 <option value="standard">GPT-4.1 mini · Tiêu chuẩn (~150đ)</option>
                 <option value="premium">GPT-4.1 · Pillar chuyên sâu</option>
               </select>
             </div>
 
-            <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700">
-              <ImageIcon className="h-3 w-3 text-slate-500" />
+            <div className="inline-flex items-center gap-1 rounded-[8px] border border-[#E8EDF3] bg-white px-2 py-0.5 text-[11px] text-[#172B4D]">
+              <ImageIcon className="h-3 w-3 text-[#667085]" />
               <select
                 value={imageMode}
                 onChange={(e) =>
                   updateQuickConfig(qualityTier, e.target.value as 'stock' | 'hybrid' | 'ai')
                 }
                 aria-label="Chế độ ảnh"
-                className="bg-transparent text-[11px] font-medium text-slate-800 outline-none cursor-pointer"
+                className="bg-transparent text-[11px] font-medium text-[#172B4D] outline-none cursor-pointer"
               >
                 <option value="stock">Ảnh: Stock (0đ)</option>
                 <option value="hybrid">Ảnh: Kết hợp</option>
@@ -297,8 +297,8 @@ export function ChatInputBox({
             </div>
           </div>
 
-          <span className="hidden sm:inline text-[11px] text-slate-400">
-            <Sparkles className="inline h-3 w-3 mr-1 text-blue-600" />
+          <span className="hidden sm:inline text-[11px] text-[#98A2B3]">
+            <Sparkles className="inline h-3 w-3 mr-1 text-[#2583E9]" />
             Enter gửi · Shift+Enter xuống dòng
           </span>
         </div>

@@ -24,23 +24,32 @@ class WorkspaceAIConfigService
         $stored = (array) data_get($workspace->settings, self::SETTINGS_KEY, []);
 
         $workspaceOpenAiKey = $this->decryptStoredKey($stored['openai_api_key_encrypted'] ?? null);
+        $workspaceAnthropicKey = $this->decryptStoredKey($stored['anthropic_api_key_encrypted'] ?? null);
         $workspaceGeminiKey = $this->decryptStoredKey($stored['gemini_api_key_encrypted'] ?? null);
         $workspacePexelsKey = $this->decryptStoredKey($stored['pexels_api_key_encrypted'] ?? null);
         $workspaceUnsplashKey = $this->decryptStoredKey($stored['unsplash_access_key_encrypted'] ?? null);
 
         $envOpenAiKey = (string) (config('ai.providers.openai.api_key') ?: config('openai.api_key') ?: '');
+        $envAnthropicKey = (string) (config('ai.providers.anthropic.api_key') ?: '');
         $envGeminiKey = (string) (config('ai.providers.gemini.api_key') ?: '');
         $envPexelsKey = (string) (config('ai.image_generation.stock.pexels_api_key') ?: '');
         $envUnsplashKey = (string) (config('ai.image_generation.stock.unsplash_access_key') ?: '');
 
         return [
             'hybrid_routing_enabled' => (bool) ($stored['hybrid_routing_enabled'] ?? config('ai.task_routing.enabled', true)),
+            'writing_provider' => (string) ($stored['writing_provider'] ?? 'auto'),
             'writing_quality_tier' => (string) ($stored['writing_quality_tier'] ?? config('ai.task_routing.default_quality_tier', 'standard')),
             'image_source_strategy' => (string) ($stored['image_source_strategy'] ?? config('ai.image_generation.source_strategy', 'stock')),
+            'anthropic_writing_model' => (string) ($stored['anthropic_writing_model'] ?? config('ai.providers.anthropic.default_model', 'claude-sonnet-4-6')),
             'openai_writing_model' => (string) ($stored['openai_writing_model'] ?? config('ai.task_routing.writing.standard.model', 'gpt-4.1-mini')),
             'openai_premium_model' => (string) ($stored['openai_premium_model'] ?? config('ai.task_routing.writing.premium.model', 'gpt-4.1')),
             'gemini_utility_model' => (string) ($stored['gemini_utility_model'] ?? config('ai.task_routing.utility.model', 'gemini-2.5-flash')),
             'providers' => [
+                'anthropic' => [
+                    'configured' => $workspaceAnthropicKey !== '' || $envAnthropicKey !== '',
+                    'source' => $workspaceAnthropicKey !== '' ? 'workspace' : ($envAnthropicKey !== '' ? 'env' : 'none'),
+                    'masked_key' => $this->maskKey($workspaceAnthropicKey ?: $envAnthropicKey),
+                ],
                 'openai' => [
                     'configured' => $workspaceOpenAiKey !== '' || $envOpenAiKey !== '',
                     'source' => $workspaceOpenAiKey !== '' ? 'workspace' : ($envOpenAiKey !== '' ? 'env' : 'none'),
@@ -67,6 +76,8 @@ class WorkspaceAIConfigService
                 'standard_vnd' => 150,
                 'premium_usd' => 0.035,
                 'premium_vnd' => 880,
+                'claude_sonnet_usd' => 0.045,
+                'claude_sonnet_vnd' => 1150,
             ],
         ];
     }
@@ -81,6 +92,15 @@ class WorkspaceAIConfigService
     {
         $settings = is_array($workspace->settings) ? $workspace->settings : [];
         $current = (array) ($settings[self::SETTINGS_KEY] ?? []);
+
+        if (array_key_exists('anthropic_api_key', $payload)) {
+            $rawKey = trim((string) ($payload['anthropic_api_key'] ?? ''));
+            if ($rawKey === '__CLEAR__') {
+                unset($current['anthropic_api_key_encrypted']);
+            } elseif ($rawKey !== '') {
+                $current['anthropic_api_key_encrypted'] = Crypt::encryptString($rawKey);
+            }
+        }
 
         if (array_key_exists('openai_api_key', $payload)) {
             $rawKey = trim((string) ($payload['openai_api_key'] ?? ''));
@@ -124,6 +144,14 @@ class WorkspaceAIConfigService
 
         if (array_key_exists('hybrid_routing_enabled', $payload)) {
             $current['hybrid_routing_enabled'] = (bool) $payload['hybrid_routing_enabled'];
+        }
+
+        if (! empty($payload['writing_provider']) && in_array($payload['writing_provider'], ['auto', 'anthropic', 'openai', 'gemini'], true)) {
+            $current['writing_provider'] = $payload['writing_provider'];
+        }
+
+        if (! empty($payload['anthropic_writing_model'])) {
+            $current['anthropic_writing_model'] = trim((string) $payload['anthropic_writing_model']);
         }
 
         if (! empty($payload['writing_quality_tier']) && in_array($payload['writing_quality_tier'], ['standard', 'premium'], true)) {
@@ -221,29 +249,51 @@ class WorkspaceAIConfigService
             ?: (string) ($stored['writing_quality_tier'] ?? config('ai.task_routing.default_quality_tier', 'standard'));
         $tier = in_array($tier, ['standard', 'premium'], true) ? $tier : 'standard';
 
+        $anthropicWritingModel = (string) ($stored['anthropic_writing_model'] ?? config('ai.providers.anthropic.default_model', 'claude-sonnet-4-6'));
         $openAiWritingModel = (string) ($stored['openai_writing_model'] ?? config('ai.task_routing.writing.standard.model', 'gpt-4.1-mini'));
         $openAiPremiumModel = (string) ($stored['openai_premium_model'] ?? config('ai.task_routing.writing.premium.model', 'gpt-4.1'));
         $geminiUtilityModel = (string) ($stored['gemini_utility_model'] ?? config('ai.task_routing.utility.model', 'gemini-2.5-flash'));
+        $geminiResearchModel = (string) (config('ai.providers.gemini.content_model') ?: $geminiUtilityModel);
 
         if ($agentType === AgentType::WRITING) {
-            $primaryProviderName = (string) config("ai.task_routing.writing.{$tier}.provider", 'openai');
+            $configuredWritingProvider = (string) ($stored['writing_provider'] ?? 'auto');
+            $defaultProviderName = (string) config("ai.task_routing.writing.{$tier}.provider", 'openai');
+            $primaryProviderName = in_array($configuredWritingProvider, ['anthropic', 'openai', 'gemini'], true)
+                ? $configuredWritingProvider
+                : $defaultProviderName;
+
             $fallbackProviderName = (string) config('ai.task_routing.writing.fallback_provider', 'gemini');
             $openAiModel = $tier === 'premium' ? $openAiPremiumModel : $openAiWritingModel;
 
-            $providers = array_values(array_filter([
-                AIProvider::tryFrom($primaryProviderName),
-                AIProvider::tryFrom($fallbackProviderName),
-            ]));
+            $providerOrder = [$primaryProviderName];
+            if ($primaryProviderName === 'anthropic') {
+                $providerOrder[] = 'openai';
+                $providerOrder[] = 'gemini';
+            }
+            $providerOrder[] = $fallbackProviderName;
+
+            $providers = [];
+            foreach ($providerOrder as $name) {
+                $enum = AIProvider::tryFrom($name);
+                if ($enum && ! in_array($enum, $providers, true)) {
+                    $providers[] = $enum;
+                }
+            }
 
             return [
                 'providers' => $providers,
                 'model_by_provider' => [
+                    'anthropic' => $anthropicWritingModel,
                     'openai' => $openAiModel,
                     'gemini' => (string) config('ai.task_routing.writing.fallback_model', $geminiUtilityModel),
                 ],
                 'enabled' => true,
             ];
         }
+
+        // Deep SERP / Competitor research uses Gemini 3.1 Pro (auto-fallback to Gemini 2.5 Flash inside GeminiProvider, then OpenAI)
+        $isDeepResearchTask = in_array($agentType, [AgentType::SERP_RESEARCH, AgentType::COMPETITOR_ANALYSIS], true);
+        $effectiveGeminiModel = $isDeepResearchTask ? $geminiResearchModel : $geminiUtilityModel;
 
         // Utility tasks (SERP, Competitor Analysis, Outline, SEO Optimization, Internal Linking, QA)
         $utilityPrimary = (string) config('ai.task_routing.utility.provider', 'gemini');
@@ -257,7 +307,7 @@ class WorkspaceAIConfigService
         return [
             'providers' => $providers,
             'model_by_provider' => [
-                'gemini' => $geminiUtilityModel,
+                'gemini' => $effectiveGeminiModel,
                 'openai' => $openAiWritingModel,
             ],
             'enabled' => true,

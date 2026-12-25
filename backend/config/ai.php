@@ -11,8 +11,14 @@ return [
             'max_tokens' => (int) env('OPENAI_MAX_TOKENS', 8000),
         ],
         'anthropic' => [
-            'api_key' => env('ANTHROPIC_API_KEY'),
-            'default_model' => env('ANTHROPIC_DEFAULT_MODEL', 'claude-3-5-sonnet-20241022'),
+            'base_url' => env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'),
+            'api_key' => env('ANTHROPIC_API_KEY') ?: env('ANTHROPIC_AUTH_TOKEN'),
+            'fallback_base_url' => env('ANTHROPIC_OFFICIAL_BASE_URL', 'https://api.anthropic.com'),
+            'fallback_api_key' => env('ANTHROPIC_OFFICIAL_API_KEY'),
+            'default_model' => env('ANTHROPIC_DEFAULT_MODEL', 'claude-sonnet-4-6'),
+            'premium_model' => env('ANTHROPIC_PREMIUM_MODEL', 'claude-sonnet-4-6'),
+            'fallback_models' => array_values(array_filter(explode(',', env('ANTHROPIC_FALLBACK_MODELS', 'claude-sonnet-4-6,claude-sonnet-5')))),
+            'max_tokens' => (int) env('ANTHROPIC_MAX_TOKENS', 12000),
         ],
         'gemini' => [
             'api_key' => env('GEMINI_API_KEY'),

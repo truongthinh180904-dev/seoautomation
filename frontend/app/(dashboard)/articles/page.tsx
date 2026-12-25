@@ -4,6 +4,8 @@ import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import ArticleTable from '@/components/features/articles/ArticleTable';
 import { ContentGenerationModal } from '@/components/features/articles/ContentGenerationModal';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { Button } from '@/components/ui/button';
 import { useArticles } from '@/hooks/useArticles';
 import { Search, Filter, Loader2, Sparkles, Plus } from 'lucide-react';
 import Link from 'next/link';
@@ -25,29 +27,29 @@ function ArticlesPageContent() {
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-3xl border border-slate-100 shadow-xs">
-        <div>
-          <h1 className="text-xl md:text-2xl font-semibold text-slate-800 tracking-tight">Kho Bài Viết AI</h1>
-          <p className="text-slate-500 text-xs sm:text-sm mt-0.5">Theo dõi tiến độ, chi phí và chất lượng SEO đa ngành</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setIsGenerateModalOpen(true)}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold transition-all shadow-xs active:scale-95 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Tạo Bài Viết Chuyên Sâu
-          </button>
-          <Link href="/keywords">
-            <button className="flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all shadow-2xs active:scale-95 cursor-pointer">
-              <Sparkles className="w-4 h-4 text-blue-600" />
-              Từ Keywords
-            </button>
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-5 animate-in fade-in duration-300">
+      <PageHeader
+        title="Kho Bài Viết AI"
+        description="Theo dõi tiến độ, chi phí và chất lượng SEO đa ngành"
+        actions={
+          <>
+            <Button
+              type="button"
+              onClick={() => setIsGenerateModalOpen(true)}
+              className="gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              Tạo Bài Viết Chuyên Sâu
+            </Button>
+            <Button asChild variant="outline" className="gap-1.5">
+              <Link href="/keywords">
+                <Sparkles className="w-4 h-4 text-[#2583E9]" />
+                Từ Keywords
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
       <ContentGenerationModal
         open={isGenerateModalOpen}
@@ -55,13 +57,13 @@ function ArticlesPageContent() {
         onSuccess={() => refetch()}
       />
 
-      <div className="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row gap-3 items-center">
+      <div className="bg-white p-3 rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)] flex flex-col sm:flex-row gap-3 items-center">
         <div className="relative flex-1 w-full">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input 
-            type="text" 
-            placeholder="Tìm theo từ khoá hoặc tiêu đề..." 
-            className="w-full pl-11 pr-4 py-2.5 bg-slate-50 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-blue-500 rounded-xl focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#98A2B3]" />
+          <input
+            type="text"
+            placeholder="Tìm theo từ khoá hoặc tiêu đề..."
+            className="w-full h-9.5 pl-10 pr-4 bg-white border border-[#E8EDF3] hover:border-[#D0D9E4] focus:border-[#2583E9] rounded-[9px] text-sm text-[#172B4D] placeholder:text-[#98A2B3] focus:ring-[3px] focus:ring-[#2583E9]/15 outline-none transition-all"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => {
@@ -69,13 +71,13 @@ function ArticlesPageContent() {
             }}
           />
         </div>
-        
+
         <div className="flex items-center gap-2 w-full sm:w-auto relative">
-          <div className="absolute left-4 pointer-events-none">
-             <Filter className="w-4 h-4 text-slate-400" />
+          <div className="absolute left-3.5 pointer-events-none">
+            <Filter className="w-4 h-4 text-[#98A2B3]" />
           </div>
-          <select 
-            className="w-full sm:w-56 pl-10 pr-4 py-2.5 bg-slate-50 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-blue-500 rounded-xl focus:ring-4 focus:ring-blue-500/10 outline-none transition-all font-medium text-slate-700 cursor-pointer appearance-none"
+          <select
+            className="w-full sm:w-52 h-9.5 pl-9 pr-4 bg-white border border-[#E8EDF3] hover:border-[#D0D9E4] focus:border-[#2583E9] rounded-[9px] focus:ring-[3px] focus:ring-[#2583E9]/15 outline-none transition-all text-sm font-medium text-[#172B4D] cursor-pointer appearance-none"
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
@@ -96,25 +98,27 @@ function ArticlesPageContent() {
       <ArticleTable articles={data?.data || []} isLoading={isLoading} />
 
       {data?.meta && data.meta.last_page > 1 && (
-        <div className="flex items-center justify-between bg-white px-6 py-4 border border-slate-200 rounded-2xl shadow-sm">
-          <div className="text-sm font-medium text-slate-500">
-            Trang <span className="text-slate-900 bg-slate-100 px-2 py-0.5 rounded">{data.meta.current_page}</span> / {data.meta.last_page}
+        <div className="flex items-center justify-between bg-white px-5 py-3.5 border border-[#E8EDF3] rounded-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <div className="text-xs font-medium text-[#667085]">
+            Trang <span className="text-[#172B4D] bg-[#F1F5F9] px-2 py-0.5 rounded-[6px] font-semibold">{data.meta.current_page}</span> / {data.meta.last_page}
           </div>
           <div className="flex gap-2">
-            <button 
-              onClick={() => setPage(p => Math.max(1, p - 1))}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95 shadow-sm cursor-pointer"
             >
               Trước
-            </button>
-            <button 
-              onClick={() => setPage(p => Math.min(data.meta.last_page, p + 1))}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage((p) => Math.min(data.meta.last_page, p + 1))}
               disabled={page === data.meta.last_page}
-              className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95 shadow-sm cursor-pointer"
             >
               Sau
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -127,7 +131,7 @@ export default function ArticlesPage() {
     <Suspense
       fallback={
         <div className="flex h-64 items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+          <Loader2 className="h-7 w-7 animate-spin text-[#2583E9]" />
         </div>
       }
     >
