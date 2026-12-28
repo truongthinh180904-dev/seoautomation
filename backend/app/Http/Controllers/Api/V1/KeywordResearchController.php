@@ -93,7 +93,8 @@ class KeywordResearchController extends Controller
             keywords: $keywords,
             campaignId: $campaignId,
             websiteId: $websiteId,
-            actor: $user
+            actor: $user,
+            options: $request->all()
         );
 
         return response()->json([

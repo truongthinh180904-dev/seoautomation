@@ -39,30 +39,30 @@ export default function QueueMonitorPage() {
     : '—';
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Queue Monitor</h1>
-          <p className="text-slate-500 mt-1 font-medium">
+          <h1 className="text-xl md:text-2xl font-semibold text-[#172B4D] tracking-tight">Queue Monitor</h1>
+          <p className="text-xs text-[#667085] mt-1">
             Theo dõi luồng xử lý AI — tự làm mới mỗi 15 giây
-            <span className="ml-2 text-slate-400">· Cập nhật lần cuối: {lastUpdated}</span>
+            <span className="ml-2 text-[#98A2B3]">· Cập nhật lần cuối: {lastUpdated}</span>
           </p>
         </div>
         <button
           onClick={() => refetch()}
           disabled={isFetching}
-          className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl font-bold hover:bg-slate-50 transition-all active:scale-95 shadow-sm disabled:opacity-50"
+          className="flex items-center gap-2 px-4 py-2 bg-white border border-[#E8EDF3] text-[#172B4D] rounded-[9px] text-xs font-semibold hover:bg-[#F8FAFC] transition-colors shadow-[0_1px_2px_rgba(16,24,40,0.03)] disabled:opacity-50 cursor-pointer"
         >
-          <RefreshCcw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
+          <RefreshCcw className={`w-3.5 h-3.5 text-[#2583E9] ${isFetching ? 'animate-spin' : ''}`} />
           {isFetching ? 'Đang làm mới...' : 'Làm mới ngay'}
         </button>
       </div>
 
       {/* Summary bar */}
       {grandTotal > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <h2 className="text-sm font-bold text-slate-500 uppercase tracking-widest mb-4">Tổng quan tất cả queues</h2>
+        <div className="bg-white rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)] p-6">
+          <h2 className="text-xs font-semibold text-[#667085] uppercase tracking-wider mb-4">Tổng quan tất cả queues</h2>
           <JobProgressBar
             label="Toàn hệ thống"
             pending={totalPending}
@@ -80,13 +80,13 @@ export default function QueueMonitorPage() {
       <AgentPipelineView />
 
       {/* Failed Jobs */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50/70">
-          <h2 className="font-extrabold text-slate-900 flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-red-500" />
+      <div className="bg-white rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)] overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E8EDF3] bg-[#F8FAFC]">
+          <h2 className="text-sm font-semibold text-[#172B4D] flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-[#E35D5B]" />
             Failed Jobs
             {failedJobs.length > 0 && (
-              <span className="ml-2 bg-red-100 text-red-600 text-xs font-bold px-2.5 py-0.5 rounded-full">
+              <span className="ml-1 bg-[#FEF2F2] text-[#E35D5B] text-xs font-semibold px-2.5 py-0.5 rounded-full">
                 {failedJobs.length}
               </span>
             )}
@@ -94,35 +94,35 @@ export default function QueueMonitorPage() {
         </div>
 
         {failedJobs.length === 0 ? (
-          <div className="text-center py-12 text-slate-400 font-medium">
-            <div className="text-4xl mb-3">🎉</div>
+          <div className="text-center py-12 text-[#667085] text-sm font-medium">
+            <div className="text-3xl mb-2">🎉</div>
             Không có job lỗi nào. Hệ thống đang chạy tốt!
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#E8EDF3]">
             {failedJobs.map((job) => (
-              <div key={job.id} className="px-6 py-4 hover:bg-red-50/30 transition-colors group">
+              <div key={job.id} className="px-6 py-4 hover:bg-[#F8FAFC] transition-colors group">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1.5">
-                      <span className="font-bold text-slate-800 truncate">
+                      <span className="text-sm font-semibold text-[#172B4D] truncate">
                         {job.payload?.displayName || `Job #${job.id}`}
                       </span>
-                      <span className="flex-shrink-0 text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-bold">
+                      <span className="flex-shrink-0 text-xs bg-[#FEF2F2] text-[#E35D5B] px-2.5 py-0.5 rounded-full font-semibold">
                         {job.queue}
                       </span>
                     </div>
-                    <p className="text-xs font-mono text-red-600 bg-red-50 p-2 rounded-lg border border-red-100 line-clamp-2">
+                    <p className="text-xs font-mono text-[#E35D5B] bg-[#FEF2F2] p-2.5 rounded-[9px] border border-[#E35D5B]/20 line-clamp-2">
                       {job.exception}
                     </p>
-                    <p className="text-xs text-slate-400 mt-2 font-medium">
+                    <p className="text-xs text-[#98A2B3] mt-2">
                       Thất bại lúc: {new Date(job.failed_at).toLocaleString('vi-VN')}
                     </p>
                   </div>
                   <button
                     onClick={() => handleRetry(job.id)}
                     disabled={retryingId === job.id}
-                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 border border-blue-200 bg-blue-50 text-blue-700 rounded-xl text-sm font-bold hover:bg-blue-100 transition-all active:scale-95 disabled:opacity-50"
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 border border-[#2583E9]/20 bg-[#EAF3FF] text-[#2583E9] rounded-[9px] text-xs font-semibold hover:bg-[#2583E9] hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     <RotateCcw className={`w-3.5 h-3.5 ${retryingId === job.id ? 'animate-spin' : ''}`} />
                     Retry

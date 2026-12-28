@@ -132,17 +132,17 @@ export const OptimizationRecommendationModal: React.FC<OptimizationRecommendatio
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleModalClose()}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto sm:max-w-4xl rounded-[16px] border border-[#E8EDF3] bg-white">
         <DialogHeader>
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#EAF3FF] text-[#2583E9]">
               <Sparkles className="h-4 w-4" />
             </span>
             <div>
-              <DialogTitle className="text-lg font-bold text-slate-900">
+              <DialogTitle className="text-lg font-semibold text-[#172B4D]">
                 AI Content Refresh & Tối Ưu Hóa Bài Viết
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500">
+              <DialogDescription className="text-xs text-[#667085]">
                 Làm mới nội dung dựa trên số liệu thực tế GSC, GA4 và SERP Ranking
               </DialogDescription>
             </div>
@@ -160,19 +160,19 @@ export const OptimizationRecommendationModal: React.FC<OptimizationRecommendatio
 
         {/* Success Alert WordPress */}
         {wpUpdateResult && (
-          <Alert className="border-emerald-300 bg-emerald-50 text-emerald-900">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            <AlertTitle className="font-semibold text-emerald-800">
+          <Alert className="rounded-[12px] border-[#16A36A]/30 bg-[#ECFDF5] text-[#172B4D]">
+            <CheckCircle2 className="h-4 w-4 text-[#16A36A]" />
+            <AlertTitle className="font-semibold text-[#16A36A]">
               Cập nhật WordPress thành công!
             </AlertTitle>
-            <AlertDescription className="text-xs text-emerald-700 flex flex-wrap items-center gap-4 mt-2">
+            <AlertDescription className="text-xs text-[#667085] flex flex-wrap items-center gap-4 mt-2">
               <span>Mã bài viết WP: #{wpUpdateResult.post_id}</span>
               {wpUpdateResult.url && (
                 <a
                   href={wpUpdateResult.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium underline inline-flex items-center gap-1 hover:text-emerald-950"
+                  className="font-medium text-[#2583E9] underline inline-flex items-center gap-1 hover:text-[#1474D4]"
                 >
                   Xem bài viết trên web <ExternalLink className="h-3 w-3" />
                 </a>
@@ -182,7 +182,7 @@ export const OptimizationRecommendationModal: React.FC<OptimizationRecommendatio
                   href={wpUpdateResult.edit_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium underline inline-flex items-center gap-1 hover:text-emerald-950"
+                  className="font-medium text-[#2583E9] underline inline-flex items-center gap-1 hover:text-[#1474D4]"
                 >
                   Mở trình soạn WP Admin <ExternalLink className="h-3 w-3" />
                 </a>
@@ -193,12 +193,12 @@ export const OptimizationRecommendationModal: React.FC<OptimizationRecommendatio
 
         {/* Success Alert Applied to Studio */}
         {appliedSuccess && !wpUpdateResult && (
-          <Alert className="border-blue-300 bg-blue-50 text-blue-900">
-            <CheckCircle2 className="h-4 w-4 text-blue-600" />
-            <AlertTitle className="font-semibold text-blue-800">
+          <Alert className="rounded-[12px] border-[#2583E9]/30 bg-[#EAF3FF] text-[#172B4D]">
+            <CheckCircle2 className="h-4 w-4 text-[#2583E9]" />
+            <AlertTitle className="font-semibold text-[#2583E9]">
               Đã cập nhật bài viết trong Content Studio!
             </AlertTitle>
-            <AlertDescription className="text-xs text-blue-700">
+            <AlertDescription className="text-xs text-[#667085]">
               Phiên bản cũ đã được sao lưu an toàn trong lịch sử phiên bản (HasVersions). Bạn có thể tiếp tục chỉnh sửa hoặc duyệt xuất bản lên WordPress bên dưới.
             </AlertDescription>
           </Alert>
@@ -207,44 +207,44 @@ export const OptimizationRecommendationModal: React.FC<OptimizationRecommendatio
         {/* State 1: Chưa có kế hoạch -> Hiển thị Pre-flight Overview */}
         {!currentPlan ? (
           <div className="space-y-4 py-2">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+            <div className="rounded-[14px] border border-[#E8EDF3] bg-[#F8FAFC] p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
                   Thông Tin Bài Viết
                 </span>
-                <Badge variant="outline" className="border-slate-300 bg-white">
+                <Badge variant="outline" className="border-[#E8EDF3] bg-white text-[#667085]">
                   Bài viết #{articleId}
                 </Badge>
               </div>
-              <h4 className="text-base font-bold text-slate-900">{articleTitle}</h4>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                <span className="font-semibold">Từ khóa trọng tâm:</span>
-                <Badge className="bg-slate-200 text-slate-800 hover:bg-slate-200">
+              <h4 className="text-base font-semibold text-[#172B4D]">{articleTitle}</h4>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#667085]">
+                <span className="font-medium">Từ khóa trọng tâm:</span>
+                <Badge variant="secondary" className="bg-[#EAF3FF] text-[#2583E9]">
                   {focusKeyword}
                 </Badge>
                 {insightId && (
-                  <Badge variant="secondary" className="border border-amber-300 bg-amber-50 text-amber-800">
+                  <Badge variant="outline" className="border-[#E9A23B]/30 bg-[#FEF6E7] text-[#E9A23B]">
                     Liên kết cảnh báo SEO #{insightId}
                   </Badge>
                 )}
               </div>
             </div>
 
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 space-y-2 text-xs text-indigo-900">
-              <h5 className="font-semibold flex items-center gap-1.5 text-indigo-950">
-                <Sparkles className="h-4 w-4 text-indigo-600" />
+            <div className="rounded-[14px] border border-[#2583E9]/20 bg-[#EAF3FF]/60 p-4 space-y-2 text-xs text-[#172B4D]">
+              <h5 className="font-semibold flex items-center gap-1.5 text-[#172B4D]">
+                <Sparkles className="h-4 w-4 text-[#2583E9]" />
                 Quy trình làm mới nội dung khép kín (AI Closed-Loop)
               </h5>
-              <ul className="list-disc list-inside space-y-1 text-slate-600">
+              <ul className="list-disc list-inside space-y-1 text-[#667085]">
                 <li>Truy vấn các Search Queries có lượt hiển thị cao từ Google Search Console (GSC).</li>
                 <li>Đo lường thời lượng phiên và tỷ lệ tương tác người dùng thực tế từ GA4.</li>
                 <li>Đối chiếu thứ hạng SERP và phân tích các đoạn nội dung còn thiếu hụt.</li>
                 <li>Đề xuất cập nhật tiêu đề, tối ưu Meta Description và thêm các đề mục H2/H3 giá trị cao.</li>
                 <li>Gợi ý chèn liên kết nội bộ (Internal Links) tới các bài viết mới xuất bản.</li>
               </ul>
-              <div className="pt-2 flex items-center justify-between font-medium text-slate-700">
+              <div className="pt-2 flex items-center justify-between font-medium text-[#172B4D]">
                 <span>Chi phí thực thi:</span>
-                <Badge className="bg-indigo-600 text-white hover:bg-indigo-700">
+                <Badge className="bg-[#2583E9] text-white hover:bg-[#1474D4]">
                   2 AI Credits
                 </Badge>
               </div>
@@ -254,7 +254,7 @@ export const OptimizationRecommendationModal: React.FC<OptimizationRecommendatio
               <Button
                 onClick={handleGeneratePlan}
                 disabled={generateMutation.isPending || isDiffLoading}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-2"
+                className="flex items-center gap-2"
               >
                 {generateMutation.isPending ? (
                   <>
@@ -277,12 +277,12 @@ export const OptimizationRecommendationModal: React.FC<OptimizationRecommendatio
 
             {/* Confirmation Dialog before pushing to WordPress */}
             {confirmWpOpen && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
-                <div className="flex items-center gap-2 text-amber-900 font-semibold text-sm">
-                  <ShieldAlert className="h-4 w-4 text-amber-600" />
+              <div className="rounded-[14px] border border-[#E9A23B]/30 bg-[#FEF6E7] p-4 space-y-3">
+                <div className="flex items-center gap-2 text-[#172B4D] font-semibold text-sm">
+                  <ShieldAlert className="h-4 w-4 text-[#E9A23B]" />
                   Xác nhận cập nhật bài viết lên WordPress
                 </div>
-                <p className="text-xs text-amber-800">
+                <p className="text-xs text-[#667085]">
                   Hành động này sẽ ghi đè nội dung mới lên bài viết đang hoạt động trên website WordPress của bạn. Bản sao lưu phiên bản cũ đã được tạo an toàn trong hệ thống.
                 </p>
                 <div className="flex items-center justify-end gap-2 pt-1">
@@ -299,7 +299,7 @@ export const OptimizationRecommendationModal: React.FC<OptimizationRecommendatio
                     size="sm"
                     onClick={handlePushToWordPress}
                     disabled={pushWpMutation.isPending}
-                    className="bg-amber-600 hover:bg-amber-700 text-white text-xs flex items-center gap-1.5"
+                    className="bg-[#E9A23B] hover:bg-[#D48D28] text-white text-xs flex items-center gap-1.5"
                   >
                     {pushWpMutation.isPending && <Loader2 className="h-3 w-3 animate-spin" />}
                     Xác nhận xuất bản ngay
@@ -336,12 +336,12 @@ export const OptimizationRecommendationModal: React.FC<OptimizationRecommendatio
                 variant="secondary"
                 onClick={handleApplyToStudio}
                 disabled={applyMutation.isPending || appliedSuccess}
-                className="flex items-center gap-1.5 text-xs border border-slate-200"
+                className="flex items-center gap-1.5 text-xs"
               >
                 {applyMutation.isPending ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Save className="h-3.5 w-3.5 text-slate-600" />
+                  <Save className="h-3.5 w-3.5" />
                 )}
                 {appliedSuccess ? 'Đã lưu bản thảo' : 'Áp dụng vào Studio'}
               </Button>
@@ -350,7 +350,7 @@ export const OptimizationRecommendationModal: React.FC<OptimizationRecommendatio
                 <Button
                   onClick={() => setConfirmWpOpen(true)}
                   disabled={pushWpMutation.isPending}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 text-xs"
+                  className="bg-[#16A36A] hover:bg-[#138A59] text-white flex items-center gap-1.5 text-xs"
                 >
                   <Globe className="h-3.5 w-3.5" />
                   Duyệt & Đăng WordPress

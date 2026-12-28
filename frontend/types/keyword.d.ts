@@ -8,11 +8,20 @@ interface Keyword {
   search_intent: string | null;
   priority: number;
   status: 'pending' | 'processing' | 'completed' | 'failed' | 'skipped';
+  campaign_id?: number | null;
   campaign?: {
     id: number;
     name: string;
     status: Campaign['status'];
   } | null;
+  topic_cluster_id?: number | null;
+  topic_cluster?: {
+    id: number;
+    name: string;
+    slug: string;
+    status: string;
+  } | null;
+  lsi_keywords?: string[] | null;
   pillar_topic?: string | null;
   content_cluster?: string | null;
   funnel_stage?: string | null;
@@ -37,7 +46,11 @@ interface Keyword {
   article_id?: number | null;
   article?: {
     id: number;
+    title?: string;
+    slug?: string;
     status: Article['status'];
+    word_count?: number | null;
+    published_at?: string | null;
     review_notes?: string | null;
     pipeline_status?: ArticlePipelineStatus | null;
   } | null;

@@ -8,6 +8,7 @@ use App\Enums\AgentType;
 use App\Services\AI\JsonResponseParser;
 use App\Services\Article\ArticleContentFormatter;
 use App\Services\Article\DuplicateDetectionService;
+use App\Services\SEO\GoogleSeoPolicyService;
 use Illuminate\Support\Facades\Log;
 
 class WritingAgent extends BaseAgent
@@ -24,6 +25,9 @@ class WritingAgent extends BaseAgent
         $tenantId = $context['tenant_id'] ?? null;
         $brandContext = (string) ($context['brand_context'] ?? '');
         $strategyBlock = (string) ($context['strategy_block'] ?? '');
+        $factSheetBlock = (string) ($context['fact_sheet_block'] ?? '');
+        $styleBlueprintBlock = (string) ($context['style_blueprint_block'] ?? '');
+        $qualityTier = isset($context['quality_tier']) ? (string) $context['quality_tier'] : null;
 
         if (! $keyword || empty($outline) || ! $tenantId) {
             throw new \InvalidArgumentException('Missing required context fields.');
@@ -60,35 +64,30 @@ class WritingAgent extends BaseAgent
         if ($brandContext !== '') {
             $systemPrompt .= "\n\n".$brandContext;
         }
-
-        $universalRules = "\n\n=== 10 NGUYÊN TẮC VIẾT BÀI UNIVERSAL SEO CONTENT WRITER (BẮT BUỘC) ===\n"
-            ."1. Viết tự nhiên như một chuyên gia am hiểu sâu chủ đề.\n"
-            ."2. Không viết theo kiểu AI lặp lại các câu sáo rỗng.\n"
-            ."3. Không mở đầu bằng những câu chung chung không mang giá trị (như 'Trong thời đại hiện nay...', 'Như chúng ta đã biết...').\n"
-            ."4. Không kéo dài bài chỉ để đạt số lượng từ.\n"
-            ."5. Không lặp từ khóa một cách máy móc.\n"
-            ."6. Không tạo ra các heading chỉ để chèn từ khóa.\n"
-            ."7. Không sử dụng thông tin không có căn cứ.\n"
-            ."8. Không tự nhận mình là chuyên gia, bác sĩ, luật sư hoặc người có trải nghiệm thực tế.\n"
-            ."9. Không tự sáng tạo số liệu, nghiên cứu, giấy phép, chứng nhận, đánh giá khách hàng (chỉ dùng dữ liệu đã xác minh).\n"
-            ."10. Không đưa ra lời khuyên chuyên môn vượt quá dữ liệu và nguồn xác thực.\n"
-            ."\nYêu cầu định dạng bắt buộc:\n"
-            ."- Return ONLY valid JSON (gồm các khóa: title, content, excerpt), không bọc markdown/code fence.\n"
-            ."- Độ dài mục tiêu: khoảng {$targetWordCount} từ (phạm vi {$minWordCount}–{$maxWordCount} từ); đi sâu vào chi tiết kỹ thuật/quy trình thực tế nhưng không viết lan man.\n"
-            ."- content phải là HTML sạch cho WordPress, sử dụng <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <table>, <thead>, <tbody>, <tr>, <th>, <td>.\n"
-            ."- Không dùng <h1> trong content vì title đã được lưu riêng.\n"
-            ."- Không lặp lại title ở đầu content.\n"
-            ."- Bố cục dễ đọc (scannable): đoạn văn ngắn 2–4 câu, sử dụng bullet points hoặc bảng so sánh (<table>) ở nơi giúp người đọc dễ đối chiếu.\n"
-            ."- Chèn Internal Links tự nhiên với anchor text giàu ngữ nghĩa nếu có trong danh sách cơ hội liên kết.\n"
-            ."- Nếu thuộc ngành YMYL (Y tế/Nha khoa, Pháp lý, Tài chính, Bất động sản), cuối bài phải có hộp lưu ý tham khảo chuyên môn (Disclaimer) phù hợp.";
+        // Keep static editorial policy in system prompt to maximize Anthropic/OpenAI prompt cache hits
+        $systemPrompt .= "\n\n".app(GoogleSeoPolicyService::class)->writingPolicyBlock(
+            $targetWordCount,
+            $minWordCount,
+            $maxWordCount
+        );
 
         $userPrompt = $promptData['user_prompt'];
         if ($strategyBlock !== '') {
             $userPrompt .= "\n\n".$strategyBlock;
         }
-        $userPrompt .= $universalRules;
+        if ($factSheetBlock !== '') {
+            $userPrompt .= "\n\n".$factSheetBlock;
+        }
+        if ($styleBlueprintBlock !== '') {
+            $userPrompt .= "\n\n".$styleBlueprintBlock;
+        }
 
-        $preferredModel = (string) config('ai.providers.gemini.content_model', 'gemini-3.1-pro-preview');
+        $preferredModel = config('ai.task_routing.enabled', true)
+            ? ''
+            : (string) config('ai.providers.gemini.content_model', 'gemini-2.5-flash');
+
+        // Scale output token budget to target word count (Vietnamese HTML + JSON ~3.5-4.0 tokens/word)
+        $dynamicMaxTokens = max(4096, min(14000, (int) round($targetWordCount * 3.8) + 1200));
 
         $request = new AIRequestDTO(
             systemPrompt: $systemPrompt,
@@ -96,11 +95,13 @@ class WritingAgent extends BaseAgent
             model: $preferredModel,
             agentType: $this->getType(),
             tenantId: $tenantId,
-            maxTokens: 16000,
+            maxTokens: $dynamicMaxTokens,
+            temperature: 0.65,
             articleId: $context['article_id'] ?? null,
             keywordId: $context['keyword_id'] ?? null,
             promptVersion: $promptData['version'],
             workspaceId: $context['workspace_id'] ?? null,
+            qualityTier: $qualityTier,
         );
 
         $response = $this->callAI($request);
@@ -126,7 +127,8 @@ class WritingAgent extends BaseAgent
             return AgentResultDTO::failure($this->getType(), 'Article validation failed: Missing title or content');
         }
 
-        if (mb_stripos($title, $keyword, 0, 'UTF-8') === false) {
+        // Preserve natural People-First titles if they already cover the core keyword semantically
+        if (! $this->titleCoversKeyword($title, $keyword) && mb_strlen("{$keyword}: {$title}") <= 85) {
             $title = "{$keyword}: {$title}";
         }
 
@@ -189,5 +191,37 @@ class WritingAgent extends BaseAgent
         }
 
         return null;
+    }
+
+    /**
+     * Check whether the generated title already covers the keyword naturally
+     * (exact match OR at least 75% of meaningful keyword tokens present).
+     */
+    protected function titleCoversKeyword(string $title, string $keyword): bool
+    {
+        $titleLower = mb_strtolower($title, 'UTF-8');
+        $keywordLower = mb_strtolower(trim($keyword), 'UTF-8');
+
+        if ($keywordLower === '' || mb_stripos($titleLower, $keywordLower, 0, 'UTF-8') !== false) {
+            return true;
+        }
+
+        $tokens = array_values(array_filter(
+            preg_split('/[\s\-_,.:;!?]+/u', $keywordLower) ?: [],
+            fn (string $t) => mb_strlen($t, 'UTF-8') >= 2
+        ));
+
+        if (empty($tokens)) {
+            return true;
+        }
+
+        $matched = 0;
+        foreach ($tokens as $token) {
+            if (mb_stripos($titleLower, $token, 0, 'UTF-8') !== false) {
+                $matched++;
+            }
+        }
+
+        return ($matched / count($tokens)) >= 0.75;
     }
 }

@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import apiClient from '@/lib/api/client';
+import { toast } from 'sonner';
 
 export interface ArticleFilter {
   page: number;
@@ -103,11 +104,17 @@ export function useArticleActions() {
 
   const generateArticle = useMutation({
     mutationFn: async (keywordId: number) => {
-      await apiClient.post('/articles/generate', { keyword_id: keywordId });
+      const res = await apiClient.post('/articles/generate', { keyword_id: keywordId });
+      return res.data;
     },
     onSuccess: () => {
+      toast.success('Đã khởi tạo quy trình tạo bài viết AI thành công! Trạng thái đang được cập nhật.');
       queryClient.invalidateQueries({ queryKey: ['articles'] });
       queryClient.invalidateQueries({ queryKey: ['keywords'] });
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.message || 'Không thể tạo bài viết cho từ khóa này.';
+      toast.error(msg);
     },
   });
 

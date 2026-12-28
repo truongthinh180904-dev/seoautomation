@@ -56,7 +56,7 @@ class SerperRankAdapter
         }
 
         try {
-            $response = Http::withHeaders([
+            $response = Http::withoutVerifying()->withHeaders([
                 'X-API-KEY' => (string) ($this->apiKey ?: 'test-serper-key'),
                 'Content-Type' => 'application/json',
             ])->timeout(20)->post($this->endpoint, $payload);

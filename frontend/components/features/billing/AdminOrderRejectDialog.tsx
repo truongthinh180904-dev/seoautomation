@@ -80,20 +80,20 @@ export function AdminOrderRejectDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-white">
+      <DialogContent className="max-w-md rounded-[16px] border-[#E8EDF3] bg-white">
         <DialogHeader>
-          <DialogTitle className="text-base font-bold text-slate-900 flex items-center text-rose-600">
+          <DialogTitle className="text-base font-semibold flex items-center text-[#E35D5B]">
             <XCircle className="mr-2 h-5 w-5" />
             Từ chối đơn thanh toán #{order.reference_code}
           </DialogTitle>
-          <DialogDescription className="text-xs text-slate-500">
+          <DialogDescription className="text-xs text-[#667085]">
             Khách hàng sẽ nhận được thông báo từ chối kèm lý do bạn cung cấp.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-2 text-xs">
-          <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3 flex items-start space-x-2 text-rose-900">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+          <div className="rounded-[12px] border border-[#E35D5B]/30 bg-[#FEF2F2] p-3 flex items-start space-x-2 text-[#172B4D]">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#E35D5B] mt-0.5" />
             <p>
               Đơn hàng này có số tiền <strong>{order.amount_formatted}</strong> của khách hàng <strong>{order.user?.email}</strong>. 
               Sau khi từ chối, đơn hàng sẽ chuyển sang trạng thái <strong>Từ chối</strong>.
@@ -101,8 +101,8 @@ export function AdminOrderRejectDialog({
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="rejection_reason" className="text-xs font-semibold text-slate-700">
-              Lý do từ chối thanh toán <span className="text-rose-600">*</span>
+            <Label htmlFor="rejection_reason" className="text-xs font-semibold text-[#172B4D]">
+              Lý do từ chối thanh toán <span className="text-[#E35D5B]">*</span>
             </Label>
             <Textarea
               id="rejection_reason"
@@ -113,12 +113,12 @@ export function AdminOrderRejectDialog({
               className="text-xs resize-none"
             />
             {errors.rejection_reason && (
-              <p className="text-xs text-rose-600">{errors.rejection_reason.message}</p>
+              <p className="text-xs text-[#E35D5B]">{errors.rejection_reason.message}</p>
             )}
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="admin_note" className="text-xs font-semibold text-slate-700">
+            <Label htmlFor="admin_note" className="text-xs font-semibold text-[#172B4D]">
               Ghi chú nội bộ (tùy chọn)
             </Label>
             <Textarea
@@ -130,7 +130,7 @@ export function AdminOrderRejectDialog({
               className="text-xs resize-none"
             />
             {errors.admin_note && (
-              <p className="text-xs text-rose-600">{errors.admin_note.message}</p>
+              <p className="text-xs text-[#E35D5B]">{errors.admin_note.message}</p>
             )}
           </div>
 
@@ -147,7 +147,7 @@ export function AdminOrderRejectDialog({
             <Button
               type="submit"
               disabled={isPending}
-              className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+              className="bg-[#E35D5B] hover:bg-[#CC4B49] text-white text-xs font-semibold shadow-none"
             >
               {isPending ? (
                 <>

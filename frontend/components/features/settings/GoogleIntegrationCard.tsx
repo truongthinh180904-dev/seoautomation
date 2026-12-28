@@ -118,11 +118,11 @@ export function GoogleIntegrationCard({
   const hasAnalytics = status.account?.scopes?.some((s) => s.includes('analytics')) ?? false;
 
   return (
-    <Card className={`overflow-hidden border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${className ?? ''}`}>
-      <CardHeader className="border-b border-slate-100 bg-slate-50/50 pb-4 dark:border-slate-800 dark:bg-slate-900/50">
+    <Card className={`overflow-hidden pt-0 ${className ?? ''}`}>
+      <CardHeader className="border-b border-[#E8EDF3] bg-[#F8FAFC] pt-5 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center space-x-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-800">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
               <svg className="h-5 w-5" viewBox="0 0 24 24">
                 <path
                   fill="#4285F4"
@@ -143,10 +143,10 @@ export function GoogleIntegrationCard({
               </svg>
             </div>
             <div>
-              <CardTitle className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              <CardTitle>
                 Tài khoản Google (GSC & GA4)
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
+              <CardDescription className="text-xs">
                 Ủy quyền kết nối an toàn chuẩn OAuth 2.0 để đồng bộ dữ liệu SEO
               </CardDescription>
             </div>
@@ -154,7 +154,7 @@ export function GoogleIntegrationCard({
 
           <div>
             {loading ? (
-              <Badge variant="outline" className="text-xs text-slate-400">
+              <Badge variant="outline" className="text-xs text-[#98A2B3]">
                 <Loader2 className="mr-1 h-3 w-3 animate-spin" />
                 Đang kiểm tra...
               </Badge>
@@ -165,13 +165,13 @@ export function GoogleIntegrationCard({
                   Token hết hạn
                 </Badge>
               ) : (
-                <Badge className="flex items-center gap-1 bg-emerald-500/15 text-xs text-emerald-700 dark:text-emerald-400">
+                <Badge className="flex items-center gap-1 bg-[#ECFDF5] text-xs text-[#16A36A]">
                   <CheckCircle2 className="h-3 w-3" />
                   Đã kết nối
                 </Badge>
               )
             ) : (
-              <Badge variant="secondary" className="text-xs text-slate-500">
+              <Badge variant="outline" className="text-xs text-[#667085]">
                 Chưa kết nối
               </Badge>
             )}
@@ -179,22 +179,22 @@ export function GoogleIntegrationCard({
         </div>
       </CardHeader>
 
-      <CardContent className="p-6">
+      <CardContent className="pt-2">
         {loading ? (
-          <div className="flex h-32 items-center justify-center space-x-2 text-sm text-slate-500">
-            <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+          <div className="flex h-32 items-center justify-center space-x-2 text-sm text-[#667085]">
+            <Loader2 className="h-5 w-5 animate-spin text-[#2583E9]" />
             <span>Đang tải thông tin tích hợp Google...</span>
           </div>
         ) : status.connected && status.account ? (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-[#E8EDF3] bg-[#F8FAFC] p-4">
               <div>
-                <div className="text-xs font-medium text-slate-500">Email kết nối</div>
-                <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <div className="text-xs font-medium text-[#667085]">Email kết nối</div>
+                <div className="text-sm font-semibold text-[#172B4D]">
                   {status.account.email}
                 </div>
                 {status.account.token_expires_at && (
-                  <div className="mt-1 text-xs text-slate-400">
+                  <div className="mt-1 text-xs text-[#98A2B3]">
                     Hạn token: {new Date(status.account.token_expires_at).toLocaleString('vi-VN')}
                   </div>
                 )}
@@ -216,7 +216,7 @@ export function GoogleIntegrationCard({
                   variant="outline"
                   onClick={handleDisconnect}
                   disabled={isDisconnecting}
-                  className="h-8 border-rose-200 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900 dark:hover:bg-rose-950"
+                  className="h-8 border-[#E35D5B]/30 text-xs text-[#E35D5B] hover:bg-[#FEF2F2] hover:text-[#E35D5B]"
                 >
                   {isDisconnecting ? (
                     <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -229,47 +229,47 @@ export function GoogleIntegrationCard({
             </div>
 
             <div>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#98A2B3]">
                 Phân quyền dịch vụ đã cấp
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="flex items-start space-x-3 rounded-lg border border-slate-200/80 p-3 dark:border-slate-800">
-                  <div className="mt-0.5 rounded-md bg-blue-50 p-1.5 text-blue-600 dark:bg-blue-950/50">
+                <div className="flex items-start space-x-3 rounded-[12px] border border-[#E8EDF3] p-3">
+                  <div className="mt-0.5 rounded-[8px] bg-[#EAF3FF] p-1.5 text-[#2583E9]">
                     <Search className="h-4 w-4" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      <span className="text-xs font-semibold text-[#172B4D]">
                         Google Search Console
                       </span>
                       {hasSearchConsole ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#16A36A]" />
                       ) : (
-                        <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                        <AlertTriangle className="h-3.5 w-3.5 text-[#E9A23B]" />
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-[#667085]">
                       Đồng bộ Clicks, Impressions, CTR và Vị trí thứ hạng từ khóa.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start space-x-3 rounded-lg border border-slate-200/80 p-3 dark:border-slate-800">
-                  <div className="mt-0.5 rounded-md bg-amber-50 p-1.5 text-amber-600 dark:bg-amber-950/50">
+                <div className="flex items-start space-x-3 rounded-[12px] border border-[#E8EDF3] p-3">
+                  <div className="mt-0.5 rounded-[8px] bg-[#FEF6E7] p-1.5 text-[#E9A23B]">
                     <BarChart3 className="h-4 w-4" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      <span className="text-xs font-semibold text-[#172B4D]">
                         Google Analytics 4
                       </span>
                       {hasAnalytics ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#16A36A]" />
                       ) : (
-                        <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                        <AlertTriangle className="h-3.5 w-3.5 text-[#E9A23B]" />
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-[#667085]">
                       Đồng bộ Sessions, Users, Engagement Rate và Conversions bài viết.
                     </p>
                   </div>
@@ -277,8 +277,8 @@ export function GoogleIntegrationCard({
               </div>
             </div>
 
-            <div className="flex items-center space-x-2 text-xs text-slate-500">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            <div className="flex items-center space-x-2 text-xs text-[#667085]">
+              <ShieldCheck className="h-4 w-4 text-[#16A36A]" />
               <span>
                 Toàn bộ OAuth Tokens được mã hóa AES-256 an toàn trong Token Vault và bảo vệ theo từng Workspace.
               </span>
@@ -286,21 +286,21 @@ export function GoogleIntegrationCard({
           </div>
         ) : (
           <div className="space-y-4">
-            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+            <p className="text-xs leading-relaxed text-[#667085]">
               Khi kết nối tài khoản Google, hệ thống AuraSEO có thể tự động truy xuất dữ liệu tìm kiếm thực tế
-              từ <strong>Google Search Console</strong> và lưu lượng truy cập từ <strong>Google Analytics 4</strong>.
+              từ <strong className="text-[#172B4D]">Google Search Console</strong> và lưu lượng truy cập từ <strong className="text-[#172B4D]">Google Analytics 4</strong>.
               Dữ liệu được dùng để phát hiện tụt hạng, cơ hội cải thiện CTR và tự động đề xuất làm mới nội dung.
             </p>
 
-            <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 dark:border-blue-900/40 dark:bg-blue-950/20">
+            <div className="rounded-[12px] border border-[#2583E9]/20 bg-[#EAF3FF]/60 p-4">
               <div className="flex items-start space-x-3">
-                <ShieldCheck className="h-5 w-5 shrink-0 text-blue-600 dark:text-blue-400" />
-                <div className="text-xs text-slate-700 dark:text-slate-300">
-                  <span className="font-semibold text-blue-900 dark:text-blue-300">Cam kết bảo mật & Quyền riêng tư:</span>
-                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-600 dark:text-slate-400">
+                <ShieldCheck className="h-5 w-5 shrink-0 text-[#2583E9]" />
+                <div className="text-xs text-[#172B4D]">
+                  <span className="font-semibold text-[#172B4D]">Cam kết bảo mật & Quyền riêng tư:</span>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[#667085]">
                     <li>Chỉ yêu cầu quyền đọc dữ liệu báo cáo (read-only), không có quyền chỉnh sửa tài khoản.</li>
                     <li>Tokens được mã hóa AES-256 và cô lập theo Workspace độc quyền của bạn.</li>
-                    <li>Đồng bộ dữ liệu hoàn toàn <strong>0 Credit</strong> (miễn phí theo SaaS nền tảng).</li>
+                    <li>Đồng bộ dữ liệu hoàn toàn <strong className="text-[#172B4D]">0 Credit</strong> (miễn phí theo SaaS nền tảng).</li>
                   </ul>
                 </div>
               </div>
@@ -310,7 +310,6 @@ export function GoogleIntegrationCard({
               <Button
                 onClick={handleConnect}
                 disabled={isConnecting}
-                className="bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
               >
                 {isConnecting ? (
                   <>

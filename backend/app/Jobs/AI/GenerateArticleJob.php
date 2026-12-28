@@ -12,6 +12,7 @@ use App\Models\CompetitorAnalysis;
 use App\Models\Keyword;
 use App\Models\Task;
 use App\Models\Website;
+use App\Services\AI\FactSheetExtractorService;
 use App\Services\Article\ArticleContentFormatter;
 use App\Services\Article\ArticlePipelineService;
 use App\Services\Article\ContentStrategyService;
@@ -138,15 +139,31 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
             $brief = (array) (data_get($article->pipeline_status, 'content_brief')
                 ?? data_get($article->outline, 'content_brief')
                 ?? []);
-            $brandKnowledgeId = isset($brief['brand_knowledge_id']) ? (int) $brief['brand_knowledge_id'] : null;
+            $brandKnowledgeId = $article->brand_knowledge_id
+                ?: (isset($brief['brand_knowledge_id']) ? (int) $brief['brand_knowledge_id'] : null);
             $website = $article->website ?: Website::find($article->website_id);
 
             $brandKnowledgeService = app(BrandKnowledgeService::class);
             $strategyService = app(ContentStrategyService::class);
+            $factSheetService = app(FactSheetExtractorService::class);
+
+            $brandModel = ($website && $article->workspace)
+                ? $brandKnowledgeService->getForWebsite($article->workspace, $website->id, $brandKnowledgeId)
+                : null;
 
             $brandContext = $website
                 ? $brandKnowledgeService->buildPromptContext($website, $brandKnowledgeId)
                 : '';
+
+            $factSheet = $factSheetService->buildFactSheet($keyword->keyword, $competitorAnalyses, $brandModel);
+            $factSheetBlock = $factSheetService->buildPromptBlock($factSheet);
+
+            $styleBlueprintBlock = '';
+            $styleBlueprint = $brandModel?->getStyleBlueprint();
+            if (! empty($styleBlueprint) && class_exists(\App\Services\Brand\StyleProfileExtractorService::class)) {
+                $styleBlueprintBlock = app(\App\Services\Brand\StyleProfileExtractorService::class)
+                    ->buildPromptBlock($styleBlueprint);
+            }
 
             $strategyAnalysis = (array) (data_get($article->outline, 'strategy_analysis') ?? []);
             if (empty($strategyAnalysis) && $website) {
@@ -180,6 +197,9 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
                 'competitor_data' => $competitorAnalyses->toArray(),
                 'brand_context' => $brandContext,
                 'strategy_block' => $strategyBlock,
+                'fact_sheet_block' => $factSheetBlock,
+                'style_blueprint_block' => $styleBlueprintBlock,
+                'quality_tier' => $brief['quality_tier'] ?? null,
                 'article_id' => $this->articleId,
                 'keyword_id' => $this->keywordId,
                 'tenant_id' => $article->tenant_id,

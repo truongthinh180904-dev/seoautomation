@@ -11,6 +11,16 @@ interface Campaign {
   default_category_ids: number[] | null;
   default_tag_names: string[] | null;
   approval_required: boolean;
+  website_id?: number | null;
+  settings?: {
+    cadence?: {
+      articles_per_day: number;
+      start_date: string;
+      total_days: number;
+      publish_hours?: number[];
+    };
+    [key: string]: unknown;
+  } | null;
   status:
     | 'draft'
     | 'imported'

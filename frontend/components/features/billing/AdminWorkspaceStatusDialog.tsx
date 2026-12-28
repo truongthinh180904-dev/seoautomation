@@ -90,32 +90,32 @@ export function AdminWorkspaceStatusDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-white">
+      <DialogContent className="max-w-md rounded-[16px] border-[#E8EDF3] bg-white">
         <DialogHeader>
-          <DialogTitle className="text-base font-bold text-slate-900 flex items-center">
+          <DialogTitle className="text-base font-semibold text-[#172B4D] flex items-center">
             {isSuspending ? (
-              <Lock className="mr-2 h-5 w-5 text-rose-600" />
+              <Lock className="mr-2 h-5 w-5 text-[#E35D5B]" />
             ) : (
-              <Unlock className="mr-2 h-5 w-5 text-emerald-600" />
+              <Unlock className="mr-2 h-5 w-5 text-[#16A36A]" />
             )}
             {isSuspending ? 'Khóa (Tạm ngưng)' : 'Mở khóa'} Không gian làm việc
           </DialogTitle>
-          <DialogDescription className="text-xs text-slate-500">
-            Workspace: <strong>{workspace.name}</strong> (#{workspace.id})
+          <DialogDescription className="text-xs text-[#667085]">
+            Workspace: <strong className="text-[#172B4D]">{workspace.name}</strong> (#{workspace.id})
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-2 text-xs">
           {isSuspending ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3 flex items-start space-x-2 text-rose-900">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+            <div className="rounded-[12px] border border-[#E35D5B]/30 bg-[#FEF2F2] p-3 flex items-start space-x-2 text-[#172B4D]">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[#E35D5B] mt-0.5" />
               <p>
                 <strong>Cảnh báo:</strong> Khi tạm ngưng, tất cả thành viên trong workspace này sẽ bị từ chối truy cập API và giao diện quản lý ngay lập tức.
               </p>
             </div>
           ) : (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 flex items-start space-x-2 text-emerald-900">
-              <Unlock className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
+            <div className="rounded-[12px] border border-[#16A36A]/25 bg-[#ECFDF5] p-3 flex items-start space-x-2 text-[#172B4D]">
+              <Unlock className="h-4 w-4 shrink-0 text-[#16A36A] mt-0.5" />
               <p>
                 Mở khóa sẽ khôi phục toàn bộ quyền truy cập và thực thi của các thành viên trong workspace này.
               </p>
@@ -123,26 +123,26 @@ export function AdminWorkspaceStatusDialog({
           )}
 
           <div className="space-y-1">
-            <Label htmlFor="workspace_status_select" className="text-xs font-semibold text-slate-700">
+            <Label htmlFor="workspace_status_select" className="text-xs font-semibold text-[#172B4D]">
               Trạng thái mới
             </Label>
             <select
               id="workspace_status_select"
               {...register('status')}
               disabled={isPending}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              className="w-full rounded-[9px] border border-[#E8EDF3] bg-white px-3 py-2 text-xs font-medium text-[#172B4D] outline-none focus:border-[#2583E9] focus:ring-2 focus:ring-[#2583E9]/20"
             >
               <option value="active">Hoạt động (Active)</option>
               <option value="suspended">Tạm ngưng / Khóa (Suspended)</option>
             </select>
             {errors.status && (
-              <p className="text-xs text-rose-600">{errors.status.message}</p>
+              <p className="text-xs text-[#E35D5B]">{errors.status.message}</p>
             )}
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="status_reason" className="text-xs font-semibold text-slate-700">
-              Lý do thay đổi trạng thái <span className="text-rose-600">*</span>
+            <Label htmlFor="status_reason" className="text-xs font-semibold text-[#172B4D]">
+              Lý do thay đổi trạng thái <span className="text-[#E35D5B]">*</span>
             </Label>
             <Textarea
               id="status_reason"
@@ -153,7 +153,7 @@ export function AdminWorkspaceStatusDialog({
               className="text-xs resize-none"
             />
             {errors.reason && (
-              <p className="text-xs text-rose-600">{errors.reason.message}</p>
+              <p className="text-xs text-[#E35D5B]">{errors.reason.message}</p>
             )}
           </div>
 
@@ -170,10 +170,10 @@ export function AdminWorkspaceStatusDialog({
             <Button
               type="submit"
               disabled={isPending}
-              className={`text-xs font-semibold text-white ${
+              className={`text-xs font-semibold text-white shadow-none ${
                 isSuspending
-                  ? 'bg-rose-600 hover:bg-rose-700'
-                  : 'bg-emerald-600 hover:bg-emerald-700'
+                  ? 'bg-[#E35D5B] hover:bg-[#CC4B49]'
+                  : 'bg-[#16A36A] hover:bg-[#138A59]'
               }`}
             >
               {isPending ? (

@@ -49,9 +49,15 @@ export interface KeywordResearchParams {
 }
 
 export interface SaveKeywordsParams {
-  keywords: ResearchedKeyword[];
+  keywords: (ResearchedKeyword & { topic_cluster_id?: number; scheduled_at?: string })[];
   campaign_id?: number;
+  new_campaign_name?: string;
   website_id?: number;
+  auto_create_clusters?: boolean;
+  distribute_schedule?: boolean;
+  articles_per_day?: number;
+  start_date?: string;
+  topic_cluster_id?: number;
 }
 
 export function useKeywordResearch() {

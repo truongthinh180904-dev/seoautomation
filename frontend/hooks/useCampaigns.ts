@@ -63,5 +63,20 @@ export function useCampaignActions(id: number) {
       mutationFn: () => apiClient.post(`/campaigns/${id}/resume`),
       onSuccess: invalidate,
     }),
+    scheduleKeywords: useMutation({
+      mutationFn: async (payload: {
+        articles_per_day: number;
+        start_date: string;
+        publish_hours?: number[];
+        prioritize_pillars?: boolean;
+      }) => {
+        const response = await apiClient.post(`/campaigns/${id}/schedule-keywords`, payload);
+        return response.data;
+      },
+      onSuccess: () => {
+        invalidate();
+        queryClient.invalidateQueries({ queryKey: ['keywords'] });
+      },
+    }),
   };
 }

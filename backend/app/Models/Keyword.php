@@ -19,6 +19,7 @@ class Keyword extends Model
         'website_id',
         'user_id',
         'campaign_id',
+        'topic_cluster_id',
         'keyword',
         'language',
         'search_volume',
@@ -92,6 +93,11 @@ class Keyword extends Model
     public function campaign(): BelongsTo
     {
         return $this->belongsTo(Campaign::class);
+    }
+
+    public function topicCluster(): BelongsTo
+    {
+        return $this->belongsTo(TopicCluster::class);
     }
 
     public function serpResults(): HasMany

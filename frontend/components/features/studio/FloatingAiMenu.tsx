@@ -105,14 +105,14 @@ export function FloatingAiMenu({
   return (
     <div
       style={menuStyle}
-      className="w-[380px] bg-popover text-popover-foreground border border-border shadow-2xl rounded-xl p-3 select-none backdrop-blur-md bg-opacity-95 animate-in fade-in zoom-in-95 duration-150"
+      className="w-[380px] bg-white text-[#172B4D] border border-[#E8EDF3] shadow-[0_8px_24px_rgba(16,24,40,0.1)] rounded-[14px] p-3.5 select-none animate-in fade-in zoom-in-95 duration-150"
     >
       {/* Top Header */}
-      <div className="flex items-center justify-between pb-2 border-b border-border/60 mb-2.5">
+      <div className="flex items-center justify-between pb-2 border-b border-[#E8EDF3] mb-2.5">
         <div className="flex items-center gap-1.5">
-          <Sparkles className="w-4 h-4 text-amber-500 fill-amber-500" />
-          <span className="font-semibold text-xs tracking-tight">AI Content Copilot</span>
-          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-amber-500/40 text-amber-600 gap-0.5">
+          <Sparkles className="w-4 h-4 text-[#2583E9]" />
+          <span className="font-semibold text-xs text-[#172B4D] tracking-tight">AI Content Copilot</span>
+          <Badge variant="secondary" className="text-[10px] px-2 py-0 h-4.5 gap-0.5">
             <Coins className="w-2.5 h-2.5" /> 1 credit
           </Badge>
         </div>
@@ -219,7 +219,7 @@ export function FloatingAiMenu({
                 onClick={() => setActiveTab('tone')}
                 className="justify-start text-xs h-8 gap-1.5"
               >
-                <Smile className="w-3.5 h-3.5 text-purple-500" />
+                <Smile className="w-3.5 h-3.5 text-[#2583E9]" />
                 Đổi giọng văn...
               </Button>
 

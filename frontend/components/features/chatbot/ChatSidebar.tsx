@@ -131,16 +131,16 @@ export function ChatSidebar({
   return (
     <aside
       className={cn(
-        'flex h-full w-full flex-col border-r border-border bg-card/60 backdrop-blur-xs select-none',
+        'flex h-full w-full flex-col border-r border-[#E8EDF3] bg-white select-none',
         className
       )}
     >
       {/* Top Header: Tenancy Selectors */}
-      <div className="flex flex-col gap-2 border-b border-border p-3">
+      <div className="flex flex-col gap-2 border-b border-[#E8EDF3] p-3">
         {/* Mobile close button */}
         {onCloseMobile && (
           <div className="flex items-center justify-between md:hidden pb-1">
-            <span className="text-xs font-semibold text-muted-foreground uppercase">
+            <span className="text-xs font-semibold text-[#667085] uppercase">
               Menu Hội Thoại
             </span>
             <Button
@@ -157,12 +157,12 @@ export function ChatSidebar({
         {/* Workspace Selector */}
         <div className="flex items-center justify-between">
           <DropdownMenu>
-            <DropdownMenuTrigger className="flex items-center gap-2 rounded-lg border border-border/80 bg-background/80 px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors w-full justify-between shadow-2xs cursor-pointer">
+            <DropdownMenuTrigger className="flex items-center gap-2 rounded-[9px] border border-[#E8EDF3] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium text-[#172B4D] hover:bg-[#F1F5F9] transition-colors w-full justify-between cursor-pointer">
               <div className="flex items-center gap-2 truncate">
-                <Building2 className="h-3.5 w-3.5 text-purple-600 shrink-0" />
+                <Building2 className="h-3.5 w-3.5 text-[#2583E9] shrink-0" />
                 <span className="truncate">{activeWorkspace.name}</span>
               </div>
-              <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" />
+              <ChevronDown className="h-3 w-3 text-[#98A2B3] shrink-0" />
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-56" align="start">
               <DropdownMenuLabel className="text-xs">Chuyển Workspace</DropdownMenuLabel>
@@ -176,7 +176,7 @@ export function ChatSidebar({
                   >
                     <span>{ws.name}</span>
                     {ws.id === activeWorkspaceId && (
-                      <Check className="h-3.5 w-3.5 text-primary" />
+                      <Check className="h-3.5 w-3.5 text-[#2583E9]" />
                     )}
                   </DropdownMenuItem>
                 ))
@@ -192,14 +192,14 @@ export function ChatSidebar({
         {/* Website Selector */}
         <div className="flex items-center justify-between">
           <DropdownMenu>
-            <DropdownMenuTrigger className="flex items-center gap-2 rounded-lg border border-border/80 bg-background/80 px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors w-full justify-between shadow-2xs cursor-pointer">
+            <DropdownMenuTrigger className="flex items-center gap-2 rounded-[9px] border border-[#E8EDF3] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium text-[#172B4D] hover:bg-[#F1F5F9] transition-colors w-full justify-between cursor-pointer">
               <div className="flex items-center gap-2 truncate">
-                <Globe className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                <Globe className="h-3.5 w-3.5 text-[#3895E8] shrink-0" />
                 <span className="truncate">
                   {activeWebsite ? activeWebsite.name : 'Chưa kết nối Website'}
                 </span>
               </div>
-              <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" />
+              <ChevronDown className="h-3 w-3 text-[#98A2B3] shrink-0" />
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-64" align="start">
               <DropdownMenuLabel className="text-xs">
@@ -207,7 +207,7 @@ export function ChatSidebar({
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               {isLoadingSites ? (
-                <div className="p-2 text-xs text-muted-foreground text-center">
+                <div className="p-2 text-xs text-[#667085] text-center">
                   Đang tải danh sách site...
                 </div>
               ) : sites.length > 0 ? (
@@ -219,12 +219,12 @@ export function ChatSidebar({
                   >
                     <div className="flex flex-col truncate pr-2">
                       <span className="font-medium truncate">{site.name}</span>
-                      <span className="text-[10px] text-muted-foreground truncate">
+                      <span className="text-[10px] text-[#98A2B3] truncate">
                         {site.url}
                       </span>
                     </div>
                     {site.id === (selectedWebsiteId || sites[0]?.id) && (
-                      <Check className="h-3.5 w-3.5 text-primary shrink-0" />
+                      <Check className="h-3.5 w-3.5 text-[#2583E9] shrink-0" />
                     )}
                   </DropdownMenuItem>
                 ))
@@ -241,7 +241,7 @@ export function ChatSidebar({
         <Button
           type="button"
           onClick={onNewConversation}
-          className="w-full gap-2 text-xs font-semibold h-8.5 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 mt-1"
+          className="w-full gap-2 text-xs font-semibold h-8.5 mt-1"
         >
           <Plus className="h-4 w-4" />
           Tạo Cuộc Trò Chuyện Mới
@@ -251,18 +251,18 @@ export function ChatSidebar({
       {/* Search Input */}
       <div className="p-3 pb-2">
         <div className="relative">
-          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#98A2B3]" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Tìm kiếm hội thoại..."
-            className="h-8 pl-8 text-xs bg-background/60"
+            className="h-8 pl-8 text-xs rounded-[9px] border-[#E8EDF3] bg-[#F8FAFC]"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+              className="absolute right-2.5 top-2.5 text-[#98A2B3] hover:text-[#172B4D]"
             >
               <X className="h-3 w-3" />
             </button>
@@ -275,8 +275,8 @@ export function ChatSidebar({
         {/* Pinned Section */}
         {pinnedConversations.length > 0 && (
           <div className="space-y-1">
-            <div className="flex items-center gap-1 px-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-              <Pin className="h-3 w-3 text-amber-500 rotate-45" />
+            <div className="flex items-center gap-1 px-2 text-[11px] font-semibold text-[#98A2B3] uppercase tracking-wider">
+              <Pin className="h-3 w-3 text-[#E9A23B] rotate-45" />
               <span>Đã Ghim ({pinnedConversations.length})</span>
             </div>
             {pinnedConversations.map((conv) => {
@@ -287,17 +287,17 @@ export function ChatSidebar({
                   key={conv.uuid || conv.id}
                   onClick={() => onSelectConversation(conv.uuid || conv.id)}
                   className={cn(
-                    'group relative flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-xs transition-colors',
+                    'group relative flex cursor-pointer items-center justify-between rounded-[9px] px-2.5 py-2 text-xs transition-colors',
                     isActive
-                      ? 'bg-primary text-primary-foreground font-medium shadow-2xs'
-                      : 'text-foreground hover:bg-muted/80'
+                      ? 'bg-[#EAF3FF] text-[#2583E9] font-semibold'
+                      : 'text-[#172B4D] hover:bg-[#F8FAFC]'
                   )}
                 >
                   <div className="flex items-center gap-2 truncate pr-2">
                     <MessageSquare
                       className={cn(
                         'h-3.5 w-3.5 shrink-0',
-                        isActive ? 'text-primary-foreground' : 'text-purple-600'
+                        isActive ? 'text-[#2583E9]' : 'text-[#98A2B3]'
                       )}
                     />
                     <div className="truncate">
@@ -305,7 +305,7 @@ export function ChatSidebar({
                       <span
                         className={cn(
                           'text-[10px]',
-                          isActive ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                          isActive ? 'text-[#2583E9]/80' : 'text-[#98A2B3]'
                         )}
                       >
                         {conv.lastMessageAt}
@@ -321,13 +321,10 @@ export function ChatSidebar({
                         e.stopPropagation();
                         onTogglePin(conv.id);
                       }}
-                      className={cn(
-                        'p-1 rounded-md hover:bg-black/10',
-                        isActive ? 'text-primary-foreground' : 'text-muted-foreground'
-                      )}
+                      className="p-1 rounded-md hover:bg-white text-[#667085]"
                       title="Bỏ ghim"
                     >
-                      <Pin className="h-3 w-3 text-amber-500 fill-amber-500" />
+                      <Pin className="h-3 w-3 text-[#E9A23B] fill-[#E9A23B]" />
                     </button>
                     <button
                       type="button"
@@ -335,10 +332,7 @@ export function ChatSidebar({
                         e.stopPropagation();
                         onDeleteConversation(conv.id);
                       }}
-                      className={cn(
-                        'p-1 rounded-md hover:bg-destructive/20 hover:text-destructive',
-                        isActive ? 'text-primary-foreground' : 'text-muted-foreground'
-                      )}
+                      className="p-1 rounded-md hover:bg-[#FEF2F2] hover:text-[#E35D5B] text-[#667085]"
                       title="Xóa hội thoại"
                     >
                       <Trash2 className="h-3 w-3" />
@@ -352,12 +346,12 @@ export function ChatSidebar({
 
         {/* Recent Conversations */}
         <div className="space-y-1">
-          <div className="flex items-center gap-1 px-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+          <div className="flex items-center gap-1 px-2 text-[11px] font-semibold text-[#98A2B3] uppercase tracking-wider">
             <span>Hội Thoại Gần Đây ({unpinnedConversations.length})</span>
           </div>
 
           {unpinnedConversations.length === 0 && pinnedConversations.length === 0 ? (
-            <div className="py-6 text-center text-xs text-muted-foreground">
+            <div className="py-6 text-center text-xs text-[#98A2B3]">
               {searchQuery ? 'Không tìm thấy cuộc trò chuyện phù hợp.' : 'Chưa có cuộc trò chuyện nào.'}
             </div>
           ) : (
@@ -369,17 +363,17 @@ export function ChatSidebar({
                   key={conv.uuid || conv.id}
                   onClick={() => onSelectConversation(conv.uuid || conv.id)}
                   className={cn(
-                    'group relative flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-xs transition-colors',
+                    'group relative flex cursor-pointer items-center justify-between rounded-[9px] px-2.5 py-2 text-xs transition-colors',
                     isActive
-                      ? 'bg-primary text-primary-foreground font-medium shadow-2xs'
-                      : 'text-foreground hover:bg-muted/80'
+                      ? 'bg-[#EAF3FF] text-[#2583E9] font-semibold'
+                      : 'text-[#172B4D] hover:bg-[#F8FAFC]'
                   )}
                 >
                   <div className="flex items-center gap-2 truncate pr-2">
                     <MessageSquare
                       className={cn(
                         'h-3.5 w-3.5 shrink-0',
-                        isActive ? 'text-primary-foreground' : 'text-muted-foreground'
+                        isActive ? 'text-[#2583E9]' : 'text-[#98A2B3]'
                       )}
                     />
                     <div className="truncate">
@@ -388,7 +382,7 @@ export function ChatSidebar({
                         <span
                           className={cn(
                             'text-[10px]',
-                            isActive ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                            isActive ? 'text-[#2583E9]/80' : 'text-[#98A2B3]'
                           )}
                         >
                           {conv.lastMessageAt}
@@ -406,10 +400,7 @@ export function ChatSidebar({
                         e.stopPropagation();
                         onTogglePin(conv.uuid || conv.id);
                       }}
-                      className={cn(
-                        'p-1 rounded-md hover:bg-black/10',
-                        isActive ? 'text-primary-foreground' : 'text-muted-foreground'
-                      )}
+                      className="p-1 rounded-md hover:bg-white text-[#667085]"
                       title="Ghim hội thoại"
                     >
                       <Pin className="h-3 w-3" />
@@ -420,10 +411,7 @@ export function ChatSidebar({
                         e.stopPropagation();
                         onDeleteConversation(conv.uuid || conv.id);
                       }}
-                      className={cn(
-                        'p-1 rounded-md hover:bg-destructive/20 hover:text-destructive',
-                        isActive ? 'text-primary-foreground' : 'text-muted-foreground'
-                      )}
+                      className="p-1 rounded-md hover:bg-[#FEF2F2] hover:text-[#E35D5B] text-[#667085]"
                       title="Xóa hội thoại"
                     >
                       <Trash2 className="h-3 w-3" />
@@ -437,12 +425,12 @@ export function ChatSidebar({
       </div>
 
       {/* Footer Model info */}
-      <div className="border-t border-sky-100 p-3 text-[11px] text-slate-500 bg-sky-50/40 flex items-center justify-between">
+      <div className="border-t border-[#E8EDF3] p-3 text-[11px] text-[#667085] bg-[#F8FAFC] flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5 text-sky-600" />
-          <span className="font-bold text-slate-700">Aura Assistant v3.1</span>
+          <Sparkles className="h-3.5 w-3.5 text-[#2583E9]" />
+          <span className="font-semibold text-[#172B4D]">Aura Assistant v3.1</span>
         </div>
-        <Badge variant="outline" className="text-[9px] py-0 px-1.5 h-4 border-sky-200 text-sky-700 bg-sky-50 font-semibold">
+        <Badge variant="secondary" className="text-[10px] py-0 px-2 h-4.5">
           Gemini 3.1 Pro
         </Badge>
       </div>

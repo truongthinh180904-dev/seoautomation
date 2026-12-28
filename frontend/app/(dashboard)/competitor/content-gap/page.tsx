@@ -25,6 +25,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { StatCard } from '@/components/shared/StatCard';
 import { toast } from 'sonner';
 import apiClient from '@/lib/api/client';
 
@@ -244,41 +246,31 @@ export default function ContentGapPage() {
     : '0.0';
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <Compass className="h-7 w-7 text-indigo-600" />
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Phân Tích Khoảng Trống Nội Dung (Content Gap)
-            </h1>
-          </div>
-          <p className="mt-1 text-sm text-slate-500">
-            Khám phá các từ khóa và chủ đề đối thủ đang đứng top mà website của bạn chưa có bài viết.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="border-indigo-200 bg-indigo-50 text-indigo-700 py-1 px-2.5 text-xs">
+      <PageHeader
+        title="Phân Tích Khoảng Trống Nội Dung (Content Gap)"
+        description="Khám phá các từ khóa và chủ đề đối thủ đang đứng top mà website của bạn chưa có bài viết."
+        actions={
+          <Badge variant="outline" className="border-[#FDE68A] bg-[#FEF6E7] text-[#E9A23B] py-1 px-3 text-xs font-medium">
             <Coins className="mr-1.5 h-3.5 w-3.5" />
             3 Credits / lượt phân tích
           </Badge>
-        </div>
-      </div>
+        }
+      />
 
       {/* Analysis Control Card */}
-      <Card className="border-slate-200 bg-white shadow-xs">
-        <CardContent className="p-4">
+      <Card>
+        <CardContent className="p-0 px-5">
           <form onSubmit={handleAnalyze} className="flex flex-col gap-3 md:flex-row md:items-end">
             <div className="min-w-[220px]">
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
+              <label className="text-xs font-medium text-[#172B4D] block mb-1.5">
                 Website của bạn
               </label>
               <select
                 value={selectedWebsiteId || ''}
                 onChange={(e) => setSelectedWebsiteId(Number(e.target.value))}
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 shadow-xs focus:border-indigo-500 focus:outline-hidden"
+                className="w-full h-9 rounded-[9px] border border-[#E8EDF3] bg-white px-3 text-sm font-medium text-[#172B4D] focus:border-[#2583E9] focus:outline-hidden"
               >
                 {websites.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -289,11 +281,11 @@ export default function ContentGapPage() {
             </div>
 
             <div className="flex-1">
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Tên miền đối thủ cạnh tranh <span className="text-rose-500">*</span>
+              <label className="text-xs font-medium text-[#172B4D] block mb-1.5">
+                Tên miền đối thủ cạnh tranh <span className="text-[#E35D5B]">*</span>
               </label>
               <div className="relative">
-                <Globe className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <Globe className="absolute left-3 top-2.5 h-4 w-4 text-[#98A2B3]" />
                 <Input
                   placeholder="VD: vietnamsocial.com, seomaster.vn..."
                   value={competitorInput}
@@ -307,7 +299,7 @@ export default function ContentGapPage() {
             <Button
               type="submit"
               disabled={isAnalyzing || !competitorInput.trim()}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white h-9 px-5 whitespace-nowrap"
+              className="h-9 px-5 whitespace-nowrap"
             >
               {isAnalyzing ? (
                 <>
@@ -327,82 +319,81 @@ export default function ContentGapPage() {
 
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="border-slate-200 p-4 bg-white shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Tổng khoảng trống phát hiện</span>
-            <Target className="h-4 w-4 text-indigo-600" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900">{totalGapsCount}</p>
-          <span className="text-xs text-slate-400 mt-0.5 block">Từ các đối thủ đã phân tích</span>
-        </Card>
+        <StatCard
+          title="Tổng khoảng trống phát hiện"
+          value={totalGapsCount}
+          description="Từ các đối thủ đã phân tích"
+          icon={Target}
+          tone="primary"
+        />
 
-        <Card className="border-slate-200 p-4 bg-white shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Điểm cơ hội trung bình</span>
-            <TrendingUp className="h-4 w-4 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-emerald-600">{avgScore} <span className="text-sm font-normal text-slate-500">/ 100</span></p>
-          <span className="text-xs text-slate-400 mt-0.5 block">Dựa trên Search Volume & KD</span>
-        </Card>
+        <StatCard
+          title="Điểm cơ hội trung bình"
+          value={
+            <>
+              {avgScore} <span className="text-sm font-normal text-[#667085]">/ 100</span>
+            </>
+          }
+          description="Dựa trên Search Volume & KD"
+          icon={TrendingUp}
+          tone="success"
+        />
 
-        <Card className="border-slate-200 p-4 bg-white shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Cơ hội rất cao (Score ≥ 70)</span>
-            <ArrowUpRight className="h-4 w-4 text-amber-500" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-amber-600">{highOpportunityGaps}</p>
-          <span className="text-xs text-slate-400 mt-0.5 block">Nên ưu tiên viết bài ngay</span>
-        </Card>
+        <StatCard
+          title="Cơ hội rất cao (Score ≥ 70)"
+          value={highOpportunityGaps}
+          description="Nên ưu tiên viết bài ngay"
+          icon={ArrowUpRight}
+          tone="warning"
+        />
       </div>
 
       {/* Filters & Search */}
-      <Card className="border-slate-200 bg-white shadow-xs">
-        <CardContent className="p-3">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="flex flex-1 flex-wrap items-center gap-3">
-              <div className="relative flex-1 min-w-[200px]">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                <Input
-                  placeholder="Lọc từ khóa hoặc domain đối thủ..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 text-sm h-8"
-                />
-              </div>
-
-              <div className="min-w-[140px]">
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-800 shadow-xs focus:border-indigo-500 focus:outline-hidden h-8"
-                >
-                  <option value="all">Tất cả trạng thái</option>
-                  <option value="identified">Mới phát hiện (Identified)</option>
-                  <option value="targeted">Đã chọn viết (Targeted)</option>
-                  <option value="ignored">Đã bỏ qua (Ignored)</option>
-                </select>
-              </div>
-
-              <div className="min-w-[160px]">
-                <select
-                  value={minScoreFilter}
-                  onChange={(e) => setMinScoreFilter(Number(e.target.value))}
-                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-800 shadow-xs focus:border-indigo-500 focus:outline-hidden h-8"
-                >
-                  <option value={0}>Tất cả điểm cơ hội</option>
-                  <option value={50}>Điểm cơ hội ≥ 50</option>
-                  <option value={70}>Điểm cơ hội ≥ 70 (Ưu tiên)</option>
-                  <option value={85}>Điểm cơ hội ≥ 85 (Cực cao)</option>
-                </select>
-              </div>
+      <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-1 flex-wrap items-center gap-3">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#98A2B3]" />
+              <Input
+                placeholder="Lọc từ khóa hoặc domain đối thủ..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 text-xs h-9"
+              />
             </div>
 
-            <span className="text-xs text-slate-500 whitespace-nowrap">
-              Hiển thị: <strong>{filteredGaps.length}</strong> / {totalGapsCount} kết quả
-            </span>
+            <div className="min-w-[160px]">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full rounded-[9px] border border-[#E8EDF3] bg-white px-3 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-hidden h-9"
+              >
+                <option value="all">Tất cả trạng thái</option>
+                <option value="identified">Mới phát hiện (Identified)</option>
+                <option value="targeted">Đã chọn viết (Targeted)</option>
+                <option value="ignored">Đã bỏ qua (Ignored)</option>
+              </select>
+            </div>
+
+            <div className="min-w-[170px]">
+              <select
+                value={minScoreFilter}
+                onChange={(e) => setMinScoreFilter(Number(e.target.value))}
+                className="w-full rounded-[9px] border border-[#E8EDF3] bg-white px-3 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-hidden h-9"
+              >
+                <option value={0}>Tất cả điểm cơ hội</option>
+                <option value={50}>Điểm cơ hội ≥ 50</option>
+                <option value={70}>Điểm cơ hội ≥ 70 (Ưu tiên)</option>
+                <option value={85}>Điểm cơ hội ≥ 85 (Cực cao)</option>
+              </select>
+            </div>
           </div>
-        </CardContent>
-      </Card>
+
+          <span className="text-xs text-[#667085] whitespace-nowrap">
+            Hiển thị: <strong className="text-[#172B4D]">{filteredGaps.length}</strong> / {totalGapsCount} kết quả
+          </span>
+        </div>
+      </div>
 
       {/* Main Content Gap Matrix Table */}
       {isLoading ? (
@@ -412,104 +403,104 @@ export default function ContentGapPage() {
           ))}
         </Card>
       ) : filteredGaps.length === 0 ? (
-        <Card className="border-dashed border-2 border-slate-200 bg-slate-50/50 p-12 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-50">
-            <Compass className="h-8 w-8 text-indigo-600" />
+        <div className="rounded-[14px] border border-dashed border-[#D5E0EC] bg-white p-12 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] bg-[#EAF3FF] text-[#2583E9]">
+            <Compass className="h-6 w-6" />
           </div>
-          <h3 className="mt-4 text-base font-semibold text-slate-900">Không tìm thấy khoảng trống nội dung</h3>
-          <p className="mt-1 text-sm text-slate-500 max-w-sm mx-auto">
+          <h3 className="mt-4 text-base font-semibold text-[#172B4D]">Không tìm thấy khoảng trống nội dung</h3>
+          <p className="mt-1 text-sm text-[#667085] max-w-sm mx-auto">
             Nhập tên miền đối thủ cạnh tranh ở form trên để hệ thống quét các từ khóa tiềm năng bị bỏ lỡ.
           </p>
-        </Card>
+        </div>
       ) : (
-        <Card className="border-slate-200 overflow-hidden shadow-xs">
-          {/* Table Container with overflow-x-auto (Checklist criterion 12) */}
+        <div className="rounded-[14px] border border-[#E8EDF3] bg-white overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          {/* Table Container with overflow-x-auto */}
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3 px-4">Từ Khóa Tiềm Năng</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Đối Thủ Cạnh Tranh</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Search Vol</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Độ Khó (KD)</th>
-                  <th className="py-3 px-3 text-center whitespace-nowrap">Rank Đối Thủ</th>
-                  <th className="py-3 px-3 text-center whitespace-nowrap">Rank Web Mình</th>
-                  <th className="py-3 px-3 text-center whitespace-nowrap">Điểm Cơ Hội</th>
-                  <th className="py-3 px-3 text-center whitespace-nowrap">Trạng Thái</th>
-                  <th className="py-3 px-4 text-right whitespace-nowrap">Hành Động</th>
+                <tr className="border-b border-[#E8EDF3] bg-[#F8FAFC] text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
+                  <th className="py-3.5 px-4">Từ Khóa Tiềm Năng</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Đối Thủ Cạnh Tranh</th>
+                  <th className="py-3.5 px-3 text-right whitespace-nowrap">Search Vol</th>
+                  <th className="py-3.5 px-3 text-right whitespace-nowrap">Độ Khó (KD)</th>
+                  <th className="py-3.5 px-3 text-center whitespace-nowrap">Rank Đối Thủ</th>
+                  <th className="py-3.5 px-3 text-center whitespace-nowrap">Rank Web Mình</th>
+                  <th className="py-3.5 px-3 text-center whitespace-nowrap">Điểm Cơ Hội</th>
+                  <th className="py-3.5 px-3 text-center whitespace-nowrap">Trạng Thái</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Hành Động</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-[#E8EDF3] text-xs">
                 {filteredGaps.map((gap) => {
                   const isHighOpportunity = gap.opportunity_score >= 70;
                   const isMediumOpportunity = gap.opportunity_score >= 50 && gap.opportunity_score < 70;
 
                   return (
-                    <tr key={gap.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 font-semibold text-slate-900">
+                    <tr key={gap.id} className="hover:bg-[#F8FAFC] transition-colors">
+                      <td className="py-3.5 px-4 font-semibold text-[#172B4D]">
                         {gap.target_keyword}
                       </td>
 
-                      <td className="py-3 px-4 whitespace-nowrap text-slate-600 font-mono text-[11px]">
+                      <td className="py-3.5 px-4 whitespace-nowrap text-[#667085] font-mono text-[11px]">
                         {gap.competitor_domain}
                       </td>
 
-                      <td className="py-3 px-3 text-right font-medium text-slate-700 whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-right font-medium text-[#172B4D] whitespace-nowrap">
                         {gap.search_volume.toLocaleString()}
                       </td>
 
-                      <td className="py-3 px-3 text-right font-medium whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-right font-medium whitespace-nowrap">
                         <span
                           className={`font-semibold ${
                             gap.keyword_difficulty > 60
-                              ? 'text-rose-600'
+                              ? 'text-[#E35D5B]'
                               : gap.keyword_difficulty > 35
-                              ? 'text-amber-600'
-                              : 'text-emerald-600'
+                              ? 'text-[#E9A23B]'
+                              : 'text-[#16A36A]'
                           }`}
                         >
                           {gap.keyword_difficulty}%
                         </span>
                       </td>
 
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
-                        <Badge variant="outline" className="border-indigo-200 bg-indigo-50/60 text-indigo-700 font-bold">
+                      <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                        <Badge variant="secondary" className="font-semibold">
                           #{gap.competitor_rank}
                         </Badge>
                       </td>
 
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-center whitespace-nowrap">
                         {gap.our_rank ? (
-                          <span className="text-slate-600 font-medium">#{gap.our_rank}</span>
+                          <span className="text-[#172B4D] font-medium">#{gap.our_rank}</span>
                         ) : (
-                          <span className="text-slate-400 italic">Chưa xếp hạng</span>
+                          <span className="text-[#98A2B3] italic">Chưa xếp hạng</span>
                         )}
                       </td>
 
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-center whitespace-nowrap">
                         <Badge
                           variant="outline"
-                          className={`font-bold px-2 py-0.5 ${
+                          className={`font-semibold px-2.5 py-0.5 ${
                             isHighOpportunity
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                              ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#16A36A]'
                               : isMediumOpportunity
-                              ? 'border-amber-200 bg-amber-50 text-amber-700'
-                              : 'border-slate-200 bg-slate-50 text-slate-600'
+                              ? 'border-[#FDE68A] bg-[#FEF6E7] text-[#E9A23B]'
+                              : 'border-[#E8EDF3] bg-[#F8FAFC] text-[#667085]'
                           }`}
                         >
                           {gap.opportunity_score.toFixed(1)} / 100
                         </Badge>
                       </td>
 
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-center whitespace-nowrap">
                         <Badge
                           variant="outline"
-                          className={`text-[10px] font-semibold uppercase ${
+                          className={`text-[10px] font-medium uppercase ${
                             gap.status === 'targeted'
-                              ? 'border-blue-200 bg-blue-50 text-blue-700'
+                              ? 'border-[#2583E9]/20 bg-[#EAF3FF] text-[#2583E9]'
                               : gap.status === 'ignored'
-                              ? 'border-slate-200 bg-slate-100 text-slate-500'
-                              : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                              ? 'border-[#E8EDF3] bg-[#F1F5F9] text-[#667085]'
+                              : 'border-[#A7F3D0] bg-[#ECFDF5] text-[#16A36A]'
                           }`}
                         >
                           {gap.status === 'targeted'
@@ -520,14 +511,13 @@ export default function ContentGapPage() {
                         </Badge>
                       </td>
 
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           {gap.status !== 'targeted' && (
                             <Button
-                              size="sm"
+                              size="xs"
                               onClick={() => handleTargetGap(gap.id, gap.target_keyword)}
                               disabled={actionInProgressId === gap.id}
-                              className="h-7 px-2.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
                               title="Tạo từ khóa mục tiêu để viết bài"
                             >
                               {actionInProgressId === gap.id ? (
@@ -543,11 +533,10 @@ export default function ContentGapPage() {
 
                           {gap.status !== 'ignored' && (
                             <Button
-                              size="sm"
+                              size="icon-xs"
                               variant="ghost"
                               onClick={() => handleIgnoreGap(gap.id)}
                               disabled={actionInProgressId === gap.id}
-                              className="h-7 w-7 p-0 text-slate-400 hover:text-slate-600"
                               title="Bỏ qua cơ hội này"
                             >
                               <EyeOff className="h-3.5 w-3.5" />
@@ -555,10 +544,10 @@ export default function ContentGapPage() {
                           )}
 
                           <Button
-                            size="sm"
+                            size="icon-xs"
                             variant="ghost"
                             onClick={() => handleDeleteGap(gap.id)}
-                            className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600"
+                            className="hover:text-[#E35D5B] hover:bg-[#FEF2F2]"
                             title="Xóa"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -571,7 +560,7 @@ export default function ContentGapPage() {
               </tbody>
             </table>
           </div>
-        </Card>
+        </div>
       )}
     </div>
   );

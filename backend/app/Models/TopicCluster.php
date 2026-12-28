@@ -31,6 +31,13 @@ class TopicCluster extends Model
         'avg_difficulty' => 'float',
     ];
 
+    protected $appends = ['topic'];
+
+    public function getTopicAttribute(): string
+    {
+        return $this->name ?? '';
+    }
+
     public function workspace(): BelongsTo
     {
         return $this->belongsTo(Workspace::class);

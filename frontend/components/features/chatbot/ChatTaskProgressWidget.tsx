@@ -332,11 +332,11 @@ export function ChatTaskProgressWidget({
   return (
     <div
       className={cn(
-        'group relative my-2 overflow-hidden rounded-2xl border transition-all duration-200 shadow-2xs',
-        isRunning && 'border-purple-200 bg-linear-to-b from-purple-50/40 via-card to-card dark:border-purple-900/40 dark:from-purple-950/20',
-        isSuccess && 'border-emerald-200 bg-linear-to-b from-emerald-50/40 via-card to-card dark:border-emerald-900/40 dark:from-emerald-950/20',
-        isFailed && 'border-rose-200 bg-linear-to-b from-rose-50/40 via-card to-card dark:border-rose-900/40 dark:from-rose-950/20',
-        isCancelled && 'border-border bg-muted/30',
+        'group relative my-2 overflow-hidden rounded-[14px] border bg-white transition-all duration-200 shadow-[0_1px_2px_rgba(16,24,40,0.03)]',
+        isRunning && 'border-[#2583E9]/25',
+        isSuccess && 'border-[#16A36A]/25',
+        isFailed && 'border-[#E35D5B]/30',
+        isCancelled && 'border-[#E8EDF3] bg-[#F8FAFC]',
         className
       )}
     >
@@ -345,11 +345,11 @@ export function ChatTaskProgressWidget({
         <div className="flex items-center gap-2.5 min-w-0">
           <div
             className={cn(
-              'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform',
-              isRunning && 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300',
-              isSuccess && 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300',
-              isFailed && 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300',
-              isCancelled && 'bg-muted text-muted-foreground'
+              'flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] transition-transform',
+              isRunning && 'bg-[#EAF3FF] text-[#2583E9]',
+              isSuccess && 'bg-[#ECFDF5] text-[#16A36A]',
+              isFailed && 'bg-[#FEF2F2] text-[#E35D5B]',
+              isCancelled && 'bg-[#F8FAFC] text-[#98A2B3]'
             )}
           >
             {isRunning && <Loader2 className="h-5 w-5 animate-spin" />}
@@ -360,26 +360,26 @@ export function ChatTaskProgressWidget({
 
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-2">
-              <h4 className="truncate text-xs md:text-sm font-semibold text-foreground">
+              <h4 className="truncate text-xs md:text-sm font-semibold text-[#172B4D]">
                 {task.article?.title || task.keyword?.keyword || 'Tác vụ SEO tự động'}
               </h4>
               <Badge
                 variant="outline"
                 className={cn(
-                  'h-4.5 px-1.5 text-[10px] font-medium border',
-                  isRunning && 'border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-900 dark:bg-purple-950 dark:text-purple-300',
-                  isSuccess && 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300',
-                  isFailed && 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-300',
-                  isCancelled && 'border-border bg-muted text-muted-foreground'
+                  'h-4.5 px-2 text-[10px] font-medium border',
+                  isRunning && 'border-[#2583E9]/25 bg-[#EAF3FF] text-[#2583E9]',
+                  isSuccess && 'border-[#16A36A]/25 bg-[#ECFDF5] text-[#16A36A]',
+                  isFailed && 'border-[#E35D5B]/25 bg-[#FEF2F2] text-[#E35D5B]',
+                  isCancelled && 'border-[#E8EDF3] bg-[#F8FAFC] text-[#667085]'
                 )}
               >
                 {task.status_label || task.status}
               </Badge>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-2 text-[11px] text-[#667085]">
               {isRunning && (
-                <span className="flex items-center gap-1 text-purple-600 dark:text-purple-400">
+                <span className="flex items-center gap-1 text-[#2583E9]">
                   <Clock className="h-3 w-3 animate-pulse" />
                   {formatElapsed(elapsedSeconds)}
                 </span>
@@ -388,7 +388,7 @@ export function ChatTaskProgressWidget({
                 <span>Lần thử #{task.attempts}</span>
               )}
               {task.credits_reserved ? (
-                <span className="flex items-center gap-0.5 text-amber-600 dark:text-amber-400">
+                <span className="flex items-center gap-0.5 text-[#E9A23B]">
                   <Zap className="h-3 w-3" />
                   {task.credits_reserved} credits
                 </span>
@@ -403,10 +403,10 @@ export function ChatTaskProgressWidget({
             <span
               className={cn(
                 'text-base md:text-lg font-bold tabular-nums',
-                isRunning && 'text-purple-600 dark:text-purple-400',
-                isSuccess && 'text-emerald-600 dark:text-emerald-400',
-                isFailed && 'text-rose-600 dark:text-rose-400',
-                isCancelled && 'text-muted-foreground'
+                isRunning && 'text-[#2583E9]',
+                isSuccess && 'text-[#16A36A]',
+                isFailed && 'text-[#E35D5B]',
+                isCancelled && 'text-[#98A2B3]'
               )}
             >
               {task.progress}%
@@ -418,7 +418,7 @@ export function ChatTaskProgressWidget({
             variant="ghost"
             size="icon-xs"
             onClick={() => setShowDetails(!showDetails)}
-            className="size-7 text-muted-foreground hover:text-foreground"
+            className="size-7 text-[#667085] hover:text-[#172B4D]"
             title={showDetails ? 'Thu gọn' : 'Xem các bước'}
           >
             {showDetails ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -429,14 +429,14 @@ export function ChatTaskProgressWidget({
 
       {/* Progress Track Bar */}
       <div className="px-3 md:px-3.5 pb-2">
-        <div className="relative h-2 w-full overflow-hidden rounded-full bg-muted/60">
+        <div className="relative h-2 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
           <div
             className={cn(
               'h-full transition-all duration-500 ease-out rounded-full',
-              isRunning && 'bg-linear-to-r from-purple-500 to-indigo-600 animate-pulse',
-              isSuccess && 'bg-linear-to-r from-emerald-500 to-teal-600',
-              isFailed && 'bg-rose-500',
-              isCancelled && 'bg-slate-400 dark:bg-slate-600'
+              isRunning && 'bg-[#2583E9] animate-pulse',
+              isSuccess && 'bg-[#16A36A]',
+              isFailed && 'bg-[#E35D5B]',
+              isCancelled && 'bg-[#98A2B3]'
             )}
             style={{ width: `${Math.min(100, Math.max(2, task.progress))}%` }}
           />
@@ -444,8 +444,8 @@ export function ChatTaskProgressWidget({
 
         {/* Current running step text */}
         <div className="mt-2 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-1.5 truncate text-foreground font-medium">
-            {isRunning && <Sparkles className="h-3.5 w-3.5 text-purple-600 shrink-0" />}
+          <div className="flex items-center gap-1.5 truncate text-[#172B4D] font-medium">
+            {isRunning && <Sparkles className="h-3.5 w-3.5 text-[#2583E9] shrink-0" />}
             <span className="truncate">{task.current_step}</span>
           </div>
         </div>
@@ -453,14 +453,14 @@ export function ChatTaskProgressWidget({
 
       {/* Error Callout (Nếu task thất bại) */}
       {isFailed && (
-        <div className="mx-3 md:mx-3.5 mb-3 rounded-xl border border-rose-300 bg-rose-50/80 p-3 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+        <div className="mx-3 md:mx-3.5 mb-3 rounded-[12px] border border-[#E35D5B]/30 bg-[#FEF2F2] p-3 text-xs text-[#172B4D]">
           <div className="flex items-start gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-[#E35D5B] mt-0.5" />
             <div className="space-y-1">
-              <div className="font-semibold text-rose-800 dark:text-rose-300">
+              <div className="font-semibold text-[#E35D5B]">
                 Sự cố trong quá trình thực thi: {task.error_code || 'TASK_EXECUTION_ERROR'}
               </div>
-              <p className="text-rose-700/90 dark:text-rose-300/80 leading-relaxed">
+              <p className="text-[#667085] leading-relaxed">
                 {task.error_message || 'Hệ thống đã tự động dừng để bảo vệ credit và tránh gián đoạn dữ liệu.'}
               </p>
             </div>
@@ -470,7 +470,7 @@ export function ChatTaskProgressWidget({
 
       {/* Step by step timeline details (Collapsible) */}
       {showDetails && (
-        <div className="border-t border-border/60 bg-muted/20 px-3 md:px-3.5 py-2.5">
+        <div className="border-t border-[#E8EDF3] bg-[#F8FAFC] px-3 md:px-3.5 py-2.5">
           <div className="space-y-2">
             {DEFAULT_STEPS.map((step, idx) => {
               const isPast = task.progress >= step.minProgress + 15 || isSuccess;
@@ -483,19 +483,19 @@ export function ChatTaskProgressWidget({
                 <div key={idx} className="flex items-center gap-2.5 text-xs">
                   <div className="flex items-center justify-center shrink-0 w-4 h-4">
                     {isPast ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#16A36A]" />
                     ) : isCurrent ? (
-                      <Loader2 className="h-3.5 w-3.5 text-purple-600 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 text-[#2583E9] animate-spin" />
                     ) : (
-                      <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40" />
+                      <div className="h-1.5 w-1.5 rounded-full bg-[#98A2B3]/60" />
                     )}
                   </div>
                   <span
                     className={cn(
                       'leading-tight',
-                      isCurrent && 'font-semibold text-foreground',
-                      isPast && 'text-muted-foreground line-through decoration-muted-foreground/40',
-                      !isCurrent && !isPast && 'text-muted-foreground/70'
+                      isCurrent && 'font-semibold text-[#172B4D]',
+                      isPast && 'text-[#667085] line-through decoration-[#98A2B3]',
+                      !isCurrent && !isPast && 'text-[#98A2B3]'
                     )}
                   >
                     {step.label}
@@ -508,9 +508,9 @@ export function ChatTaskProgressWidget({
       )}
 
       {/* Action Footer Buttons */}
-      <div className="flex items-center justify-between border-t border-border/60 bg-card/60 px-3 md:px-3.5 py-2 text-xs">
-        <div className="text-[11px] text-muted-foreground truncate">
-          Mã tác vụ: <code className="font-mono text-foreground text-[10px]">{task.uuid.slice(0, 8)}...</code>
+      <div className="flex items-center justify-between border-t border-[#E8EDF3] bg-white px-3 md:px-3.5 py-2 text-xs">
+        <div className="text-[11px] text-[#667085] truncate">
+          Mã tác vụ: <code className="font-mono text-[#172B4D] text-[10px]">{task.uuid.slice(0, 8)}...</code>
         </div>
 
         <div className="flex items-center gap-2">
@@ -522,7 +522,7 @@ export function ChatTaskProgressWidget({
               size="sm"
               disabled={isCancelling}
               onClick={handleCancel}
-              className="h-7 px-2.5 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950"
+              className="h-7 px-2.5 text-xs rounded-[9px] text-[#E35D5B] border-[#E35D5B]/30 hover:bg-[#FEF2F2] hover:text-[#E35D5B]"
             >
               {isCancelling ? (
                 <Loader2 className="h-3 w-3 animate-spin mr-1" />
@@ -540,7 +540,7 @@ export function ChatTaskProgressWidget({
               size="sm"
               disabled={isResuming}
               onClick={handleResume}
-              className="h-7 px-2.5 text-xs bg-purple-600 hover:bg-purple-700 text-white gap-1"
+              className="h-7 px-2.5 text-xs rounded-[9px] gap-1"
             >
               {isResuming ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -556,12 +556,12 @@ export function ChatTaskProgressWidget({
             <Button
               asChild
               size="sm"
-              className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+              className="h-7 px-2.5 text-xs rounded-[9px] bg-[#16A36A] hover:bg-[#138A59] text-white gap-1"
             >
               <Link href={`/content-studio/${task.article.id}`}>
                 <FileText className="h-3 w-3" />
                 Mở bài viết
-                <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                <ExternalLink className="h-2.5 w-2.5 opacity-80" />
               </Link>
             </Button>
           )}

@@ -5,6 +5,8 @@ namespace App\Agents;
 use App\DTOs\AgentResultDTO;
 use App\DTOs\AIRequestDTO;
 use App\Enums\AgentType;
+use App\Services\AI\JsonResponseParser;
+use App\Services\SEO\GoogleSeoPolicyService;
 
 class QAValidationAgent extends BaseAgent
 {
@@ -22,29 +24,54 @@ class QAValidationAgent extends BaseAgent
             throw new \InvalidArgumentException('Missing required context fields.');
         }
 
+        // Separate compact metadata from full body text to prevent duplicating 14k+ chars in the prompt
+        $fullContent = (string) ($articleData['full_content'] ?? $articleData['content_excerpt'] ?? '');
+        $metadataOnly = $articleData;
+        unset($metadataOnly['full_content'], $metadataOnly['content_excerpt']);
+        $metadataJson = json_encode($metadataOnly, JSON_UNESCAPED_UNICODE) ?: '{}';
+
         $promptData = $this->promptBuilderService->build($this->getType(), [
-            'article_data' => json_encode($articleData, JSON_UNESCAPED_UNICODE),
+            'article_data' => $metadataJson,
+            'article_content' => $fullContent,
         ], $tenantId);
 
-        $systemPrompt = $promptData['system_prompt']."\n\nYou MUST return the response ONLY as a JSON object with this exact structure: {\"passed\": boolean, \"score\": number, \"checks\": [{\"name\": \"string\", \"passed\": boolean, \"message\": \"string\"}]}. Do not include markdown formatting.";
+        $systemPrompt = $promptData['system_prompt']
+            ."\n\n".app(GoogleSeoPolicyService::class)->qaAuditPolicyBlock()
+            ."\n\nYou MUST return the response ONLY as a JSON object with this exact structure: {\"passed\": boolean, \"score\": number, \"checks\": [{\"name\": \"string\", \"passed\": boolean, \"message\": \"string\"}]}. Do not include markdown formatting.";
+
+        $userPrompt = $promptData['user_prompt'];
+        // Append metadata/content only if the active prompt template did not already substitute them
+        if (! str_contains($userPrompt, '"structure"')) {
+            $userPrompt .= "\n\nChỉ số cấu trúc & On-Page SEO (JSON):\n".$metadataJson;
+        }
+        $contentSample = mb_substr($fullContent, 0, 120);
+        if ($contentSample !== '' && ! str_contains($userPrompt, $contentSample)) {
+            $userPrompt .= "\n\nNội dung bài viết cần kiểm duyệt:\n".$fullContent;
+        }
+
+        $preferredModel = config('ai.task_routing.enabled', true)
+            ? ''
+            : (string) config('ai.task_routing.utility.model', 'gemini-2.5-flash');
 
         $request = new AIRequestDTO(
             systemPrompt: $systemPrompt,
-            userPrompt: $promptData['user_prompt'],
-            model: 'gpt-4o-mini',
+            userPrompt: $userPrompt,
+            model: $preferredModel,
             agentType: $this->getType(),
             tenantId: $tenantId,
+            maxTokens: 2000,
+            temperature: 0.2,
             articleId: $context['article_id'] ?? null,
             keywordId: $context['keyword_id'] ?? null,
             promptVersion: $promptData['version'],
+            workspaceId: $context['workspace_id'] ?? null,
         );
 
         $response = $this->callAI($request);
-        $content = $this->cleanJsonResponse($response->content);
-        $parsed = json_decode($content, true);
+        $parsed = app(JsonResponseParser::class)->parse($response->content);
 
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            return AgentResultDTO::failure($this->getType(), 'Failed to parse JSON QA report: '.json_last_error_msg());
+        if (! $parsed) {
+            return AgentResultDTO::failure($this->getType(), 'Failed to parse JSON QA report from AI response.');
         }
 
         return AgentResultDTO::success(
@@ -56,20 +83,5 @@ class QAValidationAgent extends BaseAgent
             tokens: $response->totalTokens,
             latency: $response->latencyMs
         );
-    }
-
-    protected function cleanJsonResponse(string $content): string
-    {
-        $content = trim($content);
-        if (str_starts_with($content, '```json')) {
-            $content = substr($content, 7);
-        } elseif (str_starts_with($content, '```')) {
-            $content = substr($content, 3);
-        }
-        if (str_ends_with($content, '```')) {
-            $content = substr($content, 0, -3);
-        }
-
-        return trim($content);
     }
 }

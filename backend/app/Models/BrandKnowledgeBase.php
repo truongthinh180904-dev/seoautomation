@@ -280,4 +280,24 @@ class BrandKnowledgeBase extends Model
 
         return app(IndustryProfileRegistry::class)->getProfile($industryKey);
     }
+
+    /**
+     * Retrieve extracted Style Blueprint JSON if attached to this Brand Knowledge profile.
+     *
+     * @return array<string, mixed>
+     */
+    public function getStyleBlueprint(): array
+    {
+        $orientation = $this->brand_orientation;
+        if (is_array($orientation) && ! empty($orientation['style_blueprint']) && is_array($orientation['style_blueprint'])) {
+            return $orientation['style_blueprint'];
+        }
+
+        $envelope = $this->getEmbeddedProfileEnvelope();
+        if (! empty($envelope['brand_orientation']['style_blueprint']) && is_array($envelope['brand_orientation']['style_blueprint'])) {
+            return $envelope['brand_orientation']['style_blueprint'];
+        }
+
+        return [];
+    }
 }

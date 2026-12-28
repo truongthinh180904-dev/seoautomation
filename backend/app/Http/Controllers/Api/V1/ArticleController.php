@@ -161,6 +161,15 @@ class ArticleController extends Controller
                 ?: $article->website?->wordpress_site_id
                 ?: $article->campaign?->wordpress_site_id;
 
+            if (! $candidateSiteId) {
+                $candidateSiteId = \App\Models\WordPressSite::where('tenant_id', $request->user()->tenant_id)
+                    ->when($article->workspace_id, fn ($q) => $q->where(function ($sq) use ($article) {
+                        $sq->where('workspace_id', $article->workspace_id)->orWhereNull('workspace_id');
+                    }))
+                    ->where('is_active', true)
+                    ->value('id');
+            }
+
             if ($candidateSiteId) {
                 $site = \App\Models\WordPressSite::where('tenant_id', $request->user()->tenant_id)->find($candidateSiteId);
                 if ($site && (! $article->workspace_id || ! $site->workspace_id || $site->workspace_id === $article->workspace_id)) {
@@ -203,6 +212,69 @@ class ArticleController extends Controller
             'message' => 'Bài viết đã được duyệt và đưa vào queue đăng WordPress.',
             'article' => new ArticleResource($article->fresh(['keyword', 'wordpressSite', 'user'])),
         ], 202);
+    }
+
+    public function schedulePublish(int $id, Request $request): JsonResponse
+    {
+        $request->validate([
+            'scheduled_at' => ['required', 'date'],
+            'wordpress_site_id' => ['sometimes', 'nullable', 'integer'],
+        ]);
+
+        $article = $this->repository->findByIdForTenant($id, $request->user()->tenant_id);
+        if (! $article) {
+            abort(404);
+        }
+
+        if (! $article->wordpress_site_id) {
+            $candidateSiteId = $request->input('wordpress_site_id')
+                ?: $article->website?->wordpress_site_id
+                ?: $article->campaign?->wordpress_site_id;
+
+            if (! $candidateSiteId) {
+                $candidateSiteId = \App\Models\WordPressSite::where('tenant_id', $request->user()->tenant_id)
+                    ->when($article->workspace_id, fn ($q) => $q->where(function ($sq) use ($article) {
+                        $sq->where('workspace_id', $article->workspace_id)->orWhereNull('workspace_id');
+                    }))
+                    ->where('is_active', true)
+                    ->value('id');
+            }
+
+            if ($candidateSiteId) {
+                $site = \App\Models\WordPressSite::where('tenant_id', $request->user()->tenant_id)->find($candidateSiteId);
+                if ($site && (! $article->workspace_id || ! $site->workspace_id || $site->workspace_id === $article->workspace_id)) {
+                    $article->update(['wordpress_site_id' => $site->id]);
+                    $article->refresh();
+                }
+            }
+        }
+
+        $scheduledAt = \Carbon\Carbon::parse($request->input('scheduled_at'))->setTimezone(config('app.timezone'));
+
+        if ($article->keyword) {
+            $this->attachKeywordMediaToArticle($article->keyword, $article);
+            $article->refresh();
+        }
+
+        $this->mediaParser->createAssetsForArticle($article);
+        $article->refresh();
+
+        $article->forceFill([
+            'scheduled_publish_at' => $scheduledAt,
+            'wp_status' => 'future',
+            'status' => ArticleStatus::APPROVED,
+            'approved_at' => now(),
+            'reviewed_by' => $request->user()->id,
+        ])->save();
+
+        if ($article->wordpress_site_id) {
+            \App\Jobs\Publishing\PublishToWordPressJob::dispatch($article->id, $article->wordpress_site_id);
+        }
+
+        return response()->json([
+            'message' => 'Bài viết đã được lên lịch xuất bản thành công vào lúc ' . $scheduledAt->format('H:i d/m/Y') . '.',
+            'article' => new ArticleResource($article->fresh(['keyword', 'wordpressSite', 'user'])),
+        ]);
     }
 
     public function generateImages(int $id, Request $request): JsonResponse
@@ -307,12 +379,26 @@ class ArticleController extends Controller
         $workspaceId = $workspace?->id ?: $request->user()->default_workspace_id;
 
         if (! empty($validated['keyword_id'])) {
-            $keyword = $this->keywords->findByIdForTenant((int) $validated['keyword_id'], $tenantId);
+            $keyword = \App\Models\Keyword::where('id', (int) $validated['keyword_id'])
+                ->where(function ($q) use ($workspaceId, $tenantId, $currentWorkspace) {
+                    if ($currentWorkspace) {
+                        $q->where('workspace_id', $currentWorkspace->id);
+                    } elseif ($workspaceId) {
+                        $q->where('workspace_id', $workspaceId);
+                    }
+                    if ($tenantId) {
+                        $q->orWhere('tenant_id', $tenantId);
+                    }
+                })
+                ->first();
+
             if (! $keyword) {
-                abort(404);
+                $keyword = $this->keywords->findByIdForTenant((int) $validated['keyword_id'], $tenantId ?? 1)
+                    ?: \App\Models\Keyword::find((int) $validated['keyword_id']);
             }
-            if ($currentWorkspace && $keyword->workspace_id && $keyword->workspace_id !== $currentWorkspace->id) {
-                abort(404);
+
+            if (! $keyword) {
+                abort(404, 'Từ khóa không tồn tại.');
             }
             $workspaceId = $keyword->workspace_id ?: $workspaceId;
         } else {
@@ -337,9 +423,10 @@ class ArticleController extends Controller
                     'keyword' => $primaryKeyword,
                 ],
                 [
+                    'user_id' => $request->user()->id,
                     'campaign_id' => $validated['campaign_id'] ?? null,
                     'wordpress_site_id' => $validated['wordpress_site_id'] ?? null,
-                    'intent' => $validated['search_intent'] ?? 'informational',
+                    'search_intent' => $validated['search_intent'] ?? 'informational',
                     'language' => $validated['content_language'] ?? 'vi',
                     'status' => KeywordStatus::PENDING,
                 ]

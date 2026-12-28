@@ -1,0 +1,631 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import api from '@/lib/api/client';
+import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+import { MultiPlatformPublishersGrid } from '@/components/features/publishing/MultiPlatformPublishersGrid';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  BotMessageSquare,
+  CheckCircle2,
+  Cpu,
+  FileText,
+  Send,
+  ChevronDown,
+  ChevronUp,
+  ShieldCheck,
+  Loader2,
+  Globe,
+  Sparkles,
+} from 'lucide-react';
+
+interface OnboardingAndHealthBannerProps {
+  userName: string;
+  totalArticles: number;
+  publishedArticles: number;
+  totalKeywords: number;
+}
+
+type StepModalId = 'brand' | 'ai' | 'publisher' | 'article' | 'publish' | null;
+
+const COLLAPSE_KEY = 'auraseo_onboarding_collapsed_v1';
+
+export function OnboardingAndHealthBanner({
+  totalArticles,
+  publishedArticles,
+  totalKeywords,
+}: OnboardingAndHealthBannerProps) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [collapsed, setCollapsed] = useState(false);
+  const [activeModal, setActiveModal] = useState<StepModalId>(null);
+
+  // Step 1: Quick website scan state
+  const [scanUrl, setScanUrl] = useState('');
+  const [isScanning, setIsScanning] = useState(false);
+
+  // Step 2: Quick AI & Image config state
+  const [qualityTier, setQualityTier] = useState<'standard' | 'premium'>('standard');
+  const [imageStrategy, setImageStrategy] = useState<'stock' | 'hybrid' | 'ai'>('stock');
+  const [isSavingAi, setIsSavingAi] = useState(false);
+
+  // Step 4: Quick Write Keyword state
+  const [quickKeyword, setQuickKeyword] = useState('');
+
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(COLLAPSE_KEY) === '1');
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleCollapse = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const brandQuery = useQuery({
+    queryKey: ['onboarding', 'brand-knowledge'],
+    queryFn: async () => {
+      const res = await api.get<{ data?: unknown[] }>('/brand-knowledge');
+      return Array.isArray(res.data?.data) ? res.data.data.length : 0;
+    },
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const channelsQuery = useQuery({
+    queryKey: ['onboarding', 'publishing-channels'],
+    queryFn: async () => {
+      try {
+        const res = await api.get<{ data?: unknown[] }>('/publishing-channels');
+        const count = Array.isArray(res.data?.data) ? res.data.data.length : 0;
+        if (count > 0) return count;
+      } catch {
+        // fallback to legacy wordpress-sites
+      }
+      try {
+        const wpRes = await api.get<{ data?: unknown[] }>('/wordpress-sites');
+        return Array.isArray(wpRes.data?.data) ? wpRes.data.data.length : 0;
+      } catch {
+        return 0;
+      }
+    },
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const recentArticlesQuery = useQuery({
+    queryKey: ['onboarding', 'recent-articles'],
+    enabled: activeModal === 'publish',
+    queryFn: async () => {
+      const res = await api.get<{
+        data?: Array<{ id: number; title: string; status: string; seo_score?: number }>;
+      }>('/articles?per_page=5');
+      return Array.isArray(res.data?.data) ? res.data.data : [];
+    },
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (activeModal !== 'ai') return;
+    api
+      .get<{
+        data?: {
+          writing_quality_tier?: 'standard' | 'premium';
+          image_source_strategy?: 'stock' | 'hybrid' | 'ai';
+        };
+      }>('/settings/ai-providers')
+      .then((res) => {
+        if (res.data?.data?.writing_quality_tier) {
+          setQualityTier(res.data.data.writing_quality_tier);
+        }
+        if (res.data?.data?.image_source_strategy) {
+          setImageStrategy(res.data.data.image_source_strategy);
+        }
+      })
+      .catch(() => {
+        // ignore
+      });
+  }, [activeModal]);
+
+  const handleQuickScanWebsite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = scanUrl.trim();
+    if (!cleaned) return;
+    setIsScanning(true);
+    try {
+      const normalized = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+      await api.post('/brand-knowledge/scan-website', { url: normalized, save_profile: true });
+      toast.success('Đã quét website và tạo Hồ sơ Doanh nghiệp thành công!');
+      queryClient.invalidateQueries({ queryKey: ['onboarding', 'brand-knowledge'] });
+      setScanUrl('');
+      setActiveModal(null);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Không thể quét website. Hãy kiểm tra lại URL.';
+      toast.error(msg);
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  const handleSaveQuickAiConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSavingAi(true);
+    try {
+      await api.put('/settings/ai-providers', {
+        writing_quality_tier: qualityTier,
+        image_source_strategy: imageStrategy,
+      });
+      toast.success('Đã lưu cấu hình AI Hybrid & Chế độ ảnh thành công!');
+      setActiveModal(null);
+    } catch {
+      toast.error('Không thể lưu cấu hình AI.');
+    } finally {
+      setIsSavingAi(false);
+    }
+  };
+
+  const handleQuickWriteRedirect = (e: React.FormEvent) => {
+    e.preventDefault();
+    const kw = quickKeyword.trim();
+    setActiveModal(null);
+    if (kw) {
+      router.push(`/chatbot?prompt=${encodeURIComponent(`Viết bài chuẩn SEO về: ${kw}`)}`);
+    } else {
+      router.push('/chatbot');
+    }
+  };
+
+  const hasBrand = (brandQuery.data ?? 0) > 0;
+  const hasChannel = (channelsQuery.data ?? 0) > 0;
+  const hasKeywords = totalKeywords > 0;
+  const hasArticle = totalArticles > 0;
+  const hasPublished = publishedArticles > 0;
+
+  const steps: Array<{
+    id: Exclude<StepModalId, null>;
+    title: string;
+    subtitle: string;
+    href: string;
+    done: boolean;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    {
+      id: 'brand',
+      title: 'Quét Web & Hồ sơ',
+      subtitle: 'Tạo kiến thức & copy văn phong',
+      href: '/brand-knowledge',
+      done: hasBrand,
+      icon: BookOpen,
+    },
+    {
+      id: 'ai',
+      title: 'AI Hybrid & Ảnh 0đ',
+      subtitle: 'Gemini + ChatGPT + Stock 0đ',
+      href: '/settings/ai-providers',
+      done: true,
+      icon: Cpu,
+    },
+    {
+      id: 'publisher',
+      title: 'Kênh xuất bản',
+      subtitle: 'WP, Shopify, Haravan, Webhook',
+      href: '/multi-channel',
+      done: hasChannel,
+      icon: Send,
+    },
+    {
+      id: 'article',
+      title: 'Viết bài AI Aura',
+      subtitle: 'Chuẩn Top 3 SERP chống bịa',
+      href: '/chatbot',
+      done: hasArticle,
+      icon: BotMessageSquare,
+    },
+    {
+      id: 'publish',
+      title: 'Xuất bản 1-Click',
+      subtitle: 'Đẩy bài kèm ảnh WebP',
+      href: '/articles',
+      done: hasPublished,
+      icon: FileText,
+    },
+  ];
+
+  const completedSteps = steps.filter((s) => s.done).length;
+  const progressPercent = Math.round((completedSteps / steps.length) * 100);
+  const nextStep = steps.find((s) => !s.done) ?? steps[steps.length - 1];
+
+  const healthAreas = [
+    { label: 'Hồ sơ thương hiệu', ready: hasBrand },
+    { label: 'Kênh xuất bản', ready: hasChannel },
+    { label: 'Bộ từ khóa SEO', ready: hasKeywords },
+    { label: 'Bài viết đã tạo', ready: hasArticle },
+  ];
+  const readyHealthCount = healthAreas.filter((h) => h.ready).length;
+
+  return (
+    <>
+      <div className="space-y-4">
+        {/* AuraSeo Stepper & Readiness Strip (click any step -> opens in-place action modal!) */}
+        <div className="rounded-[14px] border border-[#E8EDF3] bg-white p-4 sm:p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-[#2583E9]" />
+                <span className="text-sm font-semibold text-[#172B4D]">
+                  Lộ trình thiết lập nhanh
+                </span>
+              </div>
+              <span className="rounded-full bg-[#EAF3FF] px-2.5 py-0.5 text-[11px] font-medium text-[#2583E9]">
+                {completedSteps}/{steps.length} bước · Sức khỏe {readyHealthCount}/4
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {completedSteps < steps.length && (
+                <button
+                  type="button"
+                  onClick={() => setActiveModal(nextStep.id)}
+                  className="inline-flex items-center gap-1 rounded-[9px] bg-[#2583E9] hover:bg-[#1474D4] px-3.5 py-1.5 text-xs font-medium text-white transition-colors cursor-pointer"
+                >
+                  <span>Tiếp tục: {nextStep.title}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={toggleCollapse}
+                className="rounded-[8px] p-1.5 text-[#667085] hover:bg-[#F1F5F9] hover:text-[#172B4D] transition-colors cursor-pointer"
+                title={collapsed ? 'Mở rộng lộ trình' : 'Thu gọn lộ trình'}
+              >
+                {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
+            <div
+              className="h-full rounded-full bg-[#2583E9] transition-all duration-500"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+
+          {!collapsed && (
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              {steps.map((step, idx) => {
+                const IconComp = step.icon;
+                const isNext = !step.done && nextStep.id === step.id;
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    onClick={() => setActiveModal(step.id)}
+                    className={cn(
+                      'group relative flex items-start gap-2.5 rounded-[12px] border p-3 text-left transition-all cursor-pointer',
+                      step.done
+                        ? 'border-[#E8EDF3] bg-[#F8FAFC] hover:bg-[#EAF3FF]/40'
+                        : isNext
+                          ? 'border-[#2583E9] bg-[#EAF3FF]/45'
+                          : 'border-[#E8EDF3] bg-white hover:border-[#D0D9E4] hover:bg-[#F8FAFC]'
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-xs font-semibold',
+                        step.done
+                          ? 'bg-[#ECFDF5] text-[#16A36A]'
+                          : isNext
+                            ? 'bg-[#2583E9] text-white'
+                            : 'bg-[#F1F5F9] text-[#667085]'
+                      )}
+                    >
+                      {step.done ? (
+                        <CheckCircle2 className="h-4 w-4" />
+                      ) : (
+                        <IconComp className="h-4 w-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#98A2B3]">
+                          0{idx + 1}
+                        </span>
+                        {step.done && (
+                          <span className="text-[10px] font-medium text-[#16A36A]">Xong</span>
+                        )}
+                      </div>
+                      <p className="text-[13px] font-semibold text-[#172B4D] leading-snug mt-0.5 truncate">
+                        {step.title}
+                      </p>
+                      <p className="text-[11px] text-[#667085] line-clamp-1 mt-0.5">
+                        {step.subtitle}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ===== IN-PLACE ACTION MODALS FOR ALL 5 STEPS ===== */}
+
+      {/* Modal 01: Quét Website & Tạo Hồ sơ Thương hiệu */}
+      <Dialog open={activeModal === 'brand'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+              <Globe className="h-4 w-4 text-[#2583E9]" />
+              Bước 01 · Quét Website & Tạo Hồ sơ Thương hiệu
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#667085]">
+              Nhập đường dẫn trang chủ doanh nghiệp — AI sẽ tự động quét giới thiệu, dịch vụ, USP, hotline và sitemap Internal Link để lưu thành Kho kiến thức.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleQuickScanWebsite} className="space-y-4 py-2">
+            <div>
+              <label className="block text-xs font-medium text-[#172B4D] mb-1.5">
+                Đường dẫn Website doanh nghiệp *
+              </label>
+              <Input
+                required
+                value={scanUrl}
+                onChange={(e) => setScanUrl(e.target.value)}
+                placeholder="https://tenmien-cua-ban.vn"
+              />
+            </div>
+            <DialogFooter className="flex items-center justify-between sm:justify-between gap-2">
+              <Link
+                href="/brand-knowledge"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#2583E9] hover:underline"
+              >
+                <span>Mở trang Kho kiến thức đầy đủ</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" onClick={() => setActiveModal(null)} className="text-xs">
+                  Đóng
+                </Button>
+                <Button type="submit" disabled={isScanning} className="text-xs">
+                  {isScanning ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Sparkles className="h-3.5 w-3.5 mr-1.5" />}
+                  Quét & Tạo ngay
+                </Button>
+              </div>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 02: Cấu hình nhanh AI Hybrid & Ảnh 0đ */}
+      <Dialog open={activeModal === 'ai'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+              <Cpu className="h-4 w-4 text-[#2583E9]" />
+              Bước 02 · Cấu hình nhanh AI Hybrid & Ảnh 0đ
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#667085]">
+              Chỉnh nhanh mô hình viết bài và chiến lược ảnh minh họa cho toàn Workspace ngay tại đây.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveQuickAiConfig} className="space-y-4 py-2">
+            <div>
+              <label className="block text-xs font-medium text-[#172B4D] mb-1.5">
+                Chế độ viết bài AI (Model Routing)
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {(
+                  [
+                    { value: 'standard', title: 'Tiêu chuẩn (GPT-4.1 mini)', desc: '~150đ/bài · 1.200–1.500 từ' },
+                    { value: 'premium', title: 'Chuyên sâu (GPT-4.1 Pillar)', desc: '~700đ/bài · 1.800–2.500 từ' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setQualityTier(opt.value)}
+                    className={cn(
+                      'rounded-[10px] border p-3 text-left transition-all cursor-pointer',
+                      qualityTier === opt.value
+                        ? 'border-[#2583E9] bg-[#EAF3FF]/60'
+                        : 'border-[#E8EDF3] hover:border-[#D0D9E4]'
+                    )}
+                  >
+                    <p className="text-xs font-semibold text-[#172B4D]">{opt.title}</p>
+                    <p className="text-[11px] text-[#667085] mt-0.5">{opt.desc}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#172B4D] mb-1.5">
+                Chiến lược ảnh minh họa
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { value: 'stock', label: 'Ảnh Stock (0đ)' },
+                    { value: 'hybrid', label: 'Kết hợp Hybrid' },
+                    { value: 'ai', label: 'AI Tạo ảnh 100%' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setImageStrategy(opt.value)}
+                    className={cn(
+                      'rounded-[9px] border px-2.5 py-2 text-xs font-medium transition-all cursor-pointer',
+                      imageStrategy === opt.value
+                        ? 'border-[#2583E9] bg-[#2583E9] text-white'
+                        : 'border-[#E8EDF3] text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D]'
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <DialogFooter className="flex items-center justify-between sm:justify-between gap-2 pt-2">
+              <Link
+                href="/settings/ai-providers"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#2583E9] hover:underline"
+              >
+                <span>Quản lý API Keys</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" onClick={() => setActiveModal(null)} className="text-xs">
+                  Hủy
+                </Button>
+                <Button type="submit" disabled={isSavingAi} className="text-xs">
+                  {isSavingAi && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
+                  Lưu cấu hình
+                </Button>
+              </div>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 03: Kết nối Kênh xuất bản đa nền tảng ngay tại Dashboard */}
+      <Dialog open={activeModal === 'publisher'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+              <Send className="h-4 w-4 text-[#2583E9]" />
+              Bước 03 · Kết nối Kênh xuất bản đa nền tảng (7 kênh)
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#667085]">
+              Kết nối ngay WordPress, WordPress.com, Ghost, Webflow, Shopify, Haravan hoặc Webhook tùy chỉnh.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2">
+            <MultiPlatformPublishersGrid />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 04: Tạo bài viết nhanh với AI Aura */}
+      <Dialog open={activeModal === 'article'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+              <BotMessageSquare className="h-4 w-4 text-[#2583E9]" />
+              Bước 04 · Tạo bài viết SEO với Trợ lý AI Aura
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#667085]">
+              Nhập từ khóa chính muốn lên Top Google — Trợ lý AI Aura sẽ phân tích Top 3 SERP, áp dụng Hồ sơ thương hiệu và soạn bài hoàn chỉnh.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleQuickWriteRedirect} className="space-y-4 py-2">
+            <div>
+              <label className="block text-xs font-medium text-[#172B4D] mb-1.5">
+                Từ khóa mục tiêu *
+              </label>
+              <Input
+                required
+                value={quickKeyword}
+                onChange={(e) => setQuickKeyword(e.target.value)}
+                placeholder="VD: dịch vụ bảo vệ chuyên nghiệp tại TPHCM"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setActiveModal(null)} className="text-xs">
+                Hủy
+              </Button>
+              <Button type="submit" className="text-xs">
+                <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                Mở AI Aura & Viết ngay
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 05: Xuất bản 1-Click từ bài viết gần nhất */}
+      <Dialog open={activeModal === 'publish'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+              <FileText className="h-4 w-4 text-[#2583E9]" />
+              Bước 05 · Duyệt & Xuất bản bài viết gần đây
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#667085]">
+              Chọn nhanh bài viết để mở trình soạn thảo Gutenberg và xuất bản 1-click.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2 max-h-72 overflow-y-auto">
+            {recentArticlesQuery.isLoading ? (
+              <div className="flex items-center justify-center py-6 text-xs text-[#667085]">
+                <Loader2 className="h-4 w-4 animate-spin mr-2 text-[#2583E9]" />
+                Đang tải bài viết...
+              </div>
+            ) : (recentArticlesQuery.data ?? []).length === 0 ? (
+              <p className="text-xs text-[#667085] text-center py-4">
+                Chưa có bài viết nào. Hãy tạo bài đầu tiên ở Bước 04!
+              </p>
+            ) : (
+              (recentArticlesQuery.data ?? []).map((art) => (
+                <Link
+                  key={art.id}
+                  href={`/articles/${art.id}/edit`}
+                  onClick={() => setActiveModal(null)}
+                  className="flex items-center justify-between gap-2 rounded-[10px] border border-[#E8EDF3] p-2.5 hover:border-[#2583E9] hover:bg-[#EAF3FF]/40 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#172B4D] truncate">{art.title}</p>
+                    <p className="text-[11px] text-[#667085]">
+                      Trạng thái: {art.status} · Điểm SEO: {art.seo_score ?? 0}/100
+                    </p>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 text-[#2583E9] shrink-0" />
+                </Link>
+              ))
+            )}
+          </div>
+          <DialogFooter>
+            <Link
+              href="/articles"
+              onClick={() => setActiveModal(null)}
+              className="inline-flex items-center gap-1 rounded-[9px] bg-[#2583E9] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1474D4]"
+            >
+              <span>Mở toàn bộ Kho nội dung</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

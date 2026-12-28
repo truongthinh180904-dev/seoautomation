@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\KeywordResearchController;
 use App\Http\Controllers\Api\V1\MediaAssetController;
 use App\Http\Controllers\Api\V1\EditorMediaController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\PublishingChannelController;
 use App\Http\Controllers\Api\V1\QueueStatusController;
 use App\Http\Controllers\Api\V1\ScheduleController;
 use App\Http\Controllers\Api\V1\SEO\RankTrackerController;
@@ -82,15 +83,49 @@ RateLimiter::for('integrations', function (Request $request) {
     return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
 });
 
+RateLimiter::for('auth_login', function (Request $request) {
+    if (app()->environment('testing')) {
+        return Limit::none();
+    }
+
+    $email = strtolower((string) $request->input('email', ''));
+
+    return Limit::perMinute(10)->by($email.'|'.$request->ip());
+});
+
+RateLimiter::for('auth_register', function (Request $request) {
+    if (app()->environment('testing')) {
+        return Limit::none();
+    }
+
+    return Limit::perMinute(5)->by($request->ip());
+});
+
+RateLimiter::for('public_review', function (Request $request) {
+    if (app()->environment('testing')) {
+        return Limit::none();
+    }
+
+    return Limit::perMinute(30)->by($request->ip());
+});
+
 Event::listen(SeoAnomalyDetectedEvent::class, SendSeoAlertNotification::class);
 
 Route::prefix('v1')->group(function () {
 
-    // Public Authentication routes
-    Route::post('/auth/register', RegisterController::class)->name('register');
-    Route::post('/auth/login', LoginController::class)->name('login');
-    Route::post('/auth/forgot-password', ForgotPasswordController::class)->name('password.forgot');
-    Route::post('/auth/reset-password', ResetPasswordController::class)->name('password.reset');
+    // Public Authentication routes (rate-limited to prevent brute-force & abuse)
+    Route::post('/auth/register', RegisterController::class)
+        ->middleware('throttle:auth_register')
+        ->name('register');
+    Route::post('/auth/login', LoginController::class)
+        ->middleware('throttle:auth_login')
+        ->name('login');
+    Route::post('/auth/forgot-password', ForgotPasswordController::class)
+        ->middleware('throttle:auth_login')
+        ->name('password.forgot');
+    Route::post('/auth/reset-password', ResetPasswordController::class)
+        ->middleware('throttle:auth_login')
+        ->name('password.reset');
 
     // Authenticated routes
     Route::middleware(['auth:sanctum', 'active_account'])->group(function () {
@@ -129,15 +164,25 @@ Route::prefix('v1')->group(function () {
                 Route::post('query', [Ga4IntegrationController::class, 'query']);
             });
 
-            // WordPress Sites
+            // WordPress Sites (legacy backward-compatible)
             Route::apiResource('wordpress-sites', WordPressSiteController::class);
             Route::post('wordpress-sites/{id}/test', [WordPressSiteController::class, 'test']);
+
+            // Multi-Platform Publishing Channels (WordPress, WordPress.com, Ghost, Webflow, Webhook, Shopify, Haravan)
+            Route::get('publishing-channels/catalog', [PublishingChannelController::class, 'catalog']);
+            Route::get('publishing-channels', [PublishingChannelController::class, 'index']);
+            Route::post('publishing-channels', [PublishingChannelController::class, 'store']);
+            Route::put('publishing-channels/{id}', [PublishingChannelController::class, 'update']);
+            Route::delete('publishing-channels/{id}', [PublishingChannelController::class, 'destroy']);
+            Route::post('publishing-channels/{id}/test', [PublishingChannelController::class, 'test']);
+            Route::post('articles/{articleId}/publish-channel', [PublishingChannelController::class, 'publishArticle']);
 
             // Campaigns — SEO campaign management
             Route::get('campaigns/{id}/stats', [CampaignController::class, 'stats']);
             Route::post('campaigns/{id}/start', [CampaignController::class, 'start']);
             Route::post('campaigns/{id}/pause', [CampaignController::class, 'pause']);
             Route::post('campaigns/{id}/resume', [CampaignController::class, 'resume']);
+            Route::post('campaigns/{id}/schedule-keywords', [CampaignController::class, 'scheduleKeywords']);
             Route::apiResource('campaigns', CampaignController::class);
 
             // Media assets — campaign image pipeline
@@ -152,12 +197,14 @@ Route::prefix('v1')->group(function () {
             Route::post('notifications/{id}/read', [NotificationController::class, 'markRead']);
 
             // Keywords
+            Route::get('keywords/stats', [KeywordController::class, 'stats']);
             Route::get('keywords/research', [KeywordResearchController::class, 'research']);
             Route::post('keywords/research', [KeywordResearchController::class, 'research']);
             Route::post('keywords/cluster', [KeywordResearchController::class, 'cluster']);
             Route::post('keywords/research/save', [KeywordResearchController::class, 'saveToCampaign']);
             Route::post('keywords/import/preview', [KeywordController::class, 'importPreview']);
             Route::post('keywords/import', [KeywordController::class, 'import']);
+            Route::post('keywords/bulk-assign', [KeywordController::class, 'bulkAssign']);
             Route::post('keywords/bulk-destroy', [KeywordController::class, 'bulkDestroy']);
             Route::apiResource('keywords', KeywordController::class);
 
@@ -225,6 +272,8 @@ Route::prefix('v1')->group(function () {
             // Brand Knowledge Base & Business Profile
             Route::get('brand-knowledge/industries', [BrandKnowledgeController::class, 'industries']);
             Route::post('brand-knowledge/detect-industry', [BrandKnowledgeController::class, 'detectIndustry']);
+            Route::post('brand-knowledge/scan-website', [BrandKnowledgeController::class, 'scanWebsite']);
+            Route::post('brand-knowledge/extract-style', [BrandKnowledgeController::class, 'extractStyle']);
             Route::get('brand-knowledge', [BrandKnowledgeController::class, 'index']);
             Route::post('brand-knowledge', [BrandKnowledgeController::class, 'store']);
             Route::post('brand-knowledge/inject-context', [BrandKnowledgeController::class, 'injectContext']);
@@ -287,6 +336,7 @@ Route::prefix('v1')->group(function () {
             Route::post('articles/{id}/images', [ArticleController::class, 'generateImages']);
             Route::post('articles/{id}/generate-images', [ArticleController::class, 'generateImages']);
             Route::post('articles/{id}/approve-publish', [ArticleController::class, 'approveAndPublish']);
+            Route::post('articles/{id}/schedule', [ArticleController::class, 'schedulePublish']);
 
             // AI Content Refresh & Optimization (Phase 3.7)
             Route::prefix('articles/{id}')->group(function () {
@@ -360,6 +410,8 @@ Route::prefix('v1')->group(function () {
             Route::put('websites/{id}/automation-rules', [SeoAutomationController::class, 'updateRules']);
             Route::get('settings/automation-schedules', [SeoAutomationController::class, 'indexSchedules']);
             Route::put('settings/automation-schedules', [SeoAutomationController::class, 'updateSchedules']);
+            Route::get('settings/ai-providers', [\App\Http\Controllers\Api\V1\Settings\AIProviderSettingsController::class, 'show']);
+            Route::put('settings/ai-providers', [\App\Http\Controllers\Api\V1\Settings\AIProviderSettingsController::class, 'update']);
 
             // AI Prompts
             Route::apiResource('ai-prompts', AIPromptController::class);
@@ -423,9 +475,11 @@ Route::prefix('v1')->group(function () {
         });
     });
 
-    // Public article review — no auth, standard token-based review
-    Route::get('articles/review/{token}', [ArticleController::class, 'reviewByToken']);
-    Route::post('articles/review/{token}/action', [ArticleController::class, 'reviewAction']);
+    // Public article review — no auth, token-based review with rate limiting
+    Route::middleware('throttle:public_review')->group(function () {
+        Route::get('articles/review/{token}', [ArticleController::class, 'reviewByToken']);
+        Route::post('articles/review/{token}/action', [ArticleController::class, 'reviewAction']);
+    });
 });
 
 if (app()->environment('testing') || app()->runningUnitTests()) {

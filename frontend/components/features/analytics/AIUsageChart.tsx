@@ -27,10 +27,10 @@ function CustomTooltip({ active, payload, label }: ChartTooltipProps) {
   if (!active || !payload?.length) return null;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl shadow-lg p-3 text-sm">
-      <p className="font-bold text-slate-700 mb-1">{label}</p>
-      <p className="text-blue-600">Chi phí: <strong>${payload[0]?.value}</strong></p>
-      <p className="text-purple-500">Lượt gọi: <strong>{payload[1]?.value}</strong></p>
+    <div className="bg-white border border-[#E8EDF3] rounded-[12px] shadow-[0_4px_12px_rgba(16,24,40,0.08)] p-3 text-xs">
+      <p className="font-semibold text-[#172B4D] mb-1">{label}</p>
+      <p className="text-[#2583E9]">Chi phí: <strong>${payload[0]?.value}</strong></p>
+      <p className="text-[#16A36A]">Lượt gọi: <strong>{payload[1]?.value}</strong></p>
     </div>
   );
 }
@@ -46,11 +46,11 @@ export default function AIUsageChart({ days }: AIUsageChartProps) {
   }));
 
   if (isLoading) {
-    return <div className="h-72 bg-slate-50 rounded-2xl animate-pulse flex items-center justify-center text-slate-400 font-medium">Đang tải biểu đồ...</div>;
+    return <div className="h-72 bg-[#F8FAFC] rounded-[12px] animate-pulse flex items-center justify-center text-[#98A2B3] text-sm font-medium">Đang tải biểu đồ...</div>;
   }
 
   if (!chartData.length) {
-    return <div className="h-72 bg-slate-50 rounded-2xl flex items-center justify-center text-slate-400 font-medium">Chưa có dữ liệu AI trong khoảng thời gian này.</div>;
+    return <div className="h-72 bg-[#F8FAFC] rounded-[12px] flex items-center justify-center text-[#98A2B3] text-sm font-medium">Chưa có dữ liệu AI trong khoảng thời gian này.</div>;
   }
 
   return (
@@ -58,17 +58,17 @@ export default function AIUsageChart({ days }: AIUsageChartProps) {
       <ComposedChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="costGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.15} />
-            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+            <stop offset="5%" stopColor="#2583E9" stopOpacity={0.16} />
+            <stop offset="95%" stopColor="#2583E9" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-        <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-        <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={v => `$${v}`} />
+        <CartesianGrid strokeDasharray="3 3" stroke="#E8EDF3" />
+        <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#98A2B3' }} />
+        <YAxis tick={{ fontSize: 11, fill: '#98A2B3' }} tickFormatter={v => `$${v}`} />
         <Tooltip content={<CustomTooltip />} />
         <Legend />
-        <Area type="monotone" dataKey="cost" name="Chi phí (USD)" stroke="#3b82f6" fill="url(#costGrad)" strokeWidth={2} dot={false} />
-        <Line type="monotone" dataKey="calls" name="Lượt gọi" stroke="#a855f7" strokeWidth={1.5} dot={false} yAxisId={0} />
+        <Area type="monotone" dataKey="cost" name="Chi phí (USD)" stroke="#2583E9" fill="url(#costGrad)" strokeWidth={2} dot={false} />
+        <Line type="monotone" dataKey="calls" name="Lượt gọi" stroke="#16A36A" strokeWidth={1.5} dot={false} yAxisId={0} />
       </ComposedChart>
     </ResponsiveContainer>
   );

@@ -6,6 +6,7 @@ use App\DTOs\AgentResultDTO;
 use App\DTOs\AIRequestDTO;
 use App\Enums\AgentType;
 use App\Services\AI\JsonResponseParser;
+use App\Services\SEO\GoogleSeoPolicyService;
 use Illuminate\Support\Facades\Log;
 
 class OutlineAgent extends BaseAgent
@@ -51,19 +52,16 @@ class OutlineAgent extends BaseAgent
         if ($brandContext !== '') {
             $systemPrompt .= "\n\n".$brandContext;
         }
+        $systemPrompt .= "\n\n".app(GoogleSeoPolicyService::class)->outlinePolicyBlock();
 
         $userPrompt = $promptData['user_prompt'];
         if ($strategyBlock !== '') {
             $userPrompt .= "\n\n".$strategyBlock;
-            $userPrompt .= "\n\nYÊU CẦU DÀN Ý (STEP 5 - BUILD ARTICLE OUTLINE):"
-                ."\n- Dàn ý phải có logic chặt chẽ, KHÔNG trùng lặp ý giữa các H2/H3."
-                ."\n- Đáp ứng trực diện Primary Search Intent và Secondary Intents."
-                ."\n- Bám sát cấu trúc của Content Type đã chọn, có chiều sâu chuyên môn phù hợp ngành nghề."
-                ."\n- Không đặt các heading vô nghĩa chỉ để nhồi từ khóa."
-                ."\n- Bao gồm mở bài, các phần nội dung chính (sections với heading và points cụ thể), danh sách faqs thực tế và định hướng kết luận/CTA.";
         }
 
-        $preferredModel = (string) config('ai.providers.gemini.content_model', 'gemini-3.1-pro-preview');
+        $preferredModel = config('ai.task_routing.enabled', true)
+            ? ''
+            : (string) config('ai.providers.gemini.content_model', 'gemini-2.5-flash');
 
         $request = new AIRequestDTO(
             systemPrompt: $systemPrompt,
@@ -71,6 +69,8 @@ class OutlineAgent extends BaseAgent
             model: $preferredModel,
             agentType: $this->getType(),
             tenantId: $tenantId,
+            maxTokens: 2500,
+            temperature: 0.4,
             articleId: $context['article_id'] ?? null,
             keywordId: $context['keyword_id'] ?? null,
             promptVersion: $promptData['version'],

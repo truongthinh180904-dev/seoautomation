@@ -4,7 +4,7 @@ import Providers from "./providers";
 import { Toaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
-  title: "AuraSEO - AI Content & SEO Suite",
+  title: "AuraSeo - AI Content & SEO Suite",
   description: "Nền tảng Tự động hóa Nội dung & Chiến dịch SEO Thông minh",
   icons: {
     icon: "/logo.png",
@@ -25,12 +25,20 @@ export default function RootLayout({
       suppressHydrationWarning
       style={
         {
-          "--font-roboto": 'Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+          "--font-inter": '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           "--font-geist-mono": 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
         } as React.CSSProperties
       }
     >
-      <body className="min-h-full flex flex-col font-sans">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="min-h-full flex flex-col font-sans bg-[#F8FAFC] text-[#172B4D]">
         <Providers>
           {children}
           <Toaster />

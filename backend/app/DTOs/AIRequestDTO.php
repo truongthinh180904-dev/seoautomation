@@ -19,6 +19,7 @@ class AIRequestDTO extends Data
         public ?int $keywordId = null,
         public ?string $promptVersion = null,
         public ?int $workspaceId = null,
+        public ?string $qualityTier = null,
     ) {}
 
     public function toHash(): string

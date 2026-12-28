@@ -80,64 +80,115 @@ class SerpResearchService
             throw new SerpApiException('SERP API Key is not configured.');
         }
 
-        $response = Http::timeout(15)->get('https://serpapi.com/search', [
-            'q' => $keyword,
-            'hl' => $language,
-            'gl' => $language === 'vi' ? 'vn' : 'us',
-            'num' => $num,
-            'api_key' => $apiKey,
-        ]);
+        $provider = config('seo.serp_provider', 'serper');
+        $gl = $language === 'vi' ? 'vn' : 'us';
 
-        if ($response->failed()) {
-            throw new SerpApiException('SerpAPI Error: '.$response->body());
-        }
+        if ($provider === 'serper' || strlen($apiKey) === 40) {
+            $response = Http::withoutVerifying()
+                ->timeout(15)
+                ->withHeaders([
+                    'X-API-KEY' => $apiKey,
+                    'Content-Type' => 'application/json',
+                ])
+                ->post('https://google.serper.dev/search', [
+                    'q' => $keyword,
+                    'gl' => $gl,
+                    'hl' => $language,
+                    'num' => $num,
+                ]);
 
-        if ($tenantId || $workspaceId) {
-            $this->costTracking->logUsage([
-                'tenant_id' => $tenantId,
-                'workspace_id' => $workspaceId,
-                'keyword_id' => $keywordId,
-                'job_type' => 'serp_lookup',
-                'provider' => 'serper',
-                'model' => 'serpapi',
-                'cost_usd' => $this->costTracking->calculateCost('serper', 'serpapi'),
-                'status' => 'success',
+            if ($response->failed()) {
+                throw new SerpApiException('Serper API Error: '.$response->body());
+            }
+
+            $data = $response->json();
+            $organicResults = $data['organic'] ?? $data['organic_results'] ?? [];
+
+            $dtos = [];
+            foreach ($organicResults as $result) {
+                $link = (string) ($result['link'] ?? $result['url'] ?? '');
+                $domain = parse_url($link, PHP_URL_HOST);
+
+                $dtos[] = new SerpResultDTO(
+                    position: (int) ($result['position'] ?? (count($dtos) + 1)),
+                    url: $link,
+                    title: $result['title'] ?? null,
+                    description: $result['snippet'] ?? $result['description'] ?? null,
+                    domain: $domain ?: 'unknown.com',
+                    rawData: $result,
+                );
+            }
+
+            $relatedSearches = [];
+            if (! empty($data['relatedSearches'])) {
+                $relatedSearches = array_column($data['relatedSearches'], 'query');
+            } elseif (! empty($data['related_searches'])) {
+                $relatedSearches = array_column($data['related_searches'], 'query');
+            }
+            if (empty($relatedSearches)) {
+                $relatedSearches = $this->generateDefaultRelatedSearches($keyword, $language);
+            }
+
+            $peopleAlsoAsk = [];
+            $paaSource = $data['peopleAlsoAsk'] ?? $data['related_questions'] ?? [];
+            foreach ($paaSource as $item) {
+                $peopleAlsoAsk[] = [
+                    'question' => $item['question'] ?? '',
+                    'snippet' => $item['snippet'] ?? '',
+                    'title' => $item['title'] ?? '',
+                    'link' => $item['link'] ?? '',
+                ];
+            }
+            if (empty($peopleAlsoAsk)) {
+                $peopleAlsoAsk = $this->generateDefaultPeopleAlsoAsk($keyword, $language);
+            }
+        } else {
+            $response = Http::withoutVerifying()->timeout(15)->get('https://serpapi.com/search', [
+                'q' => $keyword,
+                'hl' => $language,
+                'gl' => $gl,
+                'num' => $num,
+                'api_key' => $apiKey,
             ]);
-        }
 
-        $data = $response->json();
-        $organicResults = $data['organic_results'] ?? [];
+            if ($response->failed()) {
+                throw new SerpApiException('SerpAPI Error: '.$response->body());
+            }
 
-        $dtos = [];
-        foreach ($organicResults as $result) {
-            $domain = parse_url($result['link'] ?? '', PHP_URL_HOST);
+            $data = $response->json();
+            $organicResults = $data['organic_results'] ?? [];
 
-            $dtos[] = new SerpResultDTO(
-                position: (int) ($result['position'] ?? (count($dtos) + 1)),
-                url: (string) ($result['link'] ?? ''),
-                title: $result['title'] ?? null,
-                description: $result['snippet'] ?? null,
-                domain: $domain ?: 'unknown.com',
-                rawData: $result,
-            );
-        }
+            $dtos = [];
+            foreach ($organicResults as $result) {
+                $domain = parse_url($result['link'] ?? '', PHP_URL_HOST);
 
-        $relatedSearches = array_column($data['related_searches'] ?? [], 'query');
-        if (empty($relatedSearches)) {
-            $relatedSearches = $this->generateDefaultRelatedSearches($keyword, $language);
-        }
+                $dtos[] = new SerpResultDTO(
+                    position: (int) ($result['position'] ?? (count($dtos) + 1)),
+                    url: (string) ($result['link'] ?? ''),
+                    title: $result['title'] ?? null,
+                    description: $result['snippet'] ?? null,
+                    domain: $domain ?: 'unknown.com',
+                    rawData: $result,
+                );
+            }
 
-        $peopleAlsoAsk = array_map(function ($item) {
-            return [
-                'question' => $item['question'] ?? '',
-                'snippet' => $item['snippet'] ?? '',
-                'title' => $item['title'] ?? '',
-                'link' => $item['link'] ?? '',
-            ];
-        }, $data['related_questions'] ?? []);
+            $relatedSearches = array_column($data['related_searches'] ?? [], 'query');
+            if (empty($relatedSearches)) {
+                $relatedSearches = $this->generateDefaultRelatedSearches($keyword, $language);
+            }
 
-        if (empty($peopleAlsoAsk)) {
-            $peopleAlsoAsk = $this->generateDefaultPeopleAlsoAsk($keyword, $language);
+            $peopleAlsoAsk = array_map(function ($item) {
+                return [
+                    'question' => $item['question'] ?? '',
+                    'snippet' => $item['snippet'] ?? '',
+                    'title' => $item['title'] ?? '',
+                    'link' => $item['link'] ?? '',
+                ];
+            }, $data['related_questions'] ?? []);
+
+            if (empty($peopleAlsoAsk)) {
+                $peopleAlsoAsk = $this->generateDefaultPeopleAlsoAsk($keyword, $language);
+            }
         }
 
         if (config('seo.serp_api_key')) {

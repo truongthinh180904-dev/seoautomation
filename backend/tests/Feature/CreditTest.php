@@ -519,8 +519,8 @@ class CreditTest extends TestCase
             rawResponse: []
         );
 
-        // gpt-4o chuẩn: 5.0 + 15.0 = 20.0 USD
-        $this->assertEqualsWithDelta(20.0, $dtoStandard->totalCostUsd(), 0.0001);
+        // gpt-4o chuẩn (config/ai_costs.php): 2.5 + 10.0 = 12.5 USD
+        $this->assertEqualsWithDelta(12.5, $dtoStandard->totalCostUsd(), 0.0001);
 
         // 2. Kiểm tra CostTrackingService::calculateCost
         $serviceMiniCost = $this->costTrackingService->calculateCost('openai', 'gpt-4o-mini', 1000000, 1000000);

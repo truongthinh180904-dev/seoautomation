@@ -10,6 +10,7 @@ use App\Enums\WorkspaceMemberRole;
 use App\Enums\WorkspaceStatus;
 use App\Exceptions\InsufficientCreditsException;
 use App\Models\Article;
+use App\Models\BrandKnowledgeBase;
 use App\Models\Conversation;
 use App\Models\Ga4PagePerformanceDaily;
 use App\Models\GoogleAccount;
@@ -839,5 +840,81 @@ class ChatbotSeoAutomationToolTest extends TestCase
 
         $this->expectException(ModelNotFoundException::class);
         $this->approvalService->approveAction($pendingAction, $this->userA);
+    }
+
+    /**
+     * P3.9.12: Chatbot nhận diện và kích hoạt Skill Doanh Nghiệp (Brand Knowledge & Industry Profile).
+     */
+    public function test_chatbot_can_switch_skill_and_activate_brand_knowledge(): void
+    {
+        $skill = BrandKnowledgeBase::create([
+            'workspace_id' => $this->workspaceA->id,
+            'website_id' => $this->websiteA->id,
+            'brand_name' => 'Bất Động Sản Sunshine',
+            'tagline' => 'Kiến tạo phong cách sống thượng lưu',
+            'tone_of_voice' => 'Chuyên gia, uy tín, trang trọng',
+            'industry_key' => 'real_estate',
+            'is_default' => false,
+            'unique_selling_points' => ['Pháp lý minh bạch 100%', 'Vị trí kim cương', 'Tiện ích 5 sao'],
+            'preferred_terms' => ['căn hộ hạng sang', 'sổ hồng trao tay'],
+        ]);
+
+        $uuid = (string) Str::uuid();
+
+        $response = $this->actingAs($this->userA)->postJson("/api/v1/conversations/{$uuid}/interact", [
+            'content' => 'dùng skill Bất Động Sản Sunshine',
+            'website_id' => $this->websiteA->id,
+            'mode' => 'general',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.metadata.actionType', 'skill_switched')
+            ->assertJsonPath('data.metadata.skillId', $skill->id)
+            ->assertJsonPath('data.metadata.skillName', 'Bất Động Sản Sunshine');
+
+        $conversation = Conversation::where('uuid', $uuid)->first();
+        $this->assertNotNull($conversation);
+        $this->assertStringContainsString("ID:{$skill->id}", (string) $conversation->context_summary);
+    }
+
+    /**
+     * P3.9.13: Tạo bài viết SEO với Skill Doanh Nghiệp được chỉ định, lưu đúng brand_knowledge_id.
+     */
+    public function test_chatbot_writes_article_with_specified_skill(): void
+    {
+        $skill = BrandKnowledgeBase::create([
+            'workspace_id' => $this->workspaceA->id,
+            'website_id' => $this->websiteA->id,
+            'brand_name' => 'Nha Khoa Nụ Cười Xinh',
+            'tagline' => 'Tự tin tỏa sáng',
+            'tone_of_voice' => 'Thân thiện, chu đáo',
+            'industry_key' => 'dental',
+            'is_default' => false,
+            'unique_selling_points' => ['Bác sĩ 15 năm kinh nghiệm', 'Không đau', 'Bảo hành trọn đời'],
+            'preferred_terms' => ['răng sứ thẩm mỹ', 'cấy ghép implant'],
+        ]);
+
+        $uuid = (string) Str::uuid();
+
+        $response = $this->actingAs($this->userA)->postJson("/api/v1/conversations/{$uuid}/interact", [
+            'content' => 'viết bài về bọc răng sứ nano',
+            'website_id' => $this->websiteA->id,
+            'brand_knowledge_id' => $skill->id,
+            'mode' => 'writing',
+            'length_tier' => 'short',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.metadata.actionType', 'article_preview');
+
+        $articleId = $response->json('data.metadata.articleId');
+        $article = Article::find($articleId);
+
+        $this->assertNotNull($article);
+        $this->assertSame($skill->id, $article->brand_knowledge_id);
+        $this->assertSame($skill->id, data_get($article->media_plan, 'skill_id'));
+        $this->assertSame('Nha Khoa Nụ Cười Xinh', data_get($article->media_plan, 'skill_name'));
     }
 }

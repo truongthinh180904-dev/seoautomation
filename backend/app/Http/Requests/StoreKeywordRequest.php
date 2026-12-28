@@ -48,6 +48,16 @@ class StoreKeywordRequest extends FormRequest
                 'integer',
                 Rule::exists('campaigns', 'id')->where($tenantOrWorkspaceCondition),
             ],
+            'topic_cluster_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('topic_clusters', 'id')->where(function ($q) use ($workspaceId) {
+                    if ($workspaceId) {
+                        $q->where('workspace_id', $workspaceId);
+                    }
+                }),
+            ],
+            'search_intent' => ['nullable', 'string', Rule::in(['informational', 'navigational', 'commercial', 'transactional'])],
             'language' => ['nullable', 'string', 'max:10'],
             'search_volume' => ['nullable', 'integer', 'min:0'],
             'difficulty' => ['nullable', 'integer', 'min:0', 'max:100'],

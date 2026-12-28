@@ -69,19 +69,39 @@ class KeywordResearchService
             actor: $actor
         );
 
-        // 2. Thu thập danh sách gợi ý từ Google Suggest & Modifiers
-        $suggestedKeywords = $this->fetchSuggestions($query, $language, $country);
+        // 2. Sinh từ khóa chuyên sâu bằng AI nếu có cấu hình AIProvider
+        $aiKeywordsMap = [];
+        $aiKeywords = $this->generateKeywordsWithAi($query, $limit, $language, $workspaceModel);
+        foreach ($aiKeywords as $aiKw) {
+            $aiKeywordsMap[$aiKw['keyword']] = $aiKw;
+        }
 
-        // 3. Bổ sung từ khóa từ SERP nếu có SerpResearchService
+        // 3. Thu thập danh sách gợi ý từ Google Suggest & Modifiers
+        $suggestedKeywords = $this->fetchSuggestions($query, $language, $country, $limit);
+
+        // 4. Bổ sung từ khóa từ SERP nếu có SerpResearchService
         if ($this->serpResearch !== null) {
             try {
-                $serpResults = $this->serpResearch->search(
+                $serpDetails = $this->serpResearch->searchWithDetails(
                     keyword: $query,
                     tenantId: $workspaceModel->legacy_tenant_id,
                     language: $language,
                     workspaceId: $workspaceModel->id
                 );
-                foreach ($serpResults as $res) {
+
+                if (! empty($serpDetails['related_searches'])) {
+                    foreach ($serpDetails['related_searches'] as $rs) {
+                        $suggestedKeywords[] = mb_strtolower(trim((string) $rs));
+                    }
+                }
+                if (! empty($serpDetails['people_also_ask'])) {
+                    foreach ($serpDetails['people_also_ask'] as $paa) {
+                        if (! empty($paa['question'])) {
+                            $suggestedKeywords[] = mb_strtolower(trim((string) $paa['question']));
+                        }
+                    }
+                }
+                foreach ($serpDetails['results'] as $res) {
                     if (! empty($res->title)) {
                         $cleanedTitle = preg_replace('/[|\-–_].*$/u', '', (string) $res->title);
                         $cleanedTitle = trim((string) preg_replace('/[^\p{L}\p{N}\s]/u', '', (string) $cleanedTitle));
@@ -93,6 +113,11 @@ class KeywordResearchService
             } catch (Throwable $e) {
                 Log::warning('KeywordResearch: SerpResearch optional fetch failed: '.$e->getMessage());
             }
+        }
+
+        // Gộp các từ khóa AI tạo vào đầu danh sách gợi ý
+        foreach (array_keys($aiKeywordsMap) as $aiKey) {
+            $suggestedKeywords[] = $aiKey;
         }
 
         // Đảm bảo seed keyword luôn có mặt ở đầu danh sách
@@ -110,8 +135,8 @@ class KeywordResearchService
             }
         }
 
-        // 4. Phân loại Search Intent, Volume, Difficulty và LSI keywords
-        $enrichedKeywords = $this->enrichKeywords($uniqueKeywords, $query, $language);
+        // 5. Phân loại Search Intent, Volume, Difficulty và LSI keywords
+        $enrichedKeywords = $this->enrichKeywords($uniqueKeywords, $query, $language, $aiKeywordsMap);
 
         return [
             'seed_keyword' => $query,
@@ -180,19 +205,36 @@ class KeywordResearchService
     }
 
     /**
-     * Lưu danh sách từ khóa nghiên cứu vào bảng `keywords` và liên kết với Campaign.
+     * Lưu danh sách từ khóa nghiên cứu vào bảng `keywords` và liên kết với Campaign & TopicCluster.
      */
     public function saveResearchedKeywords(
         Workspace|int $workspace,
         array $keywords,
         ?int $campaignId = null,
         ?int $websiteId = null,
-        ?User $actor = null
+        ?User $actor = null,
+        array $options = []
     ): array {
         $workspaceModel = $workspace instanceof Workspace ? $workspace : Workspace::findOrFail($workspace);
         $saved = [];
 
-        if ($campaignId !== null) {
+        // Hỗ trợ tạo Campaign nhanh tại chỗ nếu truyền new_campaign_name
+        if (! empty($options['new_campaign_name'])) {
+            $campaign = Campaign::create([
+                'tenant_id' => $workspaceModel->legacy_tenant_id ?? 1,
+                'workspace_id' => $workspaceModel->id,
+                'website_id' => $websiteId,
+                'created_by' => $actor?->id ?? $workspaceModel->owner_id,
+                'name' => trim((string) $options['new_campaign_name']),
+                'slug' => Str::slug((string) $options['new_campaign_name']).'-'.time(),
+                'description' => $options['campaign_description'] ?? 'Chiến dịch tạo từ Khám phá Từ khóa',
+                'language' => $options['language'] ?? 'vi',
+                'default_word_count' => (int) ($options['default_word_count'] ?? 1500),
+                'approval_required' => true,
+                'status' => 'planning',
+            ]);
+            $campaignId = $campaign->id;
+        } elseif ($campaignId !== null) {
             $campaign = Campaign::where('id', $campaignId)
                 ->where('workspace_id', $workspaceModel->id)
                 ->first();
@@ -201,7 +243,42 @@ class KeywordResearchService
             }
         }
 
-        DB::transaction(function () use ($workspaceModel, $keywords, $campaignId, $websiteId, $actor, &$saved) {
+        // Nếu website_id chưa có nhưng có campaign, lấy website_id từ campaign
+        if (! $websiteId && ! empty($campaign?->website_id)) {
+            $websiteId = $campaign->website_id;
+        }
+        if (! $websiteId) {
+            $firstWebsite = \App\Models\Website::where('workspace_id', $workspaceModel->id)->first();
+            $websiteId = $firstWebsite?->id;
+        }
+
+        $autoCreateClusters = ! empty($options['auto_create_clusters']) && $websiteId;
+        $clustersCache = [];
+
+        // Lập lịch đăng bài nếu có yêu cầu
+        $distribute = ! empty($options['distribute_schedule']) && ! empty($options['start_date']);
+        $perDay = max(1, (int) ($options['articles_per_day'] ?? 2));
+        $startDate = $distribute ? \Carbon\Carbon::parse($options['start_date'])->startOfDay() : null;
+        $publishHours = [9, 14, 16, 20];
+        $dayIndex = 0;
+        $slotIndex = 0;
+
+        DB::transaction(function () use (
+            $workspaceModel,
+            $keywords,
+            $campaignId,
+            $websiteId,
+            $actor,
+            $autoCreateClusters,
+            &$clustersCache,
+            $distribute,
+            $perDay,
+            $startDate,
+            $publishHours,
+            &$dayIndex,
+            &$slotIndex,
+            &$saved
+        ) {
             foreach ($keywords as $item) {
                 $keywordText = is_array($item) ? trim((string) ($item['keyword'] ?? '')) : trim((string) $item);
                 if ($keywordText === '') {
@@ -215,6 +292,53 @@ class KeywordResearchService
                 $lsi = is_array($item) && isset($item['lsi_keywords']) && is_array($item['lsi_keywords']) ? $item['lsi_keywords'] : null;
                 $pillar = is_array($item) ? ($item['pillar_topic'] ?? null) : null;
                 $cluster = is_array($item) ? ($item['content_cluster'] ?? null) : null;
+                $topicClusterId = is_array($item) && ! empty($item['topic_cluster_id']) ? (int) $item['topic_cluster_id'] : null;
+
+                // Tự động map hoặc tạo Topic Cluster nếu autoCreateClusters = true
+                if (! $topicClusterId && $autoCreateClusters && (! empty($cluster) || ! empty($pillar))) {
+                    $clusterName = trim((string) ($cluster ?: $pillar));
+                    if (! isset($clustersCache[$clusterName])) {
+                        $existingCluster = \App\Models\TopicCluster::where('workspace_id', $workspaceModel->id)
+                            ->where('website_id', $websiteId)
+                            ->where('name', $clusterName)
+                            ->first();
+
+                        if (! $existingCluster) {
+                            $slug = Str::slug($clusterName);
+                            if (\App\Models\TopicCluster::where('workspace_id', $workspaceModel->id)->where('website_id', $websiteId)->where('slug', $slug)->exists()) {
+                                $slug .= '-'.time();
+                            }
+                            $existingCluster = \App\Models\TopicCluster::create([
+                                'workspace_id' => $workspaceModel->id,
+                                'website_id' => $websiteId,
+                                'name' => $clusterName,
+                                'slug' => $slug,
+                                'description' => "Cụm chủ đề tạo tự động từ nghiên cứu từ khóa",
+                                'status' => 'planning',
+                                'total_search_volume' => 0,
+                                'avg_difficulty' => 0.0,
+                            ]);
+                        }
+                        $clustersCache[$clusterName] = $existingCluster->id;
+                    }
+                    $topicClusterId = $clustersCache[$clusterName];
+                }
+
+                // Tính toán lịch đăng
+                $scheduledAt = null;
+                if ($distribute && $startDate) {
+                    $currentDate = $startDate->copy()->addDays($dayIndex);
+                    $hour = $publishHours[$slotIndex % count($publishHours)] ?? 9;
+                    $scheduledAt = $currentDate->copy()->setHour($hour)->setMinute(0)->setSecond(0);
+
+                    $slotIndex++;
+                    if ($slotIndex >= $perDay) {
+                        $slotIndex = 0;
+                        $dayIndex++;
+                    }
+                } elseif (is_array($item) && ! empty($item['scheduled_at'])) {
+                    $scheduledAt = \Carbon\Carbon::parse($item['scheduled_at']);
+                }
 
                 $model = Keyword::updateOrCreate(
                     [
@@ -225,6 +349,7 @@ class KeywordResearchService
                         'tenant_id' => $workspaceModel->legacy_tenant_id ?? 1,
                         'website_id' => $websiteId,
                         'campaign_id' => $campaignId,
+                        'topic_cluster_id' => $topicClusterId,
                         'user_id' => $actor?->id ?? $workspaceModel->owner_id,
                         'search_intent' => $intent ?? $this->detectIntent($keywordText, 'vi'),
                         'search_volume' => $volume ?? $this->estimateVolume($keywordText, $keywordText),
@@ -235,6 +360,7 @@ class KeywordResearchService
                         'content_cluster' => $cluster,
                         'status' => 'pending',
                         'priority' => 5,
+                        'scheduled_at' => $scheduledAt,
                     ]
                 );
 
@@ -242,16 +368,100 @@ class KeywordResearchService
             }
         });
 
+        // Tính lại metrics cho các Topic Clusters đã tạo/gán
+        if (! empty($clustersCache) && app()->bound(\App\Services\SEO\TopicClusterService::class)) {
+            $clusterService = app(\App\Services\SEO\TopicClusterService::class);
+            foreach ($clustersCache as $cId) {
+                try {
+                    $c = \App\Models\TopicCluster::find($cId);
+                    if ($c) {
+                        $clusterService->recalculateMetrics($c);
+                    }
+                } catch (\Throwable) {}
+            }
+        }
+
         return [
             'saved_count' => count($saved),
+            'campaign_id' => $campaignId,
+            'website_id' => $websiteId,
             'keywords' => $saved,
         ];
     }
 
     /**
+     * Sinh danh sách từ khóa thực tế và đa dạng bằng AI.
+     */
+    protected function generateKeywordsWithAi(
+        string $query,
+        int $limit,
+        string $language,
+        Workspace $workspace
+    ): array {
+        if ($this->aiProvider === null || (app()->environment('testing') && ! ($this->aiProvider instanceof MockInterface))) {
+            return [];
+        }
+
+        try {
+            $prompt = "Bạn là chuyên gia nghiên cứu từ khóa SEO hàng đầu. Với từ khóa hạt giống \"{$query}\" (ngôn ngữ: {$language}), hãy tạo danh sách {$limit} từ khóa SEO thực tế, phong phú, đa dạng, phản ánh chính xác hành vi tìm kiếm của người dùng trên Google.\n\n"
+                ."Yêu cầu danh sách phải bao quát đầy đủ 4 nhóm Search Intent:\n"
+                ."1. Informational: câu hỏi 'là gì', 'có đau không', 'quy trình', 'cách chăm sóc', 'bao lâu thì lành'...\n"
+                ."2. Commercial: so sánh các loại, review, đánh giá, top địa chỉ, ưu nhược điểm...\n"
+                ."3. Transactional: bảng giá mới nhất, chi phí trọn gói, khuyến mãi, ở đâu uy tín tại TPHCM/Hà Nội...\n"
+                ."4. Long-tail & PAA: các câu hỏi thực tế khách hàng hay tìm kiếm.\n\n"
+                ."Với mỗi từ khóa, hãy ước lượng thông số thực tế:\n"
+                ."- search_volume: Lượt tìm kiếm/tháng (từ 50 đến 15000)\n"
+                ."- difficulty: Độ khó SEO từ 10 đến 95 (KD)\n"
+                ."- search_intent: 'informational' | 'commercial' | 'transactional' | 'navigational'\n"
+                ."- cpc: Giá thầu USD từ 0.20 đến 3.50\n\n"
+                ."Chỉ trả về JSON thuần định dạng Array chứa các Object, không kèm markdown hoặc giải thích:\n"
+                ."[\n"
+                ."  {\"keyword\": \"...\", \"search_intent\": \"informational\", \"search_volume\": 2400, \"difficulty\": 35, \"cpc\": 0.45}\n"
+                ."]";
+
+            $requestDto = new AIRequestDTO(
+                systemPrompt: 'You are an elite SEO keyword research engine. Return pure valid JSON array only.',
+                userPrompt: $prompt,
+                model: (string) config('ai.providers.gemini.default_model', 'gemini-2.5-flash'),
+                agentType: AgentType::SERP_RESEARCH,
+                tenantId: $workspace->legacy_tenant_id ?? 1,
+                maxTokens: 3500,
+                temperature: 0.3,
+                workspaceId: $workspace->id,
+            );
+
+            $response = $this->aiProvider->complete($requestDto);
+            $parsed = $this->jsonParser->parse($response->content);
+
+            if (is_array($parsed) && ! empty($parsed)) {
+                $results = [];
+                foreach ($parsed as $item) {
+                    if (is_array($item) && ! empty($item['keyword'])) {
+                        $results[] = [
+                            'keyword' => mb_strtolower(trim((string) $item['keyword'])),
+                            'search_intent' => in_array($item['search_intent'] ?? '', ['informational', 'commercial', 'transactional', 'navigational'])
+                                ? $item['search_intent']
+                                : $this->detectIntent((string) $item['keyword'], $language),
+                            'search_volume' => max(10, (int) ($item['search_volume'] ?? 500)),
+                            'difficulty' => max(5, min(95, (int) ($item['difficulty'] ?? 30))),
+                            'cpc' => round(max(0.1, (float) ($item['cpc'] ?? 0.35)), 2),
+                        ];
+                    }
+                }
+
+                return $results;
+            }
+        } catch (Throwable $e) {
+            Log::warning('KeywordResearch: generateKeywordsWithAi failed: '.$e->getMessage());
+        }
+
+        return [];
+    }
+
+    /**
      * Gọi Google Suggest API kết hợp tiền tố/hậu tố để sinh hàng chục từ khóa.
      */
-    protected function fetchSuggestions(string $query, string $language, string $country): array
+    protected function fetchSuggestions(string $query, string $language, string $country, int $limit = 50): array
     {
         $suggestions = [];
         $patterns = [
@@ -266,6 +476,11 @@ class KeywordResearchService
             'so sánh '.$query,
             'top '.$query,
             'mua '.$query.' ở đâu',
+            $query.' có đau không',
+            $query.' có tốt không',
+            $query.' bao nhiêu tiền',
+            $query.' uy tín tphcm',
+            $query.' uy tín hà nội',
         ];
 
         if ($language === 'en') {
@@ -279,12 +494,16 @@ class KeywordResearchService
                 $query.' vs',
                 'top 10 '.$query,
                 'buy '.$query,
+                $query.' cost',
+                $query.' price',
+                $query.' benefits',
             ];
         }
 
         foreach ($patterns as $pattern) {
             try {
-                $response = Http::timeout(3)
+                $response = Http::withoutVerifying()
+                    ->timeout(3)
                     ->withHeaders([
                         'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
                     ])
@@ -311,14 +530,21 @@ class KeywordResearchService
             }
         }
 
-        // Bổ sung heuristic variations nếu Google Suggest bị rate-limit hoặc offline
-        if (count($suggestions) < 15) {
-            $modifiers = [
-                'uy tín', 'chính hãng', 'chuyên nghiệp', 'cao cấp',
-                'tại tphcm', 'tại hà nội', 'mới nhất', 'kinh nghiệm',
-                'xu hướng', 'ưu nhược điểm', 'lưu ý khi dùng',
+        // Bổ sung đa dạng các khía cạnh tự nhiên nếu danh sách chưa đủ số lượng yêu cầu
+        if (count($suggestions) < $limit) {
+            $diverseModifiers = [
+                // Ý định Informational & Câu hỏi
+                'có đau không', 'có tốt không', 'mấy ngày thì lành', 'bao lâu thì xong',
+                'quy trình chuẩn y khoa', 'chăm sóc sau khi làm', 'lưu ý quan trọng', 'nguyên nhân và cách xử lý',
+                // Ý định Commercial & Đánh giá
+                'review thực tế', 'các loại phổ biến hiện nay', 'ưu và nhược điểm', 'kinh nghiệm từ chuyên gia',
+                'so sánh các phương pháp', 'top 5 địa chỉ tốt nhất', 'tiêu chí lựa chọn',
+                // Ý định Transactional & Chi phí
+                'bảng giá trọn gói mới nhất', 'chi phí bao nhiêu', 'ở đâu uy tín', 'tại tphcm',
+                'tại hà nội', 'chính sách bảo hành', 'trả góp 0%', 'khuyến mãi ưu đãi',
             ];
-            foreach ($modifiers as $mod) {
+
+            foreach ($diverseModifiers as $mod) {
                 $suggestions[] = $query.' '.$mod;
             }
         }
@@ -329,15 +555,17 @@ class KeywordResearchService
     /**
      * Bổ sung thuộc tính Search Intent, Volume, Difficulty và LSI keywords cho danh sách từ khóa.
      */
-    protected function enrichKeywords(array $keywords, string $seedKeyword, string $language): array
+    protected function enrichKeywords(array $keywords, string $seedKeyword, string $language, array $aiMetadata = []): array
     {
         $result = [];
 
         foreach ($keywords as $kw) {
-            $intent = $this->detectIntent($kw, $language);
-            $volume = $this->estimateVolume($kw, $seedKeyword);
-            $difficulty = $this->estimateDifficulty($kw);
-            $cpc = $this->estimateCpc($intent, $volume);
+            $aiData = $aiMetadata[$kw] ?? null;
+
+            $intent = $aiData['search_intent'] ?? $this->detectIntent($kw, $language);
+            $volume = $aiData['search_volume'] ?? $this->estimateVolume($kw, $seedKeyword);
+            $difficulty = $aiData['difficulty'] ?? $this->estimateDifficulty($kw);
+            $cpc = $aiData['cpc'] ?? $this->estimateCpc($intent, $volume);
             $lsi = $this->generateLsiKeywords($kw, $keywords);
 
             $result[] = [

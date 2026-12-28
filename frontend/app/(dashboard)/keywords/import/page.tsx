@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import KeywordImportDropzone from '@/components/features/keywords/KeywordImportDropzone';
 import { useKeywordImport, useKeywordImportPreview } from '@/hooks/useKeywords';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { Button } from '@/components/ui/button';
 import { AlertCircle, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -47,34 +49,35 @@ export default function KeywordImportPage() {
 
   if (importResult) {
     return (
-      <div className="max-w-2xl mx-auto mt-12 animate-in zoom-in-95 duration-500">
-        <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-200 p-10 text-center space-y-8 relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-emerald-400 to-emerald-600"></div>
-          <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner border-4 border-white ring-4 ring-emerald-50">
-            <CheckCircle2 className="w-10 h-10" />
+      <div className="max-w-2xl mx-auto mt-10 animate-in zoom-in-95 duration-300">
+        <div className="bg-white rounded-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.03)] border border-[#E8EDF3] p-8 text-center space-y-6">
+          <div className="w-16 h-16 bg-[#ECFDF5] text-[#16A36A] rounded-full flex items-center justify-center mx-auto border border-[#A7F3D0]">
+            <CheckCircle2 className="w-8 h-8" />
           </div>
           <div>
-            <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">Import Thành Công!</h2>
-            <p className="text-slate-500 mt-3 text-lg">Hệ thống đang đẩy dữ liệu vào Background Job để AI xử lý.</p>
+            <h2 className="text-2xl font-semibold text-[#172B4D] tracking-tight">Import Thành Công!</h2>
+            <p className="text-[#667085] mt-2 text-sm">Hệ thống đang đẩy dữ liệu vào Background Job để AI xử lý.</p>
           </div>
           
-          <div className="bg-slate-50 rounded-2xl p-8 text-left grid grid-cols-3 gap-6 border border-slate-100 shadow-sm">
+          <div className="bg-[#F8FAFC] rounded-[12px] p-6 text-left grid grid-cols-3 gap-4 border border-[#E8EDF3]">
             <div className="text-center">
-              <div className="text-4xl font-black text-emerald-600">{importResult.imported}</div>
-              <div className="text-sm font-bold text-slate-500 mt-2 uppercase tracking-wide">Đã thêm mới</div>
+              <div className="text-3xl font-semibold text-[#16A36A]">{importResult.imported}</div>
+              <div className="text-xs font-medium text-[#667085] mt-1.5 uppercase tracking-wide">Đã thêm mới</div>
             </div>
-            <div className="text-center border-l border-r border-slate-200">
-              <div className="text-4xl font-black text-orange-500">{importResult.skipped}</div>
-              <div className="text-sm font-bold text-slate-500 mt-2 uppercase tracking-wide">Bỏ qua (Trùng)</div>
+            <div className="text-center border-l border-r border-[#E8EDF3]">
+              <div className="text-3xl font-semibold text-[#E9A23B]">{importResult.skipped}</div>
+              <div className="text-xs font-medium text-[#667085] mt-1.5 uppercase tracking-wide">Bỏ qua (Trùng)</div>
             </div>
             <div className="text-center">
-              <div className="text-4xl font-black text-red-500">{importResult.errors.length}</div>
-              <div className="text-sm font-bold text-slate-500 mt-2 uppercase tracking-wide">Lỗi</div>
+              <div className="text-3xl font-semibold text-[#E35D5B]">{importResult.errors.length}</div>
+              <div className="text-xs font-medium text-[#667085] mt-1.5 uppercase tracking-wide">Lỗi</div>
             </div>
           </div>
 
-          <Link href="/keywords" className="inline-block mt-4 px-8 py-3.5 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all active:scale-95 shadow-md">
-            Quay lại quản lý từ khoá
+          <Link href="/keywords" className="inline-block">
+            <Button size="lg">
+              Quay lại quản lý từ khoá
+            </Button>
           </Link>
         </div>
       </div>
@@ -82,98 +85,102 @@ export default function KeywordImportPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-center gap-5">
-        <Link href="/keywords" className="p-3 border border-slate-200 rounded-xl hover:bg-slate-50 text-slate-600 bg-white shadow-sm transition-all active:scale-95">
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Import Từ Khoá (Excel)</h1>
-          <p className="text-slate-500 mt-1 font-medium">Đẩy hàng loạt từ khoá vào Pipeline tự động SEO</p>
-        </div>
-      </div>
+    <div className="max-w-5xl mx-auto space-y-6">
+      <PageHeader
+        title="Import Từ Khoá (Excel)"
+        description="Đẩy hàng loạt từ khoá vào Pipeline tự động SEO"
+        actions={
+          <Link href="/keywords">
+            <Button variant="outline">
+              <ArrowLeft className="w-4 h-4 mr-1.5" />
+              Quay lại danh sách
+            </Button>
+          </Link>
+        }
+      />
 
       {!parsedData.length ? (
-        <div className="bg-white p-10 rounded-3xl shadow-sm border border-slate-200">
+        <div className="bg-white p-6 sm:p-8 rounded-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.03)] border border-[#E8EDF3]">
           <KeywordImportDropzone onFileParsed={handleFileParsed} />
           
-          <div className="mt-10 bg-blue-50/50 border border-blue-100 rounded-2xl p-6">
-            <h3 className="font-bold text-blue-900 mb-3 flex items-center gap-2">
-              <span className="bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs">i</span>
+          <div className="mt-6 bg-[#EAF3FF]/60 border border-[#2583E9]/20 rounded-[12px] p-5">
+            <h3 className="font-semibold text-[#172B4D] mb-2.5 flex items-center gap-2 text-sm">
+              <span className="bg-[#2583E9] text-white w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-semibold">i</span>
               Hướng dẫn định dạng file
             </h3>
-            <ul className="list-disc pl-6 text-sm text-blue-800/80 space-y-2 font-medium">
-              <li>Dòng 1 luôn luôn là <strong>Header</strong> (Tên cột).</li>
-              <li>Cột A (Đầu tiên) phải chứa dữ liệu <strong>Từ khoá (Keyword)</strong>.</li>
+            <ul className="list-disc pl-6 text-xs sm:text-sm text-[#667085] space-y-1.5">
+              <li>Dòng 1 luôn luôn là <strong className="text-[#172B4D]">Header</strong> (Tên cột).</li>
+              <li>Cột A (Đầu tiên) phải chứa dữ liệu <strong className="text-[#172B4D]">Từ khoá (Keyword)</strong>.</li>
               <li>Hỗ trợ thêm các cột v2: campaign_id, search_intent, target_word_count, internal_links, featured_image_url, image_urls.</li>
             </ul>
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="p-8 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-slate-50/80">
+        <div className="bg-white rounded-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.03)] border border-[#E8EDF3] overflow-hidden">
+          <div className="p-6 border-b border-[#E8EDF3] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-[#F8FAFC]">
             <div>
-              <h2 className="text-xl font-extrabold text-slate-900">Xác nhận dữ liệu Preview</h2>
-              <p className="text-slate-500 mt-1.5 font-medium">
+              <h2 className="text-lg font-semibold text-[#172B4D]">Xác nhận dữ liệu Preview</h2>
+              <p className="text-[#667085] mt-1 text-sm">
                 {previewMutation.isPending
                   ? 'Đang kiểm tra file bằng backend...'
-                  : <>Tìm thấy <strong className="text-blue-600">{serverPreview?.valid_rows ?? parsedData.length}</strong> dòng hợp lệ.</>}
+                  : <>Tìm thấy <strong className="text-[#2583E9]">{serverPreview?.valid_rows ?? parsedData.length}</strong> dòng hợp lệ.</>}
               </p>
             </div>
-            <div className="flex gap-3 w-full sm:w-auto">
-              <button 
+            <div className="flex gap-2.5 w-full sm:w-auto">
+              <Button
+                variant="outline"
                 onClick={() => {
                   setSelectedFile(null);
                   setParsedData([]);
                 }}
-                className="flex-1 sm:flex-none px-6 py-3 bg-white border border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-slate-50 transition-all active:scale-95"
+                className="flex-1 sm:flex-none"
                 disabled={importMutation.isPending}
               >
                 Hủy & Tải file khác
-              </button>
-              <button 
+              </Button>
+              <Button
                 onClick={handleConfirm}
-                className="flex-1 sm:flex-none px-6 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2 transition-all active:scale-95 shadow-md shadow-blue-600/20"
+                className="flex-1 sm:flex-none"
                 disabled={importMutation.isPending || previewMutation.isPending || serverPreview?.quota_check.can_proceed === false}
               >
                 {importMutation.isPending ? 'Đang Import...' : 'Xác nhận đẩy vào DB'}
-              </button>
+              </Button>
             </div>
           </div>
 
           {importError && (
-            <div className="mx-8 mt-6 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 font-medium text-red-700">
-              <AlertCircle className="h-5 w-5 flex-shrink-0" />
+            <div className="mx-6 mt-5 flex items-center gap-3 rounded-[10px] border border-[#FECACA]/60 bg-[#FEF2F2] p-3.5 text-sm font-medium text-[#E35D5B]">
+              <AlertCircle className="h-4 w-4 flex-shrink-0" />
               {importError}
             </div>
           )}
 
           {serverPreview && (
-            <div className="mx-8 mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-                <div className="text-xs font-extrabold uppercase tracking-widest text-slate-400">Validation</div>
-                <div className="mt-2 text-3xl font-black text-slate-900">{serverPreview.valid_rows}/{serverPreview.total_rows}</div>
-                <div className="mt-1 text-sm font-semibold text-slate-500">{serverPreview.invalid_rows} dòng lỗi</div>
+            <div className="mx-6 mt-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="rounded-[12px] border border-[#E8EDF3] bg-[#F8FAFC] p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3]">Validation</div>
+                <div className="mt-1.5 text-2xl font-semibold text-[#172B4D]">{serverPreview.valid_rows}/{serverPreview.total_rows}</div>
+                <div className="mt-1 text-xs text-[#667085]">{serverPreview.invalid_rows} dòng lỗi</div>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-                <div className="text-xs font-extrabold uppercase tracking-widest text-slate-400">Estimated cost</div>
-                <div className="mt-2 text-3xl font-black text-slate-900">${serverPreview.estimated_cost.total_estimated_usd.toFixed(4)}</div>
-                <div className="mt-1 text-sm font-semibold text-slate-500">{serverPreview.estimated_cost.serper_calls} Serper calls</div>
+              <div className="rounded-[12px] border border-[#E8EDF3] bg-[#F8FAFC] p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3]">Estimated cost</div>
+                <div className="mt-1.5 text-2xl font-semibold text-[#172B4D]">${serverPreview.estimated_cost.total_estimated_usd.toFixed(4)}</div>
+                <div className="mt-1 text-xs text-[#667085]">{serverPreview.estimated_cost.serper_calls} Serper calls</div>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-                <div className="text-xs font-extrabold uppercase tracking-widest text-slate-400">Quota</div>
-                <div className="mt-2 text-3xl font-black text-slate-900">
+              <div className="rounded-[12px] border border-[#E8EDF3] bg-[#F8FAFC] p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3]">Quota</div>
+                <div className="mt-1.5 text-2xl font-semibold text-[#172B4D]">
                   {serverPreview.quota_check.articles_remaining ?? '∞'}
                 </div>
-                <div className="mt-1 text-sm font-semibold text-slate-500">bài còn lại tháng này</div>
+                <div className="mt-1 text-xs text-[#667085]">bài còn lại tháng này</div>
               </div>
             </div>
           )}
 
           {serverPreview && (serverPreview.errors.length > 0 || serverPreview.warnings.length > 0) && (
-            <div className="mx-8 mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5">
-              <div className="font-extrabold text-amber-900">Import report</div>
-              <div className="mt-3 space-y-2 text-sm font-medium text-amber-800">
+            <div className="mx-6 mt-5 rounded-[12px] border border-[#FDE68A] bg-[#FEF6E7] p-4">
+              <div className="font-semibold text-[#172B4D] text-sm">Import report</div>
+              <div className="mt-2 space-y-1.5 text-xs font-medium text-[#B45309]">
                 {[...serverPreview.errors, ...serverPreview.warnings].slice(0, 8).map((item, index) => (
                   <div key={index}>Row {item.row}: {item.message}</div>
                 ))}
@@ -181,19 +188,19 @@ export default function KeywordImportPage() {
             </div>
           )}
           
-          <div className="w-full overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-white">
+          <div className="w-full overflow-x-auto mt-5">
+            <table className="min-w-full divide-y divide-[#E8EDF3]">
+              <thead className="bg-[#F8FAFC]">
                 <tr>
-                  <th className="px-8 py-4 text-left text-xs font-extrabold text-slate-400 uppercase tracking-widest w-24 whitespace-nowrap">STT</th>
-                  <th className="px-8 py-4 text-left text-xs font-extrabold text-slate-400 uppercase tracking-widest">Từ khoá nhận diện</th>
+                  <th className="px-6 py-3.5 text-left text-xs font-semibold text-[#667085] uppercase tracking-wider w-24 whitespace-nowrap">STT</th>
+                  <th className="px-6 py-3.5 text-left text-xs font-semibold text-[#667085] uppercase tracking-wider">Từ khoá nhận diện</th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-slate-100">
+              <tbody className="bg-white divide-y divide-[#E8EDF3]">
                 {(serverPreview?.sample_rows ?? parsedData).slice(0, 5).map((row, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-8 py-5 text-sm font-bold text-slate-400 whitespace-nowrap">{idx + 1}</td>
-                    <td className="px-8 py-5 text-base font-bold text-slate-900">{row.keyword}</td>
+                  <tr key={idx} className="hover:bg-[#F8FAFC] transition-colors">
+                    <td className="px-6 py-4 text-sm font-medium text-[#98A2B3] whitespace-nowrap">{idx + 1}</td>
+                    <td className="px-6 py-4 text-sm font-semibold text-[#172B4D]">{row.keyword}</td>
                   </tr>
                 ))}
               </tbody>
@@ -201,7 +208,7 @@ export default function KeywordImportPage() {
           </div>
           
           {parsedData.length > 5 && (
-            <div className="p-5 text-center text-sm font-bold text-slate-500 border-t border-slate-200 bg-slate-50/50">
+            <div className="p-4 text-center text-xs font-medium text-[#667085] border-t border-[#E8EDF3] bg-[#F8FAFC]">
               ...và {parsedData.length - 5} từ khoá khác đang ẩn
             </div>
           )}

@@ -102,14 +102,14 @@ export function QuickPromptPills({
               type="button"
               onClick={() => onSelectPrompt(item.prompt)}
               className={cn(
-                'group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-background/80 px-2.5 py-1 text-xs font-medium text-foreground transition-all duration-150 shadow-2xs hover:border-primary/60 hover:bg-primary/5 hover:text-primary active:scale-95',
-                compact && 'px-2 py-0.5 text-[11px]'
+                'group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#E8EDF3] bg-white px-2.5 py-1 text-xs font-medium text-[#172B4D] transition-all duration-150 hover:border-[#2583E9]/40 hover:bg-[#EAF3FF] hover:text-[#2583E9] active:scale-95 cursor-pointer',
+                compact && 'px-2.5 py-0.5 text-[11px]'
               )}
             >
-              <Icon className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-primary" />
+              <Icon className="h-3.5 w-3.5 text-[#667085] transition-colors group-hover:text-[#2583E9]" />
               <span>{item.title}</span>
               {item.badge && !compact && (
-                <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary">
+                <span className="rounded-full bg-[#F8FAFC] px-1.5 py-0.2 text-[10px] text-[#667085] group-hover:bg-white group-hover:text-[#2583E9]">
                   {item.badge}
                 </span>
               )}

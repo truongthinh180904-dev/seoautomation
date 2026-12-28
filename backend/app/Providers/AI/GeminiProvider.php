@@ -8,6 +8,7 @@ use App\Enums\AIProvider;
 use App\Exceptions\AI\ProviderException;
 use App\Exceptions\AI\RateLimitException;
 use App\Providers\AI\Contracts\AIProviderInterface;
+use App\Services\AI\WorkspaceAIConfigService;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -16,9 +17,12 @@ class GeminiProvider implements AIProviderInterface
     public function complete(AIRequestDTO $request): AIResponseDTO
     {
         $startTime = microtime(true);
-        $contentModel = config('ai.providers.gemini.content_model', 'gemini-3.1-pro-preview');
+        $contentModel = config('ai.providers.gemini.content_model', 'gemini-2.5-flash');
         $defaultModel = config('ai.providers.gemini.default_model', 'gemini-2.5-flash');
         $modelMap = [
+            'gpt-4.1' => $contentModel,
+            'gpt-4.1-mini' => $defaultModel,
+            'gpt-4.1-nano' => $defaultModel,
             'gpt-4o' => $contentModel,
             'gpt-4' => $contentModel,
             'gpt-4o-mini' => $defaultModel,
@@ -37,7 +41,12 @@ class GeminiProvider implements AIProviderInterface
             $model = $rawModel;
         }
 
-        $apiKey = config('ai.providers.gemini.api_key');
+        $apiKey = $request->workspaceId
+            ? app(WorkspaceAIConfigService::class)->resolveApiKey('gemini', $request->workspaceId)
+            : (string) config('ai.providers.gemini.api_key');
+        if ($apiKey === '') {
+            $apiKey = (string) config('ai.providers.gemini.api_key');
+        }
 
         try {
             $response = $this->sendGenerateRequest($model, $request, $apiKey);

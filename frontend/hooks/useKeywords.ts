@@ -1,14 +1,55 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import apiClient, { postForm } from '@/lib/api/client';
 
-export function useKeywords(page = 1, search = '', campaignId?: number) {
+export interface KeywordFilterOptions {
+  page?: number;
+  per_page?: number;
+  search?: string;
+  campaign_id?: number;
+  topic_cluster_id?: number;
+  search_intent?: string;
+  status?: string;
+}
+
+export function useKeywords(
+  filterOrPage: KeywordFilterOptions | number = 1,
+  legacySearch = '',
+  legacyCampaignId?: number
+) {
+  const params: KeywordFilterOptions =
+    typeof filterOrPage === 'number'
+      ? { page: filterOrPage, search: legacySearch, campaign_id: legacyCampaignId }
+      : filterOrPage;
+
   return useQuery({
-    queryKey: ['keywords', page, search, campaignId],
+    queryKey: ['keywords', params],
     queryFn: async () => {
-      const { data } = await apiClient.get('/keywords', { params: { page, search, campaign_id: campaignId } });
+      const { data } = await apiClient.get('/keywords', { params });
       return data;
     },
     refetchInterval: 10000,
+  });
+}
+
+export function useKeywordStats() {
+  return useQuery({
+    queryKey: ['keywords', 'stats'],
+    queryFn: async () => {
+      const { data } = await apiClient.get<{
+        success: boolean;
+        data: {
+          total: number;
+          in_campaigns: number;
+          in_clusters: number;
+          scheduled: number;
+          completed: number;
+          processing: number;
+          avg_volume: number;
+        };
+      }>('/keywords/stats');
+      return data.data;
+    },
+    refetchInterval: 15000,
   });
 }
 
@@ -78,6 +119,27 @@ export function useKeywordActions() {
     }
   });
 
+  const bulkAssign = useMutation({
+    mutationFn: async (payload: {
+      ids: number[];
+      campaign_id?: number | null;
+      topic_cluster_id?: number | null;
+      status?: string;
+      scheduled_at?: string | null;
+      distribute_schedule?: boolean;
+      articles_per_day?: number;
+      start_date?: string;
+    }) => {
+      const response = await apiClient.post('/keywords/bulk-assign', payload);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['keywords'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['topic-clusters'] });
+    },
+  });
+
   const updateKeyword = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: Partial<Keyword> }) => {
       await apiClient.put(`/keywords/${id}`, data);
@@ -88,5 +150,5 @@ export function useKeywordActions() {
     }
   });
 
-  return { createKeyword, bulkDelete, updateKeyword };
+  return { createKeyword, bulkDelete, bulkAssign, updateKeyword };
 }

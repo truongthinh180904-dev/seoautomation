@@ -101,29 +101,29 @@ export function ChatApprovalCard({
   return (
     <div
       className={cn(
-        'relative my-3 overflow-hidden rounded-xl border border-amber-300/80 bg-amber-50/60 p-4 shadow-xs transition-all dark:border-amber-900/60 dark:bg-amber-950/30',
+        'relative my-3 overflow-hidden rounded-[14px] border border-[#E9A23B]/35 bg-[#FEF6E7] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-all',
         action.status === 'approved' &&
-          'border-emerald-300/80 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/30',
+          'border-[#16A36A]/30 bg-[#ECFDF5]',
         action.status === 'rejected' &&
-          'border-slate-300/80 bg-slate-50/60 opacity-80 dark:border-slate-800 dark:bg-slate-900/40',
+          'border-[#E8EDF3] bg-[#F8FAFC] opacity-85',
         action.status === 'expired' &&
-          'border-rose-300/80 bg-rose-50/50 opacity-75 dark:border-rose-900/60 dark:bg-rose-950/30',
+          'border-[#E35D5B]/30 bg-[#FEF2F2] opacity-80',
         className
       )}
     >
       {/* Header bar */}
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <div
             className={cn(
-              'flex h-8 w-8 items-center justify-center rounded-lg shadow-2xs',
+              'flex h-8 w-8 items-center justify-center rounded-[9px]',
               action.status === 'approved'
-                ? 'bg-emerald-600 text-white'
+                ? 'bg-[#16A36A] text-white'
                 : action.status === 'rejected'
-                  ? 'bg-slate-600 text-white'
+                  ? 'bg-[#667085] text-white'
                   : action.status === 'expired'
-                    ? 'bg-rose-600 text-white'
-                    : 'bg-amber-600 text-white'
+                    ? 'bg-[#E35D5B] text-white'
+                    : 'bg-[#E9A23B] text-white'
             )}
           >
             {action.status === 'approved' ? (
@@ -137,10 +137,10 @@ export function ChatApprovalCard({
             )}
           </div>
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
               Cổng Xác Nhận Hành Động
             </h4>
-            <h3 className="text-sm font-semibold text-foreground">
+            <h3 className="text-sm font-semibold text-[#172B4D]">
               {getActionTitle(action.actionName)}
             </h3>
           </div>
@@ -151,7 +151,7 @@ export function ChatApprovalCard({
           {action.status === 'pending' && (
             <Badge
               variant="outline"
-              className="border-amber-400 bg-amber-100/80 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 text-[11px]"
+              className="border-[#E9A23B]/35 bg-white text-[#E9A23B] text-[11px]"
             >
               Chờ phê duyệt
             </Badge>
@@ -159,7 +159,7 @@ export function ChatApprovalCard({
           {action.status === 'approved' && (
             <Badge
               variant="outline"
-              className="border-emerald-400 bg-emerald-100/80 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200 text-[11px]"
+              className="border-[#16A36A]/30 bg-white text-[#16A36A] text-[11px]"
             >
               Đã phê duyệt
             </Badge>
@@ -167,7 +167,7 @@ export function ChatApprovalCard({
           {action.status === 'rejected' && (
             <Badge
               variant="outline"
-              className="border-slate-300 bg-slate-200/80 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 text-[11px]"
+              className="border-[#E8EDF3] bg-white text-[#667085] text-[11px]"
             >
               Đã hủy bỏ
             </Badge>
@@ -175,7 +175,7 @@ export function ChatApprovalCard({
           {action.status === 'expired' && (
             <Badge
               variant="outline"
-              className="border-rose-300 bg-rose-100/80 text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[11px]"
+              className="border-[#E35D5B]/30 bg-white text-[#E35D5B] text-[11px]"
             >
               Đã quá hạn
             </Badge>
@@ -184,47 +184,47 @@ export function ChatApprovalCard({
       </div>
 
       {/* Details Box */}
-      <div className="mt-3.5 space-y-2 rounded-lg border border-border/70 bg-background/80 p-3 text-xs shadow-2xs">
+      <div className="mt-3.5 space-y-2 rounded-[10px] border border-[#E8EDF3] bg-white p-3 text-xs">
         {/* Target Article */}
         {action.targetArticleTitle && (
-          <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2">
-            <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
-              <FileText className="h-3.5 w-3.5 text-blue-600" />
+          <div className="flex items-center justify-between gap-2 border-b border-[#E8EDF3] pb-2">
+            <span className="flex items-center gap-1.5 text-[#667085] font-medium">
+              <FileText className="h-3.5 w-3.5 text-[#2583E9]" />
               <span>Bài viết:</span>
             </span>
-            <span className="font-semibold text-foreground truncate max-w-[260px] text-right">
+            <span className="font-semibold text-[#172B4D] truncate max-w-[260px] text-right">
               {action.targetArticleTitle}
             </span>
           </div>
         )}
 
         {/* Target Website */}
-        <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2">
-          <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
-            <Globe className="h-3.5 w-3.5 text-indigo-600" />
+        <div className="flex items-center justify-between gap-2 border-b border-[#E8EDF3] pb-2">
+          <span className="flex items-center gap-1.5 text-[#667085] font-medium">
+            <Globe className="h-3.5 w-3.5 text-[#3895E8]" />
             <span>Website đích:</span>
           </span>
-          <span className="font-semibold text-foreground truncate max-w-[260px] text-right flex items-center gap-1">
+          <span className="font-semibold text-[#172B4D] truncate max-w-[260px] text-right flex items-center gap-1">
             {action.targetWebsite || 'Website mặc định'}
             {action.targetWebsiteUrl && (
-              <ExternalLink className="h-3 w-3 text-muted-foreground" />
+              <ExternalLink className="h-3 w-3 text-[#98A2B3]" />
             )}
           </span>
         </div>
 
         {/* Estimated Credits */}
-        <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2">
-          <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
-            <Coins className="h-3.5 w-3.5 text-amber-600" />
+        <div className="flex items-center justify-between gap-2 border-b border-[#E8EDF3] pb-2">
+          <span className="flex items-center gap-1.5 text-[#667085] font-medium">
+            <Coins className="h-3.5 w-3.5 text-[#E9A23B]" />
             <span>Chi phí dự kiến:</span>
           </span>
-          <span className="font-bold text-foreground">
+          <span className="font-semibold text-[#172B4D]">
             {action.estimatedCredits > 0 ? (
-              <span className="text-amber-700 dark:text-amber-400">
+              <span className="text-[#E9A23B]">
                 {action.estimatedCredits} Credits
               </span>
             ) : (
-              <span className="text-emerald-700 dark:text-emerald-400">
+              <span className="text-[#16A36A]">
                 0 Credits (Miễn phí)
               </span>
             )}
@@ -232,7 +232,7 @@ export function ChatApprovalCard({
         </div>
 
         {/* Expiry notice */}
-        <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-[#667085]">
           <span className="flex items-center gap-1.5">
             <Clock className="h-3 w-3" />
             <span>Thời gian hiệu lực:</span>
@@ -253,7 +253,7 @@ export function ChatApprovalCard({
             size="sm"
             onClick={handleApprove}
             disabled={isSubmitting}
-            className="flex-1 gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs h-8 text-xs font-semibold"
+            className="flex-1 gap-1.5 bg-[#16A36A] text-white hover:bg-[#138A59] rounded-[9px] h-8 text-xs font-medium"
           >
             {isApproving ? (
               <>
@@ -274,7 +274,7 @@ export function ChatApprovalCard({
             variant="outline"
             onClick={handleReject}
             disabled={isSubmitting}
-            className="flex-1 gap-1.5 border-border bg-background text-muted-foreground hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 shadow-2xs h-8 text-xs font-medium"
+            className="flex-1 gap-1.5 border-[#E8EDF3] bg-white text-[#667085] hover:bg-[#FEF2F2] hover:text-[#E35D5B] hover:border-[#E35D5B]/30 rounded-[9px] h-8 text-xs font-medium"
           >
             {isRejecting ? (
               <>
@@ -293,7 +293,7 @@ export function ChatApprovalCard({
 
       {/* Reviewed / Handled notice */}
       {!isPending && (
-        <div className="mt-2.5 text-center text-[11px] text-muted-foreground italic">
+        <div className="mt-2.5 text-center text-[11px] text-[#667085] italic">
           {action.status === 'approved' &&
             'Hành động đã được xác nhận thực hiện thành công.'}
           {action.status === 'rejected' &&

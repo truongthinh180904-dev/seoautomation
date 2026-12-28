@@ -10,24 +10,21 @@ use App\Services\AI\TokenUsageService;
 use App\Services\Cost\CostTrackingService;
 use App\Services\Notifications\NotificationService;
 use Illuminate\Support\ServiceProvider;
+use OpenAI\Client as OpenAIClient;
 
 class AIServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->app->singleton(AIProviderService::class, function ($app) {
-            $providers = [];
-
-            if (config('openai.api_key') || config('ai.providers.openai.api_key')) {
-                $providers[] = $app->make(OpenAIProvider::class);
-            }
+            $openAiClient = config('openai.api_key') ? $app->make(OpenAIClient::class) : null;
+            $providers = [
+                new OpenAIProvider($openAiClient),
+                $app->make(GeminiProvider::class),
+            ];
 
             if (config('ai.providers.anthropic.api_key')) {
                 $providers[] = $app->make(AnthropicProvider::class);
-            }
-
-            if (config('ai.providers.gemini.api_key')) {
-                $providers[] = $app->make(GeminiProvider::class);
             }
 
             return new AIProviderService(

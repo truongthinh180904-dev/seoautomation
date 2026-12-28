@@ -231,3 +231,103 @@ export function useValidateTabooWords() {
     },
   });
 }
+
+export interface StyleBlueprint {
+  style_name?: string;
+  voice_and_tone?: string;
+  pronoun_usage?: string;
+  opening_hook_style?: string;
+  paragraph_rhythm?: string;
+  heading_style?: string;
+  formatting_patterns?: string[];
+  closing_cta_style?: string;
+  do_rules?: string[];
+  dont_rules?: string[];
+  source_urls?: string[];
+  extracted_at?: string;
+}
+
+export interface WebsiteScanPayload {
+  website_url: string;
+  brand_name?: string;
+  main_products_services?: string;
+  industry_hint?: string;
+  content_goal?: string;
+  target_audience?: string;
+  save_profile?: boolean;
+  website_id?: number;
+}
+
+export interface WebsiteScanResult {
+  profile_draft: Record<string, unknown> & {
+    brand_name?: string;
+    tagline?: string;
+    tone_of_voice?: string;
+    industry_key?: string;
+    unique_selling_points?: string[];
+    product_catalog?: Array<string | ProductCatalogItem>;
+    business_profile?: Record<string, unknown>;
+    brand_orientation?: Record<string, unknown>;
+  };
+  scanned_pages: Array<{ url: string; title: string; word_count: number }>;
+  internal_urls: string[];
+  website: { id: number; name: string; domain: string; url: string } | null;
+  brand_knowledge: BrandKnowledgeBase | null;
+}
+
+export interface StyleExtractResult {
+  style_blueprint: StyleBlueprint;
+  samples_analyzed: Array<{
+    url: string;
+    title: string;
+    avg_paragraph_words: number;
+    heading_count: number;
+    has_tables: boolean;
+    has_lists: boolean;
+    has_callouts: boolean;
+  }>;
+  brand_knowledge: BrandKnowledgeBase | null;
+}
+
+export function useScanWebsiteBrand() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: WebsiteScanPayload): Promise<WebsiteScanResult> => {
+      const response = await apiClient.post<{ success: boolean; data: WebsiteScanResult }>(
+        '/brand-knowledge/scan-website',
+        payload
+      );
+      return response.data.data;
+    },
+    onSuccess: (data) => {
+      if (data.brand_knowledge) {
+        queryClient.invalidateQueries({ queryKey: ['brand-knowledge'] });
+        queryClient.invalidateQueries({ queryKey: ['websites'] });
+      }
+    },
+  });
+}
+
+export function useExtractStyleBlueprint() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: {
+      urls: string[];
+      brand_knowledge_id?: number;
+      style_name?: string;
+    }): Promise<StyleExtractResult> => {
+      const response = await apiClient.post<{ success: boolean; data: StyleExtractResult }>(
+        '/brand-knowledge/extract-style',
+        payload
+      );
+      return response.data.data;
+    },
+    onSuccess: (data) => {
+      if (data.brand_knowledge) {
+        queryClient.invalidateQueries({ queryKey: ['brand-knowledge'] });
+      }
+    },
+  });
+}

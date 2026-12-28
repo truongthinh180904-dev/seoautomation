@@ -5,13 +5,13 @@ import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer, BarChart, Ba
 import { useAnalyticsSummary, useFailingAgents } from '@/hooks/useAnalytics';
 
 const STATUS_COLORS: Record<string, string> = {
-  draft:      '#94a3b8',
-  review:     '#3b82f6',
-  approved:   '#10b981',
-  publishing: '#a855f7',
-  published:  '#22c55e',
-  rejected:   '#f97316',
-  failed:     '#ef4444',
+  draft:      '#98A2B3',
+  review:     '#2583E9',
+  approved:   '#16A36A',
+  publishing: '#3895E8',
+  published:  '#15803D',
+  rejected:   '#E9A23B',
+  failed:     '#E35D5B',
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -44,10 +44,10 @@ export default function PublishingStats({ days }: PublishingStatsProps) {
   }));
 
   const kpiCards = [
-    { label: 'Tổng bài viết', value: summary.data?.total ?? '--', color: 'bg-blue-50 text-blue-700' },
-    { label: 'Điểm SEO TB', value: summary.data?.avg_seo ? `${summary.data.avg_seo}` : '--', color: 'bg-emerald-50 text-emerald-700' },
-    { label: 'Số từ TB', value: summary.data?.avg_words ? `${(summary.data.avg_words).toLocaleString()}` : '--', color: 'bg-purple-50 text-purple-700' },
-    { label: 'Chi phí AI', value: summary.data?.total_cost ? `$${summary.data.total_cost}` : '$0', color: 'bg-amber-50 text-amber-700' },
+    { label: 'Tổng bài viết', value: summary.data?.total ?? '--', accent: 'text-[#2583E9]', badgeBg: 'bg-[#EAF3FF]' },
+    { label: 'Điểm SEO TB', value: summary.data?.avg_seo ? `${summary.data.avg_seo}` : '--', accent: 'text-[#16A36A]', badgeBg: 'bg-[#ECFDF5]' },
+    { label: 'Số từ TB', value: summary.data?.avg_words ? `${(summary.data.avg_words).toLocaleString()}` : '--', accent: 'text-[#3895E8]', badgeBg: 'bg-[#EAF3FF]' },
+    { label: 'Chi phí AI', value: summary.data?.total_cost ? `$${summary.data.total_cost}` : '$0', accent: 'text-[#E9A23B]', badgeBg: 'bg-[#FEF6E7]' },
   ];
 
   return (
@@ -55,20 +55,20 @@ export default function PublishingStats({ days }: PublishingStatsProps) {
       {/* KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {kpiCards.map((kpi) => (
-          <div key={kpi.label} className={`${kpi.color} rounded-2xl border p-5`} style={{ borderColor: 'rgba(0,0,0,0.06)' }}>
+          <div key={kpi.label} className="bg-white rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)] p-5">
             {summary.isLoading
-              ? <div className="h-8 bg-white/60 rounded animate-pulse mb-2 w-16" />
-              : <div className="text-3xl font-black">{kpi.value}</div>
+              ? <div className="h-8 bg-[#F1F5F9] rounded-[8px] animate-pulse mb-2 w-16" />
+              : <div className={`text-2xl font-bold tracking-tight ${kpi.accent}`}>{kpi.value}</div>
             }
-            <div className="text-xs font-bold mt-1.5 opacity-80 uppercase tracking-wide">{kpi.label}</div>
+            <div className="text-xs font-medium text-[#667085] mt-1.5">{kpi.label}</div>
           </div>
         ))}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Donut chart */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <h3 className="font-extrabold text-slate-900 mb-4">Bài viết theo trạng thái</h3>
+        <div className="bg-white rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)] p-5">
+          <h3 className="text-[15px] font-semibold text-[#172B4D] mb-4">Bài viết theo trạng thái</h3>
           {donutData.length > 0 ? (
             <ResponsiveContainer width="100%" height={240}>
               <PieChart>
@@ -82,25 +82,25 @@ export default function PublishingStats({ days }: PublishingStatsProps) {
               </PieChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-60 flex items-center justify-center text-slate-400 font-medium">Chưa có dữ liệu</div>
+            <div className="h-60 flex items-center justify-center text-[#98A2B3] text-sm font-medium">Chưa có dữ liệu</div>
           )}
         </div>
 
         {/* Failing agents */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <h3 className="font-extrabold text-slate-900 mb-4">Agent hay thất bại nhất</h3>
+        <div className="bg-white rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)] p-5">
+          <h3 className="text-[15px] font-semibold text-[#172B4D] mb-4">Agent hay thất bại nhất</h3>
           {agentData.length > 0 ? (
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={agentData} layout="vertical" margin={{ left: 16 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                <YAxis type="category" dataKey="agent" tick={{ fontSize: 11, fill: '#64748b' }} width={110} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E8EDF3" horizontal={false} />
+                <XAxis type="number" tick={{ fontSize: 11, fill: '#98A2B3' }} />
+                <YAxis type="category" dataKey="agent" tick={{ fontSize: 11, fill: '#667085' }} width={110} />
                 <Tooltip />
-                <Bar dataKey="lỗi" fill="#ef4444" radius={[0, 6, 6, 0]} />
+                <Bar dataKey="lỗi" fill="#E35D5B" radius={[0, 6, 6, 0]} />
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-60 flex items-center justify-center text-slate-400 font-medium">🎉 Không có agent lỗi!</div>
+            <div className="h-60 flex items-center justify-center text-[#98A2B3] text-sm font-medium">🎉 Không có agent lỗi!</div>
           )}
         </div>
       </div>

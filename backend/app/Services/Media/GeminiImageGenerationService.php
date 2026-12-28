@@ -5,6 +5,7 @@ namespace App\Services\Media;
 use App\Jobs\Media\DownloadImageJob;
 use App\Models\Article;
 use App\Models\MediaAsset;
+use App\Services\AI\WorkspaceAIConfigService;
 use App\Services\Billing\CreditLedgerService;
 use App\Services\Cost\CostTrackingService;
 use Illuminate\Support\Facades\Http;
@@ -70,7 +71,7 @@ class GeminiImageGenerationService
         $query = $this->stockQuery($article);
         $created = 0;
 
-        foreach ($this->stockSearch->search($query, $missing) as $image) {
+        foreach ($this->stockSearch->search($query, $missing, $article->workspace_id) as $image) {
             $asset = MediaAsset::firstOrCreate(
                 [
                     'tenant_id' => $article->tenant_id,
@@ -96,6 +97,12 @@ class GeminiImageGenerationService
 
             if ($asset->wasRecentlyCreated) {
                 DownloadImageJob::dispatch($asset->id)->onQueue('imports');
+                $this->attachImageToArticleHtml(
+                    $article,
+                    (string) $image['url'],
+                    (string) ($image['alt'] ?: ($article->focus_keyword ?: $article->title)),
+                    (string) ($image['caption'] ?? ($article->focus_keyword ?: $article->title))
+                );
                 $created++;
             }
         }
@@ -117,9 +124,14 @@ class GeminiImageGenerationService
         }
 
         $model = config('ai.image_generation.model', 'imagen-4.0-generate-001');
+        $usedProvider = 'gemini';
+        $usedModel = $model;
+        $base64 = null;
+
+        // 1. Try configured Gemini Imagen (:predict)
         $response = Http::withOptions([
             'verify' => (bool) config('ai.http.verify_ssl', true),
-        ])->timeout(180)
+        ])->timeout(120)
             ->withHeaders([
                 'x-goog-api-key' => $apiKey,
                 'Content-Type' => 'application/json',
@@ -134,14 +146,74 @@ class GeminiImageGenerationService
                 ]),
             ]);
 
-        if (! $response->successful()) {
-            throw new RuntimeException('Gemini image generation failed: '.$response->body());
+        if ($response->successful()) {
+            $base64 = $this->extractImageBytes($response->json());
         }
 
-        $base64 = $this->extractImageBytes($response->json());
+        // 2. Fallback to Gemini native image generation (:generateContent)
         if (! $base64) {
-            throw new RuntimeException('Gemini image generation response did not include image bytes.');
+            foreach (['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'] as $geminiImgModel) {
+                $genRes = Http::withOptions([
+                    'verify' => (bool) config('ai.http.verify_ssl', true),
+                ])->timeout(120)
+                    ->post("https://generativelanguage.googleapis.com/v1beta/models/{$geminiImgModel}:generateContent?key={$apiKey}", [
+                        'contents' => [
+                            ['parts' => [['text' => $prompt]]],
+                        ],
+                        'generationConfig' => [
+                            'responseModalities' => ['IMAGE'],
+                        ],
+                    ]);
+
+                if ($genRes->successful()) {
+                    $base64 = $this->extractImageBytes($genRes->json());
+                    if ($base64) {
+                        $usedProvider = 'gemini';
+                        $usedModel = $geminiImgModel;
+                        break;
+                    }
+                }
+            }
         }
+
+        // 3. Fallback to OpenAI Images API (gpt-image-1 / dall-e-3) if OpenAI key is configured
+        if (! $base64) {
+            $openAiKey = app(WorkspaceAIConfigService::class)->resolveApiKey('openai', $article->workspace_id);
+            if ($openAiKey !== '') {
+                foreach (['gpt-image-1', 'dall-e-3'] as $openAiImgModel) {
+                    $payload = [
+                        'model' => $openAiImgModel,
+                        'prompt' => Str::limit($prompt, 950, ''),
+                        'n' => 1,
+                        'size' => $openAiImgModel === 'gpt-image-1' ? '1536x1024' : '1792x1024',
+                    ];
+                    if ($openAiImgModel === 'dall-e-3') {
+                        $payload['response_format'] = 'b64_json';
+                    }
+
+                    $oaiRes = Http::withOptions([
+                        'verify' => (bool) config('ai.http.verify_ssl', true),
+                    ])->withToken($openAiKey)->timeout(120)
+                        ->post('https://api.openai.com/v1/images/generations', $payload);
+
+                    if ($oaiRes->successful()) {
+                        $b64 = data_get($oaiRes->json(), 'data.0.b64_json');
+                        if (is_string($b64) && $b64 !== '') {
+                            $base64 = $b64;
+                            $usedProvider = 'openai';
+                            $usedModel = $openAiImgModel;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (! $base64) {
+            throw new RuntimeException('Image generation failed across Gemini & OpenAI fallbacks: '.$response->body());
+        }
+
+        $model = $usedModel;
 
         $bytes = base64_decode($base64, true);
         if ($bytes === false) {
@@ -161,6 +233,11 @@ class GeminiImageGenerationService
             $image['extension']
         );
         Storage::put($path, $image['contents']);
+        Storage::disk('public')->put($path, $image['contents']);
+        $publicUrl = rtrim((string) config('app.url', 'http://127.0.0.1:8000'), '/').'/storage/'.$path;
+
+        $altText = $plannedItem['alt_text'] ?? ($article->focus_keyword ?: $article->title);
+        $captionText = $plannedItem['caption'] ?? $this->captionFromPrompt($prompt);
 
         MediaAsset::create([
             'tenant_id' => $article->tenant_id,
@@ -168,16 +245,17 @@ class GeminiImageGenerationService
             'campaign_id' => $article->campaign_id,
             'article_id' => $article->id,
             'source_type' => 'ai_generated',
+            'source_url' => $publicUrl,
             'local_path' => $path,
-            'alt_text' => $plannedItem['alt_text'] ?? ($article->focus_keyword ?: $article->title),
-            'caption' => $plannedItem['caption'] ?? $this->captionFromPrompt($prompt),
+            'alt_text' => $altText,
+            'caption' => $captionText,
             'description' => $prompt,
             'status' => 'downloaded',
             'metadata' => [
                 'role' => 'inline',
                 'keyword' => $article->focus_keyword,
-                'provider' => 'gemini',
-                'model' => config('ai.image_generation.model'),
+                'provider' => $usedProvider,
+                'model' => $usedModel,
                 'prompt' => $prompt,
                 'seo_filename' => $plannedItem['seo_filename'] ?? basename($path),
                 'image_title' => $plannedItem['image_title'] ?? ($article->focus_keyword ?: $article->title),
@@ -191,6 +269,9 @@ class GeminiImageGenerationService
                 'optimized' => $image['optimized'],
             ],
         ]);
+
+        // Attach featured image & inject inline <figure> into article HTML for immediate preview
+        $this->attachImageToArticleHtml($article, $publicUrl, (string) $altText, (string) $captionText, $plannedItem['target_h2_index'] ?? null);
 
         $imageCredits = (int) config('ai_costs.credits.image_generation', 5);
 
@@ -221,6 +302,42 @@ class GeminiImageGenerationService
         }
 
         return 1;
+    }
+
+    protected function attachImageToArticleHtml(
+        Article $article,
+        string $imageUrl,
+        string $alt,
+        string $caption,
+        ?int $targetH2Index = null
+    ): void {
+        $article->refresh();
+        $updates = [];
+
+        if (empty($article->featured_image_url)) {
+            $updates['featured_image_url'] = $imageUrl;
+        }
+
+        $content = (string) $article->content;
+        if ($content !== '' && ! str_contains($content, $imageUrl)) {
+            $safeUrl = e($imageUrl);
+            $safeAlt = e($alt);
+            $safeCaption = e($caption);
+            $figure = "\n<figure class=\"wp-block-image size-large\"><img src=\"{$safeUrl}\" alt=\"{$safeAlt}\" loading=\"lazy\" /><figcaption>{$safeCaption}</figcaption></figure>\n";
+
+            if (preg_match_all('/<\/h2>/i', $content, $matches, PREG_OFFSET_CAPTURE)) {
+                $existingImgs = substr_count($content, '<img');
+                $idx = $targetH2Index !== null ? min($targetH2Index, count($matches[0]) - 1) : min($existingImgs, count($matches[0]) - 1);
+                $pos = $matches[0][$idx][1] + strlen($matches[0][$idx][0]);
+                $updates['content'] = substr($content, 0, $pos).$figure.substr($content, $pos);
+            } else {
+                $updates['content'] = $figure.$content;
+            }
+        }
+
+        if (! empty($updates)) {
+            $article->forceFill($updates)->save();
+        }
     }
 
     protected function targetImageCount(Article $article): int
@@ -259,9 +376,13 @@ class GeminiImageGenerationService
     {
         $plan = $article->media_plan ?? [];
         $keywordMeta = $article->keyword?->meta ?? [];
-        $strategy = (string) ($plan['image_source'] ?? $keywordMeta['image_source'] ?? config('ai.image_generation.source_strategy', 'hybrid'));
+        $explicit = $plan['image_source'] ?? $plan['image_source_strategy'] ?? $keywordMeta['image_source'] ?? null;
 
-        return in_array($strategy, ['stock', 'ai', 'hybrid'], true) ? $strategy : 'hybrid';
+        if (is_string($explicit) && in_array($explicit, ['stock', 'ai', 'hybrid'], true)) {
+            return $explicit;
+        }
+
+        return app(WorkspaceAIConfigService::class)->resolveImageSourceStrategy($article->workspace_id);
     }
 
     protected function stockQuery(Article $article): string
@@ -336,10 +457,27 @@ class GeminiImageGenerationService
 
     protected function extractImageBytes(array $payload): ?string
     {
-        return data_get($payload, 'predictions.0.bytesBase64Encoded')
+        $direct = data_get($payload, 'predictions.0.bytesBase64Encoded')
             ?: data_get($payload, 'predictions.0.image.bytesBase64Encoded')
             ?: data_get($payload, 'predictions.0.image.imageBytes')
             ?: data_get($payload, 'generatedImages.0.image.imageBytes');
+
+        if (is_string($direct) && $direct !== '') {
+            return $direct;
+        }
+
+        // Gemini native image generation (:generateContent -> inlineData.data)
+        $parts = data_get($payload, 'candidates.0.content.parts', []);
+        if (is_array($parts)) {
+            foreach ($parts as $part) {
+                $inline = data_get($part, 'inlineData.data') ?: data_get($part, 'inline_data.data');
+                if (is_string($inline) && $inline !== '') {
+                    return $inline;
+                }
+            }
+        }
+
+        return null;
     }
 
     protected function captionFromPrompt(string $prompt): string

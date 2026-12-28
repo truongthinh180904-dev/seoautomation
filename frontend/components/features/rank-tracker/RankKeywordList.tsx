@@ -90,20 +90,20 @@ export default function RankKeywordList({
   const renderDelta = (delta: number | null) => {
     if (delta === null || delta === 0) {
       return (
-        <span className="flex items-center text-slate-400 font-medium text-xs whitespace-nowrap">
+        <span className="flex items-center text-[#98A2B3] font-medium text-xs whitespace-nowrap">
           <Minus className="w-3.5 h-3.5 mr-0.5" /> 0
         </span>
       );
     }
     if (delta > 0) {
       return (
-        <span className="flex items-center text-emerald-600 font-bold text-xs whitespace-nowrap">
+        <span className="flex items-center text-[#16A36A] font-semibold text-xs whitespace-nowrap">
           <TrendingUp className="w-3.5 h-3.5 mr-0.5" /> +{delta}
         </span>
       );
     }
     return (
-      <span className="flex items-center text-rose-600 font-bold text-xs whitespace-nowrap">
+      <span className="flex items-center text-[#E35D5B] font-semibold text-xs whitespace-nowrap">
         <TrendingDown className="w-3.5 h-3.5 mr-0.5" /> {delta}
       </span>
     );
@@ -112,9 +112,9 @@ export default function RankKeywordList({
   return (
     <div className="space-y-4">
       {/* Search & Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#98A2B3] absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
             placeholder="Tìm kiếm từ khóa..."
             value={searchQuery}
@@ -130,7 +130,7 @@ export default function RankKeywordList({
               if (val) onDeviceFilterChange(val);
             }}
           >
-            <SelectTrigger className="w-[140px] h-9 text-xs">
+            <SelectTrigger className="w-[150px] h-9 text-xs rounded-[9px] border-[#E8EDF3]">
               <SelectValue placeholder="Thiết bị" />
             </SelectTrigger>
             <SelectContent>
@@ -142,29 +142,29 @@ export default function RankKeywordList({
         </div>
       </div>
 
-      {/* Responsive Table Container (Reviewer Rule 12) */}
-      <div className="border border-slate-200 rounded-xl bg-white shadow-xs overflow-hidden">
+      {/* Responsive Table Container */}
+      <div className="border border-[#E8EDF3] rounded-[14px] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)] overflow-hidden">
         <div className="overflow-x-auto">
           <Table>
-            <TableHeader className="bg-slate-50">
-              <TableRow>
-                <TableHead className="font-bold text-slate-700 text-xs">Từ khóa theo dõi</TableHead>
-                <TableHead className="font-bold text-slate-700 text-xs text-center whitespace-nowrap">
+            <TableHeader className="bg-[#F8FAFC]">
+              <TableRow className="border-b border-[#E8EDF3]">
+                <TableHead className="font-semibold text-[#667085] text-xs">Từ khóa theo dõi</TableHead>
+                <TableHead className="font-semibold text-[#667085] text-xs text-center whitespace-nowrap">
                   Thiết bị
                 </TableHead>
-                <TableHead className="font-bold text-slate-700 text-xs text-center whitespace-nowrap">
+                <TableHead className="font-semibold text-[#667085] text-xs text-center whitespace-nowrap">
                   Vị trí
                 </TableHead>
-                <TableHead className="font-bold text-slate-700 text-xs text-center whitespace-nowrap">
+                <TableHead className="font-semibold text-[#667085] text-xs text-center whitespace-nowrap">
                   Biến động
                 </TableHead>
-                <TableHead className="font-bold text-slate-700 text-xs text-center whitespace-nowrap">
+                <TableHead className="font-semibold text-[#667085] text-xs text-center whitespace-nowrap">
                   Tốt nhất
                 </TableHead>
-                <TableHead className="font-bold text-slate-700 text-xs whitespace-nowrap">
+                <TableHead className="font-semibold text-[#667085] text-xs whitespace-nowrap">
                   Kiểm tra lần cuối
                 </TableHead>
-                <TableHead className="font-bold text-slate-700 text-xs text-right whitespace-nowrap">
+                <TableHead className="font-semibold text-[#667085] text-xs text-right whitespace-nowrap">
                   Thao tác
                 </TableHead>
               </TableRow>
@@ -172,15 +172,15 @@ export default function RankKeywordList({
             <TableBody>
               {isLoading ? (
                 [...Array(5)].map((_, i) => (
-                  <TableRow key={i}>
+                  <TableRow key={i} className="border-b border-[#E8EDF3]">
                     <TableCell colSpan={7} className="py-4">
-                      <div className="h-6 bg-slate-100 rounded-md animate-pulse" />
+                      <div className="h-6 bg-[#F1F5F9] rounded-[8px] animate-pulse" />
                     </TableCell>
                   </TableRow>
                 ))
               ) : keywords.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-12 text-center text-slate-500 text-sm">
+                  <TableCell colSpan={7} className="py-12 text-center text-[#667085] text-sm">
                     Không tìm thấy từ khóa theo dõi nào phù hợp.
                   </TableCell>
                 </TableRow>
@@ -194,20 +194,20 @@ export default function RankKeywordList({
                     <TableRow
                       key={item.id}
                       onClick={() => onSelectKeyword(item)}
-                      className={`cursor-pointer transition-colors ${
-                        isSelected ? 'bg-indigo-50/70 hover:bg-indigo-50' : 'hover:bg-slate-50/80'
+                      className={`cursor-pointer border-b border-[#E8EDF3] transition-colors ${
+                        isSelected ? 'bg-[#EAF3FF]/60 hover:bg-[#EAF3FF]/80' : 'hover:bg-[#F8FAFC]'
                       }`}
                     >
                       {/* Keyword Title & Target URL */}
                       <TableCell className="max-w-xs">
-                        <div className="font-bold text-slate-900 text-sm">{item.keyword}</div>
+                        <div className="font-semibold text-[#172B4D] text-sm">{item.keyword}</div>
                         {item.target_url ? (
-                          <div className="text-xs text-slate-400 truncate flex items-center gap-1 mt-0.5">
+                          <div className="text-xs text-[#98A2B3] truncate flex items-center gap-1 mt-0.5">
                             <span className="truncate">{item.target_url}</span>
                             <ExternalLink className="w-3 h-3 shrink-0" />
                           </div>
                         ) : (
-                          <div className="text-[11px] text-slate-400 italic mt-0.5">
+                          <div className="text-[11px] text-[#98A2B3] italic mt-0.5">
                             Khớp toàn bộ domain
                           </div>
                         )}
@@ -216,13 +216,13 @@ export default function RankKeywordList({
                       {/* Device & Country */}
                       <TableCell className="text-center whitespace-nowrap">
                         <Badge
-                          variant="secondary"
-                          className="text-[11px] font-medium gap-1 uppercase"
+                          variant="outline"
+                          className="text-[11px] font-medium gap-1 uppercase bg-[#F8FAFC] text-[#667085]"
                         >
                           {item.device === 'mobile' ? (
-                            <Smartphone className="w-3 h-3 text-slate-500" />
+                            <Smartphone className="w-3 h-3 text-[#667085]" />
                           ) : (
-                            <Monitor className="w-3 h-3 text-slate-500" />
+                            <Monitor className="w-3 h-3 text-[#667085]" />
                           )}
                           {item.device} • {item.country}
                         </Badge>
@@ -232,20 +232,20 @@ export default function RankKeywordList({
                       <TableCell className="text-center whitespace-nowrap">
                         {item.current_position ? (
                           <Badge
-                            className={`font-extrabold text-xs px-2.5 py-0.5 ${
+                            className={`font-semibold text-xs px-2.5 py-0.5 ${
                               item.current_position <= 3
-                                ? 'bg-emerald-600 text-white'
+                                ? 'bg-[#ECFDF5] text-[#16A36A] border-[#A7F3D0]'
                                 : item.current_position <= 10
-                                ? 'bg-indigo-600 text-white'
+                                ? 'bg-[#EAF3FF] text-[#2583E9] border-[#2583E9]/20'
                                 : item.current_position <= 30
-                                ? 'bg-blue-500 text-white'
-                                : 'bg-slate-200 text-slate-800'
+                                ? 'bg-[#FEF6E7] text-[#E9A23B] border-[#FDE68A]'
+                                : 'bg-[#F1F5F9] text-[#667085]'
                             }`}
                           >
                             #{item.current_position}
                           </Badge>
                         ) : (
-                          <span className="text-slate-400 font-semibold text-xs">&gt;100</span>
+                          <span className="text-[#98A2B3] font-medium text-xs">&gt;100</span>
                         )}
                       </TableCell>
 
@@ -256,13 +256,13 @@ export default function RankKeywordList({
 
                       {/* Best Position */}
                       <TableCell className="text-center whitespace-nowrap">
-                        <span className="text-xs font-semibold text-slate-700">
+                        <span className="text-xs font-semibold text-[#172B4D]">
                           {item.best_position ? `#${item.best_position}` : '-'}
                         </span>
                       </TableCell>
 
                       {/* Last Checked */}
-                      <TableCell className="text-xs text-slate-500 whitespace-nowrap">
+                      <TableCell className="text-xs text-[#667085] whitespace-nowrap">
                         {item.last_checked_at
                           ? new Date(item.last_checked_at).toLocaleDateString('vi-VN', {
                               hour: '2-digit',
@@ -281,8 +281,8 @@ export default function RankKeywordList({
                         >
                           <Button
                             variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-slate-500 hover:text-indigo-600"
+                            size="icon-sm"
+                            className="text-[#667085] hover:text-[#2583E9] hover:bg-[#EAF3FF]"
                             title="Xem biểu đồ"
                             onClick={() => onSelectKeyword(item)}
                           >
@@ -290,20 +290,20 @@ export default function RankKeywordList({
                           </Button>
                           <Button
                             variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-slate-500 hover:text-emerald-600"
+                            size="icon-sm"
+                            className="text-[#667085] hover:text-[#16A36A] hover:bg-[#ECFDF5]"
                             title="Làm mới thứ hạng"
                             disabled={isRefreshing || isDeleting}
                             onClick={(e) => handleRefresh(e, item.id)}
                           >
                             <RefreshCw
-                              className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-emerald-600' : ''}`}
+                              className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-[#16A36A]' : ''}`}
                             />
                           </Button>
                           <Button
                             variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-slate-500 hover:text-rose-600"
+                            size="icon-sm"
+                            className="text-[#667085] hover:text-[#E35D5B] hover:bg-[#FEF2F2]"
                             title="Xóa từ khóa"
                             disabled={isDeleting || isRefreshing}
                             onClick={(e) => handleDelete(e, item.id, item.keyword)}

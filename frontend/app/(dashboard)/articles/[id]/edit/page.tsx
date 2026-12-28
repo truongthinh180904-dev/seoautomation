@@ -18,6 +18,7 @@ import {
   FileText,
   Clock,
   ExternalLink,
+  Send,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -113,7 +114,7 @@ export default function ArticleEditPage() {
   if (isLoading) {
     return (
       <div className="h-[60vh] flex items-center justify-center">
-        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+        <Loader2 className="w-8 h-8 text-[#2583E9] animate-spin" />
       </div>
     );
   }
@@ -121,7 +122,7 @@ export default function ArticleEditPage() {
   if (error || !article) {
     return (
       <div className="h-[60vh] flex flex-col items-center justify-center space-y-4">
-        <div className="text-rose-500 font-bold text-xl">Không tìm thấy bài viết</div>
+        <div className="text-[#E35D5B] font-semibold text-lg">Không tìm thấy bài viết</div>
         <Button asChild variant="outline">
           <Link href="/articles">Quay lại danh sách</Link>
         </Button>
@@ -197,57 +198,57 @@ export default function ArticleEditPage() {
   return (
     <div className="space-y-6 max-w-[1600px] mx-auto pb-12">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 md:p-5 rounded-2xl border border-sky-100 shadow-2xs">
-        <div className="flex items-center gap-3.5">
-          <Button asChild variant="ghost" size="icon" className="rounded-full hover:bg-sky-50 text-slate-600 hover:text-sky-700">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white px-5 py-4 rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+        <div className="flex items-center gap-3 min-w-0">
+          <Button asChild variant="ghost" size="icon-sm" className="rounded-[9px] hover:bg-[#F8FAFC] text-[#667085] hover:text-[#172B4D] shrink-0">
             <Link href="/articles">
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-4 h-4" />
             </Link>
           </Button>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">Chỉnh sửa bài viết</h1>
-              <Badge variant="outline" className="bg-sky-50 text-sky-700 border-sky-200 text-xs font-semibold">
+              <h1 className="text-lg md:text-xl font-semibold text-[#172B4D] tracking-tight">
+                Chỉnh sửa bài viết
+              </h1>
+              <span className="rounded-full bg-[#F8FAFC] px-2.5 py-0.5 text-[11px] font-medium text-[#667085] border border-[#E8EDF3] shrink-0">
                 ID #{article.id}
-              </Badge>
+              </span>
             </div>
-            <p className="text-xs md:text-sm font-medium text-slate-500 mt-0.5">
-              Từ khóa trọng tâm: <strong className="text-slate-700">{article.keyword?.keyword || article.focus_keyword || 'N/A'}</strong>
-              {article.word_count ? ` • ${article.word_count} từ` : ''}
-            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Nút Toggle mở/đóng tab Trạng thái & SEO Score (Mặc định Đóng) */}
+        {/* Action Buttons Toolbar: Beautiful, balanced, single-line aligned without awkward breaks */}
+        <div className="flex items-center gap-2 shrink-0 self-end lg:self-center flex-wrap sm:flex-nowrap">
+          {/* Nút Toggle mở/đóng tab Trạng thái & SEO Score */}
           <Button
             type="button"
             variant="outline"
+            size="sm"
             onClick={() => setIsRightSidebarOpen(!isRightSidebarOpen)}
             className={cn(
-              "gap-2 font-semibold transition-all duration-300 border-sky-200 shadow-2xs text-xs md:text-sm h-9 md:h-10",
+              "h-9 rounded-[9px] px-3 text-xs font-medium transition-all gap-1.5",
               isRightSidebarOpen
-                ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white hover:from-sky-600 hover:to-blue-700 border-transparent shadow-sky-200"
-                : "bg-white text-slate-700 hover:bg-sky-50/70 hover:text-sky-700 hover:border-sky-300"
+                ? "bg-[#2583E9] text-white hover:bg-[#1474D4] border-transparent"
+                : "bg-white text-[#172B4D] hover:bg-[#F8FAFC] border-[#E8EDF3]"
             )}
           >
             {isRightSidebarOpen ? (
               <>
-                <PanelRightClose className="w-4 h-4" />
-                <span>Thu gọn bảng điều khiển</span>
+                <PanelRightClose className="w-3.5 h-3.5" />
+                <span>Thu gọn SEO</span>
               </>
             ) : (
               <>
-                <SlidersHorizontal className="w-4 h-4 text-sky-600" />
-                <span>Trạng thái bài viết & SEO</span>
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#2583E9]" />
+                <span>Trạng thái & SEO</span>
                 <span className="flex items-center gap-1 ml-0.5">
-                  <Badge variant="outline" className="text-[10px] py-0 px-1.5 bg-emerald-50 text-emerald-700 border-emerald-300 font-bold uppercase">
+                  <span className="text-[10px] py-0.5 px-2 rounded-full bg-[#ECFDF5] text-[#16A36A] border border-[#16A36A]/20 font-semibold uppercase">
                     {article.status}
-                  </Badge>
+                  </span>
                   {article.seo_score ? (
-                    <Badge variant="outline" className="text-[10px] py-0 px-1.5 bg-sky-50 text-sky-700 border-sky-300 font-bold">
+                    <span className="text-[10px] py-0.5 px-2 rounded-full bg-[#EAF3FF] text-[#2583E9] border border-[#2583E9]/20 font-semibold">
                       SEO {article.seo_score}đ
-                    </Badge>
+                    </span>
                   ) : null}
                 </span>
               </>
@@ -255,22 +256,32 @@ export default function ArticleEditPage() {
           </Button>
 
           {/* Quick link to Content Studio */}
-          <Button asChild variant="outline" size="sm" className="border-sky-200 text-sky-700 hover:bg-sky-50 text-xs md:text-sm h-9 md:h-10 gap-1.5">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-9 rounded-[9px] border-[#E8EDF3] text-[#172B4D] hover:bg-[#EAF3FF] hover:text-[#2583E9] hover:border-[#2583E9]/30 text-xs font-medium gap-1.5"
+          >
             <Link href={`/content-studio/${article.id}`}>
-              <Sparkles className="w-4 h-4 text-sky-600" />
-              <span className="hidden sm:inline">Content Studio</span>
+              <Sparkles className="w-3.5 h-3.5 text-[#2583E9]" />
+              <span>Content Studio</span>
             </Link>
           </Button>
 
           {/* Publish Button */}
           {article.status !== 'published' && (
-            <Button 
-              onClick={handlePublish} 
+            <Button
+              size="sm"
+              onClick={handlePublish}
               disabled={publishArticle.isPending}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs md:text-sm h-9 md:h-10 shadow-sm"
+              className="h-9 rounded-[9px] bg-[#16A36A] hover:bg-[#138A59] text-white font-medium text-xs gap-1.5 px-3.5"
             >
-              {publishArticle.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Duyệt & Đăng WordPress
+              {publishArticle.isPending ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Send className="w-3.5 h-3.5" />
+              )}
+              <span>Duyệt & Đăng WordPress</span>
             </Button>
           )}
         </div>
@@ -309,44 +320,44 @@ export default function ArticleEditPage() {
           {isRightSidebarOpen && (
             <div className="space-y-4 w-full xl:w-[360px] sticky top-20">
               {/* Tab Selector */}
-              <div className="flex items-center p-1 bg-slate-100/90 rounded-xl border border-slate-200/80 shadow-2xs">
+              <div className="flex items-center p-1 bg-[#F8FAFC] rounded-[11px] border border-[#E8EDF3]">
                 <button
                   type="button"
                   onClick={() => setActiveRightTab('settings')}
                   className={cn(
-                    "flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5",
+                    "flex-1 py-1.5 text-xs font-semibold rounded-[8px] transition-all flex items-center justify-center gap-1.5 cursor-pointer",
                     activeRightTab === 'settings'
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-500 hover:text-slate-900"
+                      ? "bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
+                      : "text-[#667085] hover:text-[#172B4D]"
                   )}
                 >
-                  <FileText className="w-3.5 h-3.5 text-sky-600" />
+                  <FileText className="w-3.5 h-3.5 text-[#2583E9]" />
                   <span>Trạng Thái</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveRightTab('seo')}
                   className={cn(
-                    "flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5",
+                    "flex-1 py-1.5 text-xs font-semibold rounded-[8px] transition-all flex items-center justify-center gap-1.5 cursor-pointer",
                     activeRightTab === 'seo'
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-500 hover:text-slate-900"
+                      ? "bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
+                      : "text-[#667085] hover:text-[#172B4D]"
                   )}
                 >
-                  <BarChart3 className="w-3.5 h-3.5 text-emerald-600" />
+                  <BarChart3 className="w-3.5 h-3.5 text-[#16A36A]" />
                   <span>SEO Score</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveRightTab('timeline')}
                   className={cn(
-                    "flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5",
+                    "flex-1 py-1.5 text-xs font-semibold rounded-[8px] transition-all flex items-center justify-center gap-1.5 cursor-pointer",
                     activeRightTab === 'timeline'
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-500 hover:text-slate-900"
+                      ? "bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
+                      : "text-[#667085] hover:text-[#172B4D]"
                   )}
                 >
-                  <Clock className="w-3.5 h-3.5 text-purple-600" />
+                  <Clock className="w-3.5 h-3.5 text-[#3895E8]" />
                   <span>Lịch Sử</span>
                 </button>
               </div>

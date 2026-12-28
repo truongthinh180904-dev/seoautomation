@@ -75,32 +75,32 @@ export function PaymentOrderList({
     switch (status) {
       case 'pending_payment':
         return (
-          <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 whitespace-nowrap font-medium">
-            <Clock className="mr-1 h-3 w-3 text-amber-600 inline" /> {label}
+          <Badge variant="outline" className="border-[#E9A23B]/30 bg-[#FEF6E7] text-[#E9A23B] whitespace-nowrap font-medium">
+            <Clock className="mr-1 h-3 w-3 inline" /> {label}
           </Badge>
         );
       case 'pending_verification':
         return (
-          <Badge variant="outline" className="border-blue-300 bg-blue-50 text-blue-800 whitespace-nowrap font-medium">
-            <Clock className="mr-1 h-3 w-3 text-blue-600 inline" /> {label}
+          <Badge variant="outline" className="border-[#2583E9]/30 bg-[#EAF3FF] text-[#2583E9] whitespace-nowrap font-medium">
+            <Clock className="mr-1 h-3 w-3 inline" /> {label}
           </Badge>
         );
       case 'approved':
         return (
-          <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800 whitespace-nowrap font-medium">
-            <CheckCircle2 className="mr-1 h-3 w-3 text-emerald-600 inline" /> {label}
+          <Badge variant="outline" className="border-[#16A36A]/30 bg-[#ECFDF5] text-[#16A36A] whitespace-nowrap font-medium">
+            <CheckCircle2 className="mr-1 h-3 w-3 inline" /> {label}
           </Badge>
         );
       case 'rejected':
         return (
-          <Badge variant="outline" className="border-rose-300 bg-rose-50 text-rose-800 whitespace-nowrap font-medium">
-            <AlertTriangle className="mr-1 h-3 w-3 text-rose-600 inline" /> {label}
+          <Badge variant="outline" className="border-[#E35D5B]/30 bg-[#FEF2F2] text-[#E35D5B] whitespace-nowrap font-medium">
+            <AlertTriangle className="mr-1 h-3 w-3 inline" /> {label}
           </Badge>
         );
       case 'cancelled':
         return (
-          <Badge variant="outline" className="border-slate-300 bg-slate-100 text-slate-600 whitespace-nowrap font-medium">
-            <Ban className="mr-1 h-3 w-3 text-slate-500 inline" /> {label}
+          <Badge variant="outline" className="border-[#E8EDF3] bg-[#F1F5F9] text-[#667085] whitespace-nowrap font-medium">
+            <Ban className="mr-1 h-3 w-3 inline" /> {label}
           </Badge>
         );
       default:
@@ -114,34 +114,34 @@ export function PaymentOrderList({
 
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
-        <Loader2 className="mx-auto h-6 w-6 animate-spin text-blue-600" />
-        <p className="mt-2 text-xs text-slate-500">Đang tải danh sách đơn thanh toán...</p>
+      <div className="rounded-[12px] border border-[#E8EDF3] bg-white p-8 text-center">
+        <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#2583E9]" />
+        <p className="mt-2 text-xs text-[#667085]">Đang tải danh sách đơn thanh toán...</p>
       </div>
     );
   }
 
   if (orders.length === 0) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
-        <p className="text-sm text-slate-500">Chưa có đơn hàng thanh toán chuyển khoản nào.</p>
+      <div className="rounded-[12px] border border-[#E8EDF3] bg-white p-8 text-center">
+        <p className="text-sm text-[#667085]">Chưa có đơn hàng thanh toán chuyển khoản nào.</p>
       </div>
     );
   }
 
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-x-auto rounded-[12px] border border-[#E8EDF3] bg-white">
         <Table>
-          <TableHeader className="bg-slate-50/70">
-            <TableRow>
-              <TableHead className="whitespace-nowrap text-xs font-semibold text-slate-700">Mã tham chiếu</TableHead>
-              <TableHead className="whitespace-nowrap text-xs font-semibold text-slate-700">Gói cước</TableHead>
-              <TableHead className="whitespace-nowrap text-xs font-semibold text-slate-700">Số tiền</TableHead>
-              <TableHead className="whitespace-nowrap text-xs font-semibold text-slate-700">Trạng thái</TableHead>
-              <TableHead className="whitespace-nowrap text-xs font-semibold text-slate-700">Minh chứng</TableHead>
-              <TableHead className="whitespace-nowrap text-xs font-semibold text-slate-700">Ngày tạo</TableHead>
-              <TableHead className="whitespace-nowrap text-right text-xs font-semibold text-slate-700">Thao tác</TableHead>
+          <TableHeader className="bg-[#F8FAFC]">
+            <TableRow className="border-b border-[#E8EDF3]">
+              <TableHead className="whitespace-nowrap text-xs font-semibold text-[#667085]">Mã tham chiếu</TableHead>
+              <TableHead className="whitespace-nowrap text-xs font-semibold text-[#667085]">Gói cước</TableHead>
+              <TableHead className="whitespace-nowrap text-xs font-semibold text-[#667085]">Số tiền</TableHead>
+              <TableHead className="whitespace-nowrap text-xs font-semibold text-[#667085]">Trạng thái</TableHead>
+              <TableHead className="whitespace-nowrap text-xs font-semibold text-[#667085]">Minh chứng</TableHead>
+              <TableHead className="whitespace-nowrap text-xs font-semibold text-[#667085]">Ngày tạo</TableHead>
+              <TableHead className="whitespace-nowrap text-right text-xs font-semibold text-[#667085]">Thao tác</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -150,29 +150,29 @@ export function PaymentOrderList({
               const hasProof = !!order.proof_image_path || !!order.proof_image_url;
 
               return (
-                <TableRow key={order.id} className="hover:bg-slate-50/50">
-                  <TableCell className="font-mono text-xs font-bold text-blue-700 whitespace-nowrap">
+                <TableRow key={order.id} className="hover:bg-[#F8FAFC] border-b border-[#E8EDF3]">
+                  <TableCell className="font-mono text-xs font-semibold text-[#2583E9] whitespace-nowrap">
                     {order.reference_code}
                   </TableCell>
-                  <TableCell className="text-xs font-medium text-slate-900 whitespace-nowrap">
+                  <TableCell className="text-xs font-medium text-[#172B4D] whitespace-nowrap">
                     {order.plan?.name ?? '—'}
                   </TableCell>
-                  <TableCell className="text-xs font-semibold text-slate-900 whitespace-nowrap">
+                  <TableCell className="text-xs font-semibold text-[#172B4D] whitespace-nowrap">
                     {order.amount_formatted}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {getStatusBadge(order.status, order.status_label)}
                   </TableCell>
-                  <TableCell className="text-xs text-slate-500 whitespace-nowrap">
+                  <TableCell className="text-xs text-[#667085] whitespace-nowrap">
                     {hasProof ? (
-                      <span className="inline-flex items-center text-emerald-600 font-medium">
+                      <span className="inline-flex items-center text-[#16A36A] font-medium">
                         <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Đã gửi
                       </span>
                     ) : (
-                      <span className="text-slate-400">Chưa tải</span>
+                      <span className="text-[#98A2B3]">Chưa tải</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs text-slate-500 whitespace-nowrap">
+                  <TableCell className="text-xs text-[#667085] whitespace-nowrap">
                     {new Date(order.created_at).toLocaleString('vi-VN')}
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap">
@@ -181,7 +181,7 @@ export function PaymentOrderList({
                         size="sm"
                         variant="ghost"
                         onClick={() => onSelectOrder(order)}
-                        className="h-8 px-2 text-xs text-slate-600 hover:text-blue-600"
+                        className="h-8 px-2 text-xs text-[#667085] hover:text-[#2583E9]"
                         title="Xem chi tiết đơn"
                       >
                         <Eye className="h-3.5 w-3.5 mr-1" /> Chi tiết
@@ -193,7 +193,7 @@ export function PaymentOrderList({
                             size="sm"
                             variant="outline"
                             onClick={() => onOpenSubmitProof(order)}
-                            className="h-8 border-emerald-300 text-xs text-emerald-700 hover:bg-emerald-50"
+                            className="h-8 border-[#16A36A]/30 text-xs text-[#16A36A] hover:bg-[#ECFDF5] hover:text-[#16A36A]"
                             title="Tải ảnh biên lai"
                           >
                             <UploadCloud className="h-3.5 w-3.5 mr-1" /> Tải minh chứng
@@ -202,7 +202,7 @@ export function PaymentOrderList({
                             size="sm"
                             variant="ghost"
                             onClick={() => setCancellingOrder(order)}
-                            className="h-8 px-2 text-xs text-rose-600 hover:bg-rose-50"
+                            className="h-8 px-2 text-xs text-[#E35D5B] hover:bg-[#FEF2F2] hover:text-[#E35D5B]"
                             title="Hủy đơn hàng"
                           >
                             <XCircle className="h-3.5 w-3.5 mr-1" /> Hủy
@@ -220,19 +220,19 @@ export function PaymentOrderList({
 
       {/* Dialog Hủy đơn */}
       <Dialog open={cancellingOrder !== null} onOpenChange={(open) => !open && setCancellingOrder(null)}>
-        <DialogContent className="max-w-md bg-white">
+        <DialogContent className="max-w-md rounded-[16px] border-[#E8EDF3] bg-white">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-slate-900">
+            <DialogTitle className="text-base font-semibold text-[#172B4D]">
               Xác nhận hủy đơn hàng #{cancellingOrder?.reference_code}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[#667085]">
               Bạn có chắc chắn muốn hủy đơn hàng chuyển khoản này không? Thao tác này không thể hoàn tác.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmit(onCancelSubmit)} className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label htmlFor="cancel_reason" className="text-xs font-semibold text-slate-700">
+              <Label htmlFor="cancel_reason" className="text-xs font-semibold text-[#172B4D]">
                 Lý do hủy đơn (tùy chọn)
               </Label>
               <Textarea
@@ -244,7 +244,7 @@ export function PaymentOrderList({
                 className="text-xs resize-none"
               />
               {errors.reason && (
-                <p className="text-xs text-rose-600">{errors.reason.message}</p>
+                <p className="text-xs text-[#E35D5B]">{errors.reason.message}</p>
               )}
             </div>
 
@@ -261,7 +261,7 @@ export function PaymentOrderList({
               <Button
                 type="submit"
                 disabled={cancelOrderMutation.isPending || isSubmitting}
-                className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+                className="bg-[#E35D5B] hover:bg-[#CC4B49] text-white text-xs font-semibold shadow-none"
               >
                 {cancelOrderMutation.isPending || isSubmitting ? (
                   <>

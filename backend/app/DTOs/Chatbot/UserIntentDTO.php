@@ -22,10 +22,12 @@ class UserIntentDTO extends Data
 
     public const INTENT_PUBLISH_WORDPRESS = 'publish_wordpress';
 
+    public const INTENT_SKILL_SWITCH = 'skill_switch';
+
     public const INTENT_GENERAL_CHAT = 'general_chat';
 
     /**
-     * Danh sách 8 ý định nghiệp vụ SEO cốt lõi của Aura Assistant.
+     * Danh sách các ý định nghiệp vụ SEO cốt lõi của Aura Assistant.
      *
      * @var list<string>
      */
@@ -38,6 +40,7 @@ class UserIntentDTO extends Data
         self::INTENT_SEO_SCORE,
         self::INTENT_BULK_GENERATION,
         self::INTENT_PUBLISH_WORDPRESS,
+        self::INTENT_SKILL_SWITCH,
     ];
 
     /**

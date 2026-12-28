@@ -34,7 +34,7 @@ export async function GET() {
       return new NextResponse('Logo not found', { status: 404 });
     }
 
-    return new NextResponse(imageBuffer, {
+    return new NextResponse(new Uint8Array(imageBuffer), {
       status: 200,
       headers: {
         'Content-Type': 'image/jpeg',

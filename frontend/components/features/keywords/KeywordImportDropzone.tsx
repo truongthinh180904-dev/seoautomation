@@ -62,25 +62,25 @@ export default function KeywordImportDropzone({ onFileParsed }: KeywordImportDro
     <div className="w-full">
       <div 
         {...getRootProps()} 
-        className={`border-2 border-dashed rounded-2xl p-12 text-center cursor-pointer transition-all duration-300
-          ${isDragActive ? 'border-blue-500 bg-blue-50 scale-[1.02]' : 'border-slate-300 hover:border-blue-400 bg-slate-50/50 hover:bg-slate-50'}`}
+        className={`border-2 border-dashed rounded-[14px] p-10 text-center cursor-pointer transition-colors duration-200
+          ${isDragActive ? 'border-[#2583E9] bg-[#EAF3FF]/60' : 'border-[#D5E0EC] hover:border-[#2583E9] bg-[#F8FAFC] hover:bg-[#EAF3FF]/30'}`}
       >
         <input {...getInputProps()} />
-        <div className="flex flex-col items-center justify-center space-y-5">
-          <div className={`p-5 rounded-full shadow-sm border transition-colors ${isDragActive ? 'bg-blue-100 border-blue-200' : 'bg-white border-slate-200'}`}>
-            <UploadCloud className={`w-12 h-12 ${isDragActive ? 'text-blue-600' : 'text-slate-400'}`} />
+        <div className="flex flex-col items-center justify-center space-y-4">
+          <div className={`p-4 rounded-[12px] border transition-colors ${isDragActive ? 'bg-[#EAF3FF] border-[#2583E9]/30 text-[#2583E9]' : 'bg-white border-[#E8EDF3] text-[#667085]'}`}>
+            <UploadCloud className={`w-10 h-10 ${isDragActive ? 'text-[#2583E9]' : 'text-[#667085]'}`} />
           </div>
           <div>
-            <p className="text-xl font-bold text-slate-800">
+            <p className="text-base font-semibold text-[#172B4D]">
               {isDragActive ? 'Thả file Excel vào đây...' : 'Kéo thả file Excel hoặc click để chọn'}
             </p>
-            <p className="text-slate-500 mt-2 font-medium">Hệ thống hỗ trợ .xlsx, .xls, .csv</p>
+            <p className="text-[#667085] mt-1 text-sm">Hệ thống hỗ trợ .xlsx, .xls, .csv</p>
           </div>
         </div>
       </div>
       {error && (
-        <div className="mt-6 flex items-center gap-3 text-red-700 bg-red-50 border border-red-200 p-4 rounded-xl font-medium animate-in fade-in">
-          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+        <div className="mt-4 flex items-center gap-3 text-[#E35D5B] bg-[#FEF2F2] border border-[#FECACA]/60 p-3.5 rounded-[10px] text-sm font-medium animate-in fade-in">
+          <AlertCircle className="w-4 h-4 flex-shrink-0" />
           {error}
         </div>
       )}

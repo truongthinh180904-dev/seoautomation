@@ -89,33 +89,33 @@ export default function AnalyticsPage() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-12">
+    <div className="space-y-6 font-sans pb-12">
       {/* Top Header */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-3">
-            <span className="p-2 bg-blue-100 rounded-xl text-blue-600">
-              <BarChart2 className="w-6 h-6" />
+          <h1 className="text-xl sm:text-2xl font-bold text-[#172B4D] tracking-tight flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center bg-[#EAF3FF] rounded-[10px] text-[#2583E9]">
+              <BarChart2 className="w-5 h-5" />
             </span>
-            SEO Analytics & Performance
+            SEO Analytics & Hiệu suất
           </h1>
-          <p className="text-slate-500 mt-1 font-medium">
-            Trung tâm dữ liệu lịch sử tìm kiếm Google Search Console, Google Analytics 4 và AI Pipeline
+          <p className="text-xs sm:text-sm text-[#667085] mt-1 font-normal">
+            Trung tâm dữ liệu tìm kiếm Google Search Console, Google Analytics 4 và chi phí vận hành AI
           </p>
         </div>
 
         {/* Action Controls */}
-        <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
           {/* Website Selector */}
-          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-2xl px-3 py-1.5 shadow-xs">
-            <Globe className="w-4 h-4 text-slate-400" />
+          <div className="flex items-center gap-2 bg-white border border-[#E8EDF3] rounded-[9px] px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+            <Globe className="w-3.5 h-3.5 text-[#2583E9]" />
             <select
               value={selectedWebsiteId ?? ''}
               onChange={(e) => {
                 const val = e.target.value;
                 setSelectedWebsiteId(val ? Number(val) : null);
               }}
-              className="text-xs font-bold text-slate-700 bg-transparent border-none focus:outline-hidden cursor-pointer"
+              className="text-xs font-medium text-[#172B4D] bg-transparent border-none focus:outline-hidden cursor-pointer"
             >
               <option value="">Tất cả Websites</option>
               {websites.map((w) => (
@@ -127,17 +127,17 @@ export default function AnalyticsPage() {
           </div>
 
           {/* Date range filter */}
-          <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-2xl p-1 shadow-xs">
-            <Calendar className="w-4 h-4 text-slate-400 ml-2" />
+          <div className="flex items-center gap-1 bg-white border border-[#E8EDF3] rounded-[9px] p-1 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+            <Calendar className="w-3.5 h-3.5 text-[#667085] ml-1.5" />
             {DATE_RANGES.map((range) => (
               <button
                 key={range.value}
                 type="button"
                 onClick={() => setDays(range.value)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                className={`px-2.5 py-1 rounded-[7px] text-xs font-medium transition-all cursor-pointer ${
                   days === range.value
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'bg-[#2583E9] text-white'
+                    : 'text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D]'
                 }`}
               >
                 {range.label}
@@ -150,7 +150,7 @@ export default function AnalyticsPage() {
             type="button"
             onClick={handleSyncNow}
             disabled={syncMutation.isPending}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-extrabold rounded-2xl shadow-xs transition-all cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2583E9] hover:bg-[#1474D4] disabled:opacity-50 text-white text-xs font-medium rounded-[9px] shadow-[0_1px_2px_rgba(37,131,233,0.18)] transition-all cursor-pointer disabled:cursor-not-allowed"
           >
             {syncMutation.isPending ? (
               <>
@@ -159,7 +159,7 @@ export default function AnalyticsPage() {
               </>
             ) : (
               <>
-                <RefreshCw className="w-3.5 h-3.5 text-blue-400" />
+                <RefreshCw className="w-3.5 h-3.5" />
                 Đồng bộ ngay
               </>
             )}
@@ -168,14 +168,14 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Main Tab Navigation */}
-      <div className="flex border-b border-slate-200">
+      <div className="flex border-b border-[#E8EDF3]">
         <button
           type="button"
           onClick={() => setActiveTab('seo')}
-          className={`flex items-center gap-2 pb-3.5 px-4 text-sm font-extrabold border-b-2 transition-all cursor-pointer ${
+          className={`flex items-center gap-2 pb-3 px-4 text-xs sm:text-sm font-medium border-b-2 transition-all cursor-pointer ${
             activeTab === 'seo'
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'border-[#2583E9] text-[#2583E9]'
+              : 'border-transparent text-[#667085] hover:text-[#172B4D]'
           }`}
         >
           <Search className="w-4 h-4" />
@@ -184,20 +184,20 @@ export default function AnalyticsPage() {
         <button
           type="button"
           onClick={() => setActiveTab('ai')}
-          className={`flex items-center gap-2 pb-3.5 px-4 text-sm font-extrabold border-b-2 transition-all cursor-pointer ${
+          className={`flex items-center gap-2 pb-3 px-4 text-xs sm:text-sm font-medium border-b-2 transition-all cursor-pointer ${
             activeTab === 'ai'
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'border-[#2583E9] text-[#2583E9]'
+              : 'border-transparent text-[#667085] hover:text-[#172B4D]'
           }`}
         >
           <Sparkles className="w-4 h-4" />
-          Chi phí AI & Xuất bản (Operation)
+          Chi phí AI & Xuất bản
         </button>
       </div>
 
       {/* Active Tab Content */}
       {activeTab === 'seo' ? (
-        <div className="space-y-8">
+        <div className="space-y-6">
           {/* SEO Performance Overview Cards + Area Chart */}
           <SeoPerformanceOverview
             data={overviewData?.data}
@@ -211,15 +211,15 @@ export default function AnalyticsPage() {
           </div>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-6">
           {/* Summary stats + charts */}
           <PublishingStats days={days} />
 
           {/* AI Cost Chart */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-extrabold text-slate-900">Chi phí AI theo ngày</h2>
-              <span className="text-sm font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full">
+          <div className="bg-white rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)] p-5">
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-[15px] font-semibold text-[#172B4D]">Chi phí AI theo ngày</h2>
+              <span className="text-xs font-medium text-[#2583E9] bg-[#EAF3FF] px-2.5 py-1 rounded-full">
                 {days} ngày gần nhất
               </span>
             </div>

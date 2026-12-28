@@ -120,34 +120,34 @@ export function AutomationSettingsCard({
 
   if (loading) {
     return (
-      <Card className={`border-slate-200 shadow-sm ${className}`}>
+      <Card className={className}>
         <CardContent className="flex flex-col items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-blue-600 mb-2" />
-          <p className="text-sm text-slate-500">Đang tải cấu hình tự động hóa...</p>
+          <Loader2 className="h-8 w-8 animate-spin text-[#2583E9] mb-2" />
+          <p className="text-sm text-[#667085]">Đang tải cấu hình tự động hóa...</p>
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <Card className={`border-slate-200 shadow-sm overflow-hidden ${className}`}>
-      <CardHeader className="bg-slate-50/60 border-b border-slate-100 pb-4">
+    <Card className={`overflow-hidden pt-0 ${className}`}>
+      <CardHeader className="bg-[#F8FAFC] border-b border-[#E8EDF3] pt-5 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <CardTitle className="text-lg font-semibold text-slate-900">
+              <CardTitle className="text-base font-semibold text-[#172B4D]">
                 Quy Tắc Tự Động Hóa: {websiteName}
               </CardTitle>
-              <Badge variant="outline" className="text-xs font-medium text-slate-600">
+              <Badge variant="outline" className="text-xs font-medium text-[#667085]">
                 {domain}
               </Badge>
             </div>
-            <CardDescription className="text-xs text-slate-500">
+            <CardDescription className="text-xs text-[#667085]">
               Quản lý bật/tắt lịch trình quét định kỳ, ngưỡng kích hoạt cảnh báo thông minh và kênh thông báo.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 flex items-center gap-1.5 py-1 px-2.5">
+            <Badge className="bg-[#ECFDF5] text-[#16A36A] border-[#16A36A]/20 flex items-center gap-1.5 py-1 px-2.5">
               <ShieldCheck className="h-3.5 w-3.5" />
               <span className="whitespace-nowrap text-xs">Distributed Lock (60m)</span>
             </Badge>
@@ -155,24 +155,24 @@ export function AutomationSettingsCard({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-6 pt-6">
+      <CardContent className="space-y-6 pt-2">
         {/* Section 1: Schedule Toggles */}
         <div className="space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <Clock className="h-4 w-4 text-blue-600" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-[#172B4D]">
+            <Clock className="h-4 w-4 text-[#2583E9]" />
             <span>Lịch Trình Tự Động Định Kỳ (Daily Automated Tasks)</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {/* GSC Task */}
-            <div className="flex items-start justify-between p-3.5 rounded-lg border border-slate-200 bg-white hover:border-slate-300 transition-colors">
+            <div className="flex items-start justify-between p-3.5 rounded-[12px] border border-[#E8EDF3] bg-white hover:border-[#D5DFEC] transition-colors">
               <div className="space-y-1 pr-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-slate-800">Đồng bộ Search Console</span>
-                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-mono">
+                  <span className="text-sm font-medium text-[#172B4D]">Đồng bộ Search Console</span>
+                  <Badge variant="secondary" className="text-[10px] px-2 py-0 font-mono">
                     02:00
                   </Badge>
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#667085]">
                   Tự động đồng bộ Clicks, Impressions, CTR, Vị trí từ GSC API (0 AI credit).
                 </p>
               </div>
@@ -181,20 +181,20 @@ export function AutomationSettingsCard({
                 id="sync_gsc"
                 checked={rules.sync_gsc_enabled}
                 onChange={(e) => setRules({ ...rules, sync_gsc_enabled: e.target.checked })}
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                className="mt-1 h-4 w-4 rounded border-[#E8EDF3] accent-[#2583E9] cursor-pointer"
               />
             </div>
 
             {/* GA4 Task */}
-            <div className="flex items-start justify-between p-3.5 rounded-lg border border-slate-200 bg-white hover:border-slate-300 transition-colors">
+            <div className="flex items-start justify-between p-3.5 rounded-[12px] border border-[#E8EDF3] bg-white hover:border-[#D5DFEC] transition-colors">
               <div className="space-y-1 pr-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-slate-800">Đồng bộ Google Analytics 4</span>
-                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-mono">
+                  <span className="text-sm font-medium text-[#172B4D]">Đồng bộ Google Analytics 4</span>
+                  <Badge variant="secondary" className="text-[10px] px-2 py-0 font-mono">
                     03:00
                   </Badge>
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#667085]">
                   Cập nhật Sessions, Tỷ lệ tương tác, Thời lượng truy cập theo bài viết.
                 </p>
               </div>
@@ -203,20 +203,20 @@ export function AutomationSettingsCard({
                 id="sync_ga4"
                 checked={rules.sync_ga4_enabled}
                 onChange={(e) => setRules({ ...rules, sync_ga4_enabled: e.target.checked })}
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                className="mt-1 h-4 w-4 rounded border-[#E8EDF3] accent-[#2583E9] cursor-pointer"
               />
             </div>
 
             {/* Rank Tracker Task */}
-            <div className="flex items-start justify-between p-3.5 rounded-lg border border-slate-200 bg-white hover:border-slate-300 transition-colors">
+            <div className="flex items-start justify-between p-3.5 rounded-[12px] border border-[#E8EDF3] bg-white hover:border-[#D5DFEC] transition-colors">
               <div className="space-y-1 pr-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-slate-800">Kiểm tra Thứ Hạng (Serper)</span>
-                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-mono">
+                  <span className="text-sm font-medium text-[#172B4D]">Kiểm tra Thứ Hạng (Serper)</span>
+                  <Badge variant="secondary" className="text-[10px] px-2 py-0 font-mono">
                     04:00
                   </Badge>
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#667085]">
                   Cào Top 100 Google SERP cho các từ khóa theo dõi và lưu vết lịch sử.
                 </p>
               </div>
@@ -225,20 +225,20 @@ export function AutomationSettingsCard({
                 id="rank_tracking"
                 checked={rules.rank_tracking_enabled}
                 onChange={(e) => setRules({ ...rules, rank_tracking_enabled: e.target.checked })}
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                className="mt-1 h-4 w-4 rounded border-[#E8EDF3] accent-[#2583E9] cursor-pointer"
               />
             </div>
 
             {/* Anomaly Scan Task */}
-            <div className="flex items-start justify-between p-3.5 rounded-lg border border-slate-200 bg-white hover:border-slate-300 transition-colors">
+            <div className="flex items-start justify-between p-3.5 rounded-[12px] border border-[#E8EDF3] bg-white hover:border-[#D5DFEC] transition-colors">
               <div className="space-y-1 pr-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-slate-800">Quét Bất Thường & Cơ Hội</span>
-                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-mono">
+                  <span className="text-sm font-medium text-[#172B4D]">Quét Bất Thường & Cơ Hội</span>
+                  <Badge variant="secondary" className="text-[10px] px-2 py-0 font-mono">
                     05:00
                   </Badge>
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#667085]">
                   Chạy Heuristics phát hiện tụt hạng, traffic decay, cannibalization (0 credit).
                 </p>
               </div>
@@ -247,21 +247,21 @@ export function AutomationSettingsCard({
                 id="anomaly_scan"
                 checked={rules.anomaly_scan_enabled}
                 onChange={(e) => setRules({ ...rules, anomaly_scan_enabled: e.target.checked })}
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                className="mt-1 h-4 w-4 rounded border-[#E8EDF3] accent-[#2583E9] cursor-pointer"
               />
             </div>
           </div>
         </div>
 
         {/* Section 2: Alert Thresholds */}
-        <div className="space-y-3 pt-2 border-t border-slate-100">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <Sliders className="h-4 w-4 text-amber-600" />
+        <div className="space-y-3 pt-4 border-t border-[#E8EDF3]">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[#172B4D]">
+            <Sliders className="h-4 w-4 text-[#E9A23B]" />
             <span>Ngưỡng Kích Hoạt Cảnh Báo Nghiêm Trọng (Alert Thresholds)</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="drop_threshold" className="text-xs font-medium text-slate-700">
+              <Label htmlFor="drop_threshold" className="text-xs font-medium text-[#172B4D]">
                 Ngưỡng tụt hạng từ khóa (Ranking Drop Threshold)
               </Label>
               <div className="flex items-center gap-2">
@@ -279,14 +279,14 @@ export function AutomationSettingsCard({
                   }
                   className="w-24 text-center font-mono text-sm"
                 />
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-[#667085]">
                   bậc (Cảnh báo khi từ khóa tụt quá mức này trong 7 ngày)
                 </span>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="traffic_drop" className="text-xs font-medium text-slate-700">
+              <Label htmlFor="traffic_drop" className="text-xs font-medium text-[#172B4D]">
                 Ngưỡng suy giảm lưu lượng (Traffic Decay Threshold)
               </Label>
               <div className="flex items-center gap-2">
@@ -304,7 +304,7 @@ export function AutomationSettingsCard({
                   }
                   className="w-24 text-center font-mono text-sm"
                 />
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-[#667085]">
                   % (Cảnh báo khi clicks hoặc sessions giảm vượt mức này)
                 </span>
               </div>
@@ -313,18 +313,18 @@ export function AutomationSettingsCard({
         </div>
 
         {/* Section 3: Notification Channels */}
-        <div className="space-y-3 pt-2 border-t border-slate-100">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <BellRing className="h-4 w-4 text-indigo-600" />
+        <div className="space-y-3 pt-4 border-t border-[#E8EDF3]">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[#172B4D]">
+            <BellRing className="h-4 w-4 text-[#2583E9]" />
             <span>Kênh Nhận Cảnh Báo Tự Động (Notification Channels)</span>
           </div>
-          <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50/50 flex items-center justify-between">
+          <div className="p-3.5 rounded-[12px] border border-[#E8EDF3] bg-[#F8FAFC] flex items-center justify-between">
             <div className="space-y-0.5">
-              <div className="flex items-center gap-2 text-sm font-medium text-slate-800">
-                <Mail className="h-4 w-4 text-slate-500" />
+              <div className="flex items-center gap-2 text-sm font-medium text-[#172B4D]">
+                <Mail className="h-4 w-4 text-[#667085]" />
                 <span>Gửi thông báo qua Email</span>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#667085]">
                 Gửi email trực tiếp đến chủ sở hữu Workspace khi phát hiện các cảnh báo mức độ Critical.
               </p>
             </div>
@@ -333,19 +333,19 @@ export function AutomationSettingsCard({
               id="email_notif"
               checked={rules.email_notifications_enabled}
               onChange={(e) => setRules({ ...rules, email_notifications_enabled: e.target.checked })}
-              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+              className="h-4 w-4 rounded border-[#E8EDF3] accent-[#2583E9] cursor-pointer"
             />
           </div>
         </div>
       </CardContent>
 
-      <CardFooter className="bg-slate-50/40 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 py-3.5">
+      <CardFooter className="flex flex-wrap items-center justify-between gap-3">
         <Button
           variant="outline"
           size="sm"
           onClick={handleManualTrigger}
           disabled={triggering || saving}
-          className="text-xs text-slate-700"
+          className="text-xs"
         >
           {triggering ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
@@ -359,7 +359,7 @@ export function AutomationSettingsCard({
           size="sm"
           onClick={handleSave}
           disabled={saving || triggering}
-          className="bg-blue-600 hover:bg-blue-700 text-white text-xs px-4"
+          className="text-xs px-4"
         >
           {saving ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />

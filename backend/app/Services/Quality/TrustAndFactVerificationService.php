@@ -280,7 +280,7 @@ class TrustAndFactVerificationService
 
         $hasDisclaimer = true;
         if ($ymylLevel === 'high' && ! empty($requiredDisclaimer)) {
-            $hasDisclaimer = (bool) preg_match('/(lưu ý|miễn trừ|tham khảo|không thay thế|chuyên gia|bác sĩ|luật sư)/iu', $lowerText);
+            $hasDisclaimer = (bool) preg_match('/(lưu ý chuyên môn|miễn trừ|tham khảo ý kiến|không thay thế|chuyên gia|bác sĩ|luật sư)/iu', $lowerText);
         }
 
         return [
