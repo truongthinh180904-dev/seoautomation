@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { KeywordSectionTabs } from '@/components/features/keywords/KeywordSectionTabs';
 import { toast } from 'sonner';
 import apiClient from '@/lib/api/client';
 import {
@@ -136,6 +137,7 @@ function CompetitorSerpContent() {
 
   return (
     <div className="space-y-6">
+      <KeywordSectionTabs />
       {/* Header & Page Title */}
       <PageHeader
         title="Phân tích SERP & Đối thủ Top 3 Google"

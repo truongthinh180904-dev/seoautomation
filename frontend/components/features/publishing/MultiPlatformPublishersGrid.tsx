@@ -581,6 +581,7 @@ export function MultiPlatformPublishersGrid() {
                     </label>
                     <Input
                       required
+                      autoComplete="off"
                       value={form.username}
                       onChange={(e) => setForm({ ...form, username: e.target.value })}
                       placeholder="admin"
@@ -594,6 +595,7 @@ export function MultiPlatformPublishersGrid() {
                     <Input
                       required
                       type="password"
+                      autoComplete="new-password"
                       value={form.app_password}
                       onChange={(e) => setForm({ ...form, app_password: e.target.value })}
                       placeholder="xxxx xxxx xxxx xxxx"

@@ -47,6 +47,17 @@ class SeoAutomationController extends Controller
             'alert_ranking_drop_threshold' => 'sometimes|integer|min:1|max:50',
             'alert_traffic_drop_percentage' => 'sometimes|integer|min:1|max:100',
             'email_notifications_enabled' => 'sometimes|boolean',
+            'autopilot_mode' => 'sometimes|string|in:manual,semi_auto,full_auto',
+            'publish_schedule_hours' => 'sometimes|array|max:12',
+            'publish_schedule_hours.*' => ['string', 'regex:/^\d{1,2}:\d{2}$/'],
+            'publish_days_of_week' => 'sometimes|array|max:7',
+            'publish_days_of_week.*' => 'integer|min:1|max:7',
+            'articles_per_day_limit' => 'sometimes|integer|min:1|max:20',
+            'min_qa_score_for_auto_publish' => 'sometimes|integer|min:50|max:100',
+            'auto_ping_index_enabled' => 'sometimes|boolean',
+            'auto_refresh_enabled' => 'sometimes|boolean',
+            'weekly_digest_enabled' => 'sometimes|boolean',
+            'timezone' => 'sometimes|string|max:64',
         ]);
 
         $updatedRules = $this->schedulerService->updateRulesForWebsite(

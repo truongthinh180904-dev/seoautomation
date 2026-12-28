@@ -31,4 +31,4 @@
 ## 5. Kết quả test
 - Trước khi sửa: 415/419 pass.
 - `MultiIndustryContentEngineTest` sau sửa: 7/7 pass (178 assertions).
-- Chạy lại toàn bộ suite sau sửa cuối: **đang chạy khi lưu ngữ cảnh — chưa có kết quả**; cần chạy lại `php artisan test` ở đầu phiên sau để xác nhận không còn lỗi.
+- Chạy lại toàn bộ suite sau sửa cuối: **424/424 pass (3601 assertions)**.

@@ -191,7 +191,7 @@ export default function AnalyticsPage() {
           }`}
         >
           <Sparkles className="w-4 h-4" />
-          Chi phí AI & Xuất bản
+          Tiêu thụ Credit &amp; Xuất bản
         </button>
       </div>
 
@@ -215,10 +215,10 @@ export default function AnalyticsPage() {
           {/* Summary stats + charts */}
           <PublishingStats days={days} />
 
-          {/* AI Cost Chart */}
+          {/* Credit Usage Chart */}
           <div className="bg-white rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)] p-5">
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-[15px] font-semibold text-[#172B4D]">Chi phí AI theo ngày</h2>
+              <h2 className="text-[15px] font-semibold text-[#172B4D]">Tiêu thụ Credit theo ngày</h2>
               <span className="text-xs font-medium text-[#2583E9] bg-[#EAF3FF] px-2.5 py-1 rounded-full">
                 {days} ngày gần nhất
               </span>

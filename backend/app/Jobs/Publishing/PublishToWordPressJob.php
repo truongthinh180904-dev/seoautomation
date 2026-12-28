@@ -13,6 +13,7 @@ use App\Models\MediaAsset;
 use App\Models\PublishingLog;
 use App\Models\WordPressSite;
 use App\Services\Article\ArticlePipelineService;
+use App\Services\Quality\YmylPolicyService;
 use App\Services\WordPress\WordPressPreflightCheckService;
 use App\Services\WordPress\WordPressPublishService;
 use App\Traits\BelongsToTenant;
@@ -75,6 +76,19 @@ class PublishToWordPressJob implements ShouldBeUnique, ShouldQueue
         if ($article->status !== ArticleStatus::APPROVED && $article->status !== ArticleStatus::PUBLISHING) {
             $pipeline->fail($article, 'publishing', 'Article is not approved for publishing.');
             Log::warning("PublishToWordPressJob aborted: Article {$article->id} is not APPROVED (status: {$article->status->value})");
+
+            return;
+        }
+
+        $ymylPolicy = app(YmylPolicyService::class);
+        if ($ymylPolicy->isYmylArticle($article) && (! filled($article->reviewed_by) || ! filled($article->approved_at))) {
+            $message = 'Bài viết ngành YMYL bắt buộc phải có người duyệt trước khi xuất bản.';
+            $pipeline->fail($article, 'publishing', $message);
+            $article->update([
+                'status' => ArticleStatus::REVIEW,
+                'review_notes' => $message,
+            ]);
+            Log::warning("PublishToWordPressJob aborted: YMYL article #{$article->id} lacks explicit human approval.");
 
             return;
         }

@@ -255,6 +255,22 @@ class WorkspaceAIConfigService
         $geminiUtilityModel = (string) ($stored['gemini_utility_model'] ?? config('ai.task_routing.utility.model', 'gemini-2.5-flash'));
         $geminiResearchModel = (string) (config('ai.providers.gemini.content_model') ?: $geminiUtilityModel);
 
+        if ($agentType === AgentType::ASSISTANT_CHAT) {
+            return [
+                'providers' => [
+                    AIProvider::OPENAI,
+                    AIProvider::GEMINI,
+                    AIProvider::ANTHROPIC,
+                ],
+                'model_by_provider' => [
+                    'openai' => $openAiWritingModel,
+                    'gemini' => $geminiUtilityModel,
+                    'anthropic' => $anthropicWritingModel,
+                ],
+                'enabled' => true,
+            ];
+        }
+
         if ($agentType === AgentType::WRITING) {
             $configuredWritingProvider = (string) ($stored['writing_provider'] ?? 'auto');
             $defaultProviderName = (string) config("ai.task_routing.writing.{$tier}.provider", 'openai');

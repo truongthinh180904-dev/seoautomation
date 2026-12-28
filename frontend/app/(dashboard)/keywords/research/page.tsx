@@ -28,6 +28,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatCard } from '@/components/shared/StatCard';
+import { KeywordSectionTabs } from '@/components/features/keywords/KeywordSectionTabs';
 import { toast } from 'sonner';
 import {
   useKeywordResearch,
@@ -225,6 +226,7 @@ function KeywordResearchContent() {
 
   return (
     <div className="space-y-6">
+      <KeywordSectionTabs />
       {/* Page Header */}
       <PageHeader
         title="Khám phá & Gom cụm Từ khóa AI"

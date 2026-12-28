@@ -29,7 +29,7 @@ import { cn } from '@/lib/utils';
 export default function ArticleEditPage() {
   const { id } = useParams();
   const { data: articleResponse, isLoading, error } = useArticle(Number(id));
-  const { updateArticle, publishArticle } = useArticleActions();
+  const { updateArticle, publishArticle, autoFixArticle } = useArticleActions();
 
   // MẶC ĐỊNH ĐÓNG TAB BÊN PHẢI (TRẠNG THÁI BÀI VIẾT & SEO) THEO YÊU CẦU NGƯỜI DÙNG
   const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(false);
@@ -255,17 +255,28 @@ export default function ArticleEditPage() {
             )}
           </Button>
 
-          {/* Quick link to Content Studio */}
+          {/* Auto-fix SEO */}
           <Button
-            asChild
+            type="button"
             variant="outline"
             size="sm"
+            disabled={autoFixArticle.isPending}
+            onClick={async () => {
+              try {
+                await autoFixArticle.mutateAsync(article.id);
+                toast.success('Đã tự động tối ưu SEO cho bài viết!');
+              } catch {
+                toast.error('Không thể chạy Auto-fix SEO.');
+              }
+            }}
             className="h-9 rounded-[9px] border-[#E8EDF3] text-[#172B4D] hover:bg-[#EAF3FF] hover:text-[#2583E9] hover:border-[#2583E9]/30 text-xs font-medium gap-1.5"
           >
-            <Link href={`/content-studio/${article.id}`}>
+            {autoFixArticle.isPending ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2583E9]" />
+            ) : (
               <Sparkles className="w-3.5 h-3.5 text-[#2583E9]" />
-              <span>Content Studio</span>
-            </Link>
+            )}
+            <span>Auto-fix SEO</span>
           </Button>
 
           {/* Publish Button */}

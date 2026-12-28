@@ -47,7 +47,7 @@ export default function PublishingStats({ days }: PublishingStatsProps) {
     { label: 'Tổng bài viết', value: summary.data?.total ?? '--', accent: 'text-[#2583E9]', badgeBg: 'bg-[#EAF3FF]' },
     { label: 'Điểm SEO TB', value: summary.data?.avg_seo ? `${summary.data.avg_seo}` : '--', accent: 'text-[#16A36A]', badgeBg: 'bg-[#ECFDF5]' },
     { label: 'Số từ TB', value: summary.data?.avg_words ? `${(summary.data.avg_words).toLocaleString()}` : '--', accent: 'text-[#3895E8]', badgeBg: 'bg-[#EAF3FF]' },
-    { label: 'Chi phí AI', value: summary.data?.total_cost ? `$${summary.data.total_cost}` : '$0', accent: 'text-[#E9A23B]', badgeBg: 'bg-[#FEF6E7]' },
+    { label: 'Credit đã dùng', value: `${(summary.data?.total_credits_used ?? 0).toLocaleString()} cr`, accent: 'text-[#E9A23B]', badgeBg: 'bg-[#FEF6E7]' },
   ];
 
   return (

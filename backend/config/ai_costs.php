@@ -3,12 +3,18 @@
 return [
     'serper_cost_per_call_usd' => 0.001,
 
-    // Credit consumption defaults per action
+    // Unified Credit pricing table across ALL AI features (1 single currency: Credit)
     'credits' => [
         'standard_article' => 20,
-        'serp_lookup' => 1,
-        'image_generation' => 5,
+        'bulk_article_unit' => 18,
+        'keyword_research' => 2,
+        'serp_analysis' => 3,
+        'content_gap' => 3,
+        'content_optimization_plan' => 2,
+        'claude_seo_analysis' => 2,
         'seo_autofix' => 2,
+        'image_generation' => 5,
+        'serp_lookup' => 1,
     ],
 
     'models' => [

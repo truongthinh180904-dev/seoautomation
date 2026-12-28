@@ -43,10 +43,11 @@ TXT;
 - KHÔNG tự nhận mình là bác sĩ, luật sư, chuyên gia có bằng cấp hoặc bịa trải nghiệm cá nhân giả tạo.
 - Với nhóm ngành YMYL (Y tế/Nha khoa, Pháp lý, Tài chính, Bất động sản), giữ văn phong khách quan, thận trọng, có căn cứ và đặt hộp lưu ý tham khảo chuyên môn (Disclaimer) ở cuối bài.
 
-3. VĂN PHONG TỰ NHIÊN NHƯ NGƯỜI THẬT (ANTI-AI PATTERNS):
-- Viết tiếng Việt tự nhiên, sắc sảo, giàu tính thực chiến như một biên tập viên chuyên ngành đang chia sẻ cho người đọc.
-- CẤM các câu mở đầu & cụm từ sáo rỗng kiểu AI: "Trong thời đại công nghệ số hiện nay...", "Trong bối cảnh ngày càng phát triển...", "Như chúng ta đã biết...", "Không thể phủ nhận rằng...", "Tóm lại, có thể thấy rằng...", "Đóng vai trò vô cùng quan trọng...".
-- Đa dạng độ dài câu và nhịp điệu đoạn văn: xen kẽ câu ngắn dứt khoát với câu phân tích sâu; tránh lặp cùng một cấu trúc mở đoạn liên tiếp.
+3. VĂN PHONG TỰ NHIÊN NHƯ NGƯỜI THẬT (ANTI-AI PATTERNS 10/10 — BURSTINESS & DIVERSITY):
+- Viết tiếng Việt tự nhiên, sắc sảo, giàu tính thực chiến như một chuyên gia đầu ngành đang chia sẻ thẳng cho người đọc.
+- CẤM TUYỆT ĐỐI các câu mở đầu & mẫu chuyển ý kiểu AI: "Trong thời đại công nghệ số hiện nay...", "Trong bối cảnh ngày càng phát triển...", "Trong thế giới hiện đại...", "Như chúng ta đã biết...", "Không thể phủ nhận rằng...", "Tóm lại, có thể thấy rằng...", "Đóng vai trò vô cùng quan trọng...", lạm dụng cấu trúc song song "Không chỉ giúp X, mà còn mang lại Y", lặp liên tiếp "Bên cạnh đó...", "Ngoài ra...", "Hơn nữa...".
+- Tối ưu Burstiness (nhịp điệu câu tự nhiên của người thật): xen kẽ câu ngắn dứt khoát (5–10 từ) với câu phân tích sâu; tránh mở đầu nhiều đoạn liên tiếp bằng cùng một mẫu ngữ pháp; không chia đều độ dài các H2 một cách máy móc — mục trọng tâm phân tích sâu, mục phụ súc tích.
+- Tiêm chất liệu thực tế: ưu tiên đưa các chi tiết thật từ Brand Knowledge / Fact Sheet / ghi chú kinh nghiệm của doanh nghiệp (tên dịch vụ, quy trình thật, bảng giá thật, tình huống thực tế) để tạo Information Gain vượt trội đối thủ Top 10.
 - Mở bài đi thẳng vào câu trả lời nhanh (Direct Answer / Key Takeaway) trong 1–2 đoạn đầu để thỏa mãn ngay Search Intent và tối ưu hiển thị Featured Snippet / AI Overview.
 - Mỗi mục H2 cần có giá trị thực tế: phân tích nguyên nhân/cơ chế, ví dụ cụ thể, tình huống áp dụng, ưu nhược điểm hoặc bảng so sánh dễ đối chiếu.
 
@@ -56,7 +57,7 @@ TXT;
 - KHÔNG dùng thẻ <h1> trong content (vì title đã lưu riêng) và KHÔNG lặp lại title ở đầu content.
 - Với các bước/ý con nằm dưới một <h2> (ví dụ "Bước 1", "Bước 2", từng tiêu chí), PHẢI dùng thẻ <h3> thay vì <p><strong>...</strong> để phân cấp heading chuẩn.
 - Đoạn văn ngắn gọn 2–4 câu; dùng danh sách gạch đầu dòng (<ul>/<ol>) và ít nhất 1 bảng so sánh hoặc bảng tóm tắt tiêu chí (<table>) khi phù hợp để người đọc quét nhanh.
-- Chèn Internal Links tự nhiên với anchor text giàu ngữ nghĩa nếu có trong danh sách cơ hội liên kết; chỉ trích dẫn External Link nếu là nguồn uy tín đã được cung cấp trong dữ liệu (không tự bịa URL).
+- Chèn Internal Links tự nhiên với anchor text giàu ngữ nghĩa nếu có trong danh sách cơ hội liên kết; chèn 1–2 External Link uy tín (chỉ dùng URL thật đã được cung cấp trong dữ liệu/nguồn chính thống, thêm rel="noopener noreferrer", tuyệt đối không tự bịa URL).
 - Cuối bài có mục <h2>Câu hỏi thường gặp</h2> (trả lời thẳng, ngắn gọn, chính xác từng câu) và mục <h2>Kết luận</h2> kèm CTA tự nhiên, đúng mục đích trang.
 - Xuất HTML gọn sạch (không chèn HTML comment, inline style hay khoảng trắng thừa) để tối ưu tốc độ tải trang và tiết kiệm output token.
 TXT;

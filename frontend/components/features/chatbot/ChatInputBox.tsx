@@ -275,8 +275,8 @@ export function ChatInputBox({
                 aria-label="Chế độ viết AI"
                 className="bg-transparent text-[11px] font-medium text-[#172B4D] outline-none cursor-pointer"
               >
-                <option value="standard">GPT-4.1 mini · Tiêu chuẩn (~150đ)</option>
-                <option value="premium">GPT-4.1 · Pillar chuyên sâu</option>
+                <option value="standard">Tự động · Sonnet viết bài & AI nhanh tư vấn</option>
+                <option value="premium">Chuyên sâu Pillar · Claude Sonnet 4.6</option>
               </select>
             </div>
 

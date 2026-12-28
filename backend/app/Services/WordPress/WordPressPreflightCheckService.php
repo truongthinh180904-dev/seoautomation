@@ -15,6 +15,7 @@ class WordPressPreflightCheckService
     {
         $checks = [
             $this->checkContentNotEmpty($article),
+            $this->checkContentNotPlaceholder($article),
             $this->checkConnection($site),
             $this->checkSeoScoreThreshold($article),
             $this->checkMediaReady($article),
@@ -44,14 +45,29 @@ class WordPressPreflightCheckService
         ];
     }
 
+    protected function checkContentNotPlaceholder(Article $article): array
+    {
+        $content = (string) $article->content;
+        $isPlaceholder = (bool) preg_match(
+            '/nội dung đang được khởi tạo hàng loạt|nội dung đang được (?:tạo|viết|khởi tạo)|lorem ipsum|\bplaceholder\b|\bTODO\b|\bTBD\b|\[insert\s+[^\]]+\]/iu',
+            $content
+        );
+
+        return [
+            'key' => 'content_not_placeholder',
+            'passed' => ! $isPlaceholder,
+            'message' => 'Article content does not contain placeholder text',
+        ];
+    }
+
     protected function checkSeoScoreThreshold(Article $article): array
     {
         $minScore = (int) config('quality.min_seo_score', 70);
 
         return [
             'key' => 'seo_score_threshold',
-            'passed' => $article->seo_score === null || $article->seo_score >= $minScore,
-            'message' => "SEO score is at least {$minScore} or not scored yet",
+            'passed' => $article->seo_score !== null && $article->seo_score >= $minScore,
+            'message' => "SEO score must be present and at least {$minScore}",
         ];
     }
 

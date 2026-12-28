@@ -23,6 +23,15 @@ class WebsiteAutomationRule extends Model
         'alert_ranking_drop_threshold',
         'alert_traffic_drop_percentage',
         'email_notifications_enabled',
+        'autopilot_mode',
+        'publish_schedule_hours',
+        'publish_days_of_week',
+        'articles_per_day_limit',
+        'min_qa_score_for_auto_publish',
+        'auto_ping_index_enabled',
+        'auto_refresh_enabled',
+        'weekly_digest_enabled',
+        'timezone',
     ];
 
     protected $casts = [
@@ -33,6 +42,13 @@ class WebsiteAutomationRule extends Model
         'alert_ranking_drop_threshold' => 'integer',
         'alert_traffic_drop_percentage' => 'integer',
         'email_notifications_enabled' => 'boolean',
+        'publish_schedule_hours' => 'array',
+        'publish_days_of_week' => 'array',
+        'articles_per_day_limit' => 'integer',
+        'min_qa_score_for_auto_publish' => 'integer',
+        'auto_ping_index_enabled' => 'boolean',
+        'auto_refresh_enabled' => 'boolean',
+        'weekly_digest_enabled' => 'boolean',
     ];
 
     /**
@@ -69,6 +85,15 @@ class WebsiteAutomationRule extends Model
                 'alert_ranking_drop_threshold' => 3,
                 'alert_traffic_drop_percentage' => 20,
                 'email_notifications_enabled' => true,
+                'autopilot_mode' => 'semi_auto',
+                'publish_schedule_hours' => ['08:30', '14:00', '20:00'],
+                'publish_days_of_week' => [1, 2, 3, 4, 5, 6, 7],
+                'articles_per_day_limit' => 2,
+                'min_qa_score_for_auto_publish' => 90,
+                'auto_ping_index_enabled' => true,
+                'auto_refresh_enabled' => false,
+                'weekly_digest_enabled' => true,
+                'timezone' => 'Asia/Ho_Chi_Minh',
             ]
         );
     }

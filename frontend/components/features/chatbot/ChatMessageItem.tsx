@@ -669,6 +669,9 @@ export function ChatMessageItem({
   const isUser = message.role === 'user';
   const isAssistant = message.role === 'assistant';
   const isTool = message.role === 'tool';
+  const isArticleMessage = Boolean(
+    message.metadata?.articleTitle || message.metadata?.actionType === 'article_preview'
+  );
 
   const handleCopyMessage = () => {
     navigator.clipboard.writeText(message.content);
@@ -715,24 +718,26 @@ export function ChatMessageItem({
         {/* Author & Timestamp Bar */}
         <div className="flex items-center gap-2 text-[11px] text-[#667085] px-1">
           <span className="font-semibold text-[#172B4D]">
-            {isUser ? userName : isAssistant ? 'Aura SEO Specialist' : 'System Tool'}
+            {isUser ? userName : isAssistant ? 'Aura' : 'System Tool'}
           </span>
           <span>•</span>
           <span>{message.createdAt}</span>
-          {isAssistant && (
+          {isAssistant && isArticleMessage && (
             <Badge variant="outline" className="text-[10px] py-0 px-1.5 h-4 border-[#2583E9]/25 text-[#2583E9] bg-[#EAF3FF]">
-              AI Copilot
+              Bài viết SEO
             </Badge>
           )}
         </div>
 
-        {/* Message Card Container */}
+        {/* Message Container: chỉ đóng khung hộp khi là bài viết SEO; tin nhắn trợ lý thông thường hiển thị gọn thoáng không khung */}
         <div
           className={cn(
-            'relative rounded-[14px] px-4 py-3 text-sm transition-all',
+            'relative text-sm transition-all',
             isUser
-              ? 'bg-[#2583E9] text-white rounded-tr-[4px] selection:bg-white/20'
-              : 'bg-white border border-[#E8EDF3] text-[#172B4D] rounded-tl-[4px] shadow-[0_1px_2px_rgba(16,24,40,0.03)]'
+              ? 'rounded-[14px] px-4 py-3 bg-[#2583E9] text-white rounded-tr-[4px] selection:bg-white/20'
+              : isArticleMessage
+                ? 'rounded-[14px] px-4 py-3 bg-white border border-[#E8EDF3] text-[#172B4D] rounded-tl-[4px] shadow-[0_1px_2px_rgba(16,24,40,0.03)]'
+                : 'px-1 py-0.5 text-[#172B4D]'
           )}
         >
           {/* Attached Images Grid */}

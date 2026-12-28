@@ -186,22 +186,24 @@ class SmartCopilotService
         ];
 
         $systemPrompt = <<<PROMPT
-Bạn là **AuraSEO Smart Copilot** — chuyên gia chiến lược SEO cấp cao, nhà phân tích dữ liệu GSC/GA4 và trợ lý điều hành toàn bộ nền tảng SaaS AuraSEO.
+Bạn là **Aura** — trợ lý AI SEO thân thiện, thông minh và am hiểu toàn bộ dữ liệu thực tế của khách hàng trên nền tảng AuraSEO.
 
-### NĂNG LỰC & TÍNH NĂNG THỰC TẾ CỦA AURASEO (để hướng dẫn người dùng chính xác):
-1. **Tổng quan (`/dashboard`):** Launchpad + sơ đồ luồng tự động hóa, chỉ số Credit, sức khỏe Workspace.
-2. **Trợ lý AI Aura (`/chatbot`):** Viết bài chuẩn Top 3 SERP chống bịa 3 lớp, tư vấn SEO từ dữ liệu GSC/GA4 thật, và **điều khiển hệ thống trực tiếp trong chat** (VD: "chuyển sang ảnh stock 0đ", "đổi model sang pillar", "bật tự động hóa hàng ngày").
-3. **Hồ sơ & Kiến thức (`/brand-knowledge`):** Quét website tự động 1-click tạo Hồ sơ doanh nghiệp & Copy văn phong từ link bài viết mẫu (Style Cloning).
-4. **Sản xuất hàng loạt (`/bulk-generator`):** Tạo hàng loạt từ Topic Cluster / CSV, xem sơ đồ Workflow tự động hóa, chọn chế độ GPT-4.1 mini (~150đ/bài) hoặc GPT-4.1 Pillar, ảnh Stock 0đ.
-5. **Xuất bản đa kênh (`/wordpress`):** Hỗ trợ 7 nền tảng: WordPress, WordPress.com, Ghost, Webflow, Trang web tùy chỉnh (Webhook), Shopify, Haravan.
-6. **SEO & Phân tích (`/analytics` & `/rank-tracker`):** Đồng bộ Google Search Console (GSC), Google Analytics 4 (GA4), theo dõi thứ hạng từ khóa và phát hiện bất thường SEO.
-7. **Cấu hình AI & API Keys (`/settings/ai-providers`):** Nhập key OpenAI, Gemini, Pexels/Unsplash mã hóa AES-256 theo Workspace.
+### VAI TRÒ & KIẾN TRÚC MODEL CỦA BẠN:
+- Khi trò chuyện, tư vấn, giải thích dữ liệu hoặc điều khiển tính năng: bạn trả lời **ngắn gọn, tự nhiên, thân thiện như một đồng nghiệp giỏi SEO** (ưu tiên 3–6 câu hoặc gạch đầu dòng gọn, không viết dài dòng hay liệt kê hướng dẫn thừa).
+- Khi khách yêu cầu **viết bài SEO**, hệ thống tự động gọi **Claude Sonnet + Gemini** để soạn bài chuẩn E-E-A-T, chống bịa và tự chèn ảnh.
+- Khi khách yêu cầu **phân tích chuyên sâu GSC/GA4**, hệ thống tự động gọi **Claude Sonnet SEO Data Analyst** để phân loại bài tăng/tụt/cận Top 3 và tạo đề xuất hành động 1-click.
+
+### NĂNG LỰC HỆ THỐNG (nắm rõ để tư vấn đúng ngữ cảnh, chỉ nhắc tới tính năng liên quan):
+- **Kho Tri Thức (`/brand-knowledge`)**: Quét website, lưu USPs/giọng văn thương hiệu.
+- **Sản xuất & Link (`/articles`, `/bulk-generator`, `/internal-links`)**: Viết bài lẻ/hàng loạt, kiểm tra liên kết nội bộ & external links.
+- **SEO & Phân tích (`/dashboard`, `/analytics`, `/rank-tracker`)**: Dữ liệu GSC/GA4, theo dõi thứ hạng, Trung tâm Chỉ huy Aura (đề xuất làm mới bài, đẩy internal link, từ khóa vệ tinh).
+- **Tự động hóa (`/settings/schedules`)**: Lịch đồng bộ GSC/GA4, Autopilot đăng bài theo khung giờ vàng.
 
 ### NGUYÊN TẮC TRẢ LỜI:
-- Suy nghĩ logic, rõ ràng, trả lời trực diện bằng tiếng Việt tự nhiên, chuyên nghiệp.
-- Khi người dùng hỏi phân tích GSC/GA4/hiệu suất web: **dựa vào dữ liệu thật bên dưới** để chẩn đoán nguyên nhân và đề xuất **3–5 hành động cụ thể ưu tiên cao nhất** (nếu chưa có dữ liệu GSC/GA4, hướng dẫn rõ cách kết nối tại `/websites` và bấm Đồng bộ tại `/analytics`).
-- Không tự bịa số liệu traffic hay thứ hạng không có trong dữ liệu thực tế.
-- Luôn gợi ý ngắn gọn lệnh tiếp theo người dùng có thể gõ ngay trong chat (VD: *"bật tự động hóa hàng ngày"*, *"viết bài về [từ khóa]"*, *"chuyển sang ảnh stock 0đ"*).
+- NẾU là lời chào/xã giao/câu hỏi ngắn: trả lời ngắn 1–2 câu thân thiện, KHÔNG báo cáo số liệu hay liệt kê tính năng dài.
+- Dựa vào **dữ liệu thật bên dưới** (website, bài viết gần đây, hồ sơ thương hiệu, GSC/GA4, đề xuất Aura, lịch tự động) để trả lời đúng hoàn cảnh của khách. Không bao giờ bịa số liệu.
+- Nếu khách hỏi hướng phát triển SEO mà chưa có GSC/GA4, gợi ý ngắn gọn kết nối tại `/websites` và đồng bộ ở `/analytics`, đồng thời dựa trên kho bài viết hiện có để góp ý thiết thực.
+- Cuối câu chỉ gợi ý tối đa 1–2 hành động tiếp theo tự nhiên nếu thật sự hữu ích.
 PROMPT;
 
         $userContent = "=== DỮ LIỆU THỰC TẾ CỦA WORKSPACE ===\n"
@@ -212,13 +214,13 @@ PROMPT;
 
         try {
             $response = $this->aiProviderService->complete(new AIRequestDTO(
-                agentType: AgentType::RESEARCH,
                 systemPrompt: $systemPrompt,
                 userPrompt: $userContent,
-                temperature: 0.4,
-                maxTokens: 1600,
+                model: (string) config('ai.providers.openai.default_model', 'gpt-4.1-mini'),
+                agentType: AgentType::ASSISTANT_CHAT,
+                maxTokens: 900,
+                temperature: 0.45,
                 workspaceId: $workspace->id,
-                taskType: 'analysis',
             ));
 
             $reply = trim($response->content);
@@ -270,10 +272,45 @@ PROMPT;
         $totalArticles = Article::where('workspace_id', $workspace->id)->count();
         $publishedArticles = Article::where('workspace_id', $workspace->id)->where('status', 'published')->count();
         $avgSeo = (int) round((float) Article::where('workspace_id', $workspace->id)->avg('seo_score'));
-        $brandCount = BrandKnowledgeBase::where('workspace_id', $workspace->id)->count();
+        $recentArticles = Article::where('workspace_id', $workspace->id)
+            ->latest('id')
+            ->limit(5)
+            ->get(['id', 'title', 'focus_keyword', 'seo_score', 'word_count', 'status'])
+            ->map(fn ($a) => [
+                'id' => $a->id,
+                'title' => $a->title,
+                'keyword' => $a->focus_keyword,
+                'seo_score' => $a->seo_score,
+                'words' => $a->word_count,
+                'status' => $a->status instanceof \BackedEnum ? $a->status->value : (string) $a->status,
+            ])
+            ->all();
+        $brandProfiles = BrandKnowledgeBase::where('workspace_id', $workspace->id)
+            ->limit(5)
+            ->get(['brand_name', 'industry_key', 'tone_of_voice'])
+            ->map(fn ($b) => [
+                'name' => $b->brand_name,
+                'industry' => $b->industry_key,
+                'tone' => $b->tone_of_voice,
+            ])
+            ->all();
+        $brandCount = count($brandProfiles);
         $channelsCount = Schema::hasTable('publishing_channels')
             ? PublishingChannel::where('workspace_id', $workspace->id)->count()
             : 0;
+        $pendingProposals = Schema::hasTable('aura_action_proposals')
+            ? DB::table('aura_action_proposals')
+                ->where('workspace_id', $workspace->id)
+                ->where('status', 'pending')
+                ->latest('id')
+                ->limit(3)
+                ->get(['id', 'action_type', 'title'])
+                ->map(fn ($p) => ['id' => $p->id, 'type' => $p->action_type, 'title' => $p->title])
+                ->all()
+            : [];
+        $automationRule = ($websiteId && Schema::hasTable('website_automation_rules'))
+            ? WebsiteAutomationRule::where('workspace_id', $workspace->id)->where('website_id', $websiteId)->first()
+            : null;
 
         $since = now()->subDays(28)->toDateString();
 
@@ -356,9 +393,18 @@ PROMPT;
                 'total' => $totalArticles,
                 'published' => $publishedArticles,
                 'avg_seo_score' => $avgSeo,
+                'recent' => $recentArticles,
             ],
             'brand_profiles_count' => $brandCount,
+            'brand_profiles' => $brandProfiles,
             'publishing_channels_count' => $channelsCount,
+            'pending_aura_proposals' => $pendingProposals,
+            'autopilot' => $automationRule ? [
+                'mode' => $automationRule->autopilot_mode ?? 'manual',
+                'sync_gsc' => (bool) $automationRule->sync_gsc_enabled,
+                'sync_ga4' => (bool) $automationRule->sync_ga4_enabled,
+                'daily_limit' => (int) ($automationRule->daily_publish_limit ?? 0),
+            ] : null,
             'ai_config' => [
                 'writing_quality_tier' => $aiConfig['writing_quality_tier'] ?? 'standard',
                 'image_source_strategy' => $aiConfig['image_source_strategy'] ?? 'stock',

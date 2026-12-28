@@ -36,6 +36,8 @@ import { useKeywords } from '@/hooks/useKeywords';
 import { useCurrentSubscription } from '@/hooks/useBilling';
 import { useAnalyticsSummary, useUsageAnalytics, useAICosts } from '@/hooks/useAnalytics';
 import { OnboardingAndHealthBanner } from '@/components/features/dashboard/OnboardingAndHealthBanner';
+import { QuickWriteBar } from '@/components/features/dashboard/QuickWriteBar';
+import { AuraCommandCenterWidget } from '@/components/features/dashboard/AuraCommandCenterWidget';
 import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
@@ -141,8 +143,13 @@ export default function DashboardPage() {
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
 
   // Chart Switcher States: Bar Chart vs Wave (Area) Chart
+  const [chartsMounted, setChartsMounted] = useState(false);
   const [chartType, setChartType] = useState<'bar' | 'wave'>('wave');
-  const [selectedMetric, setSelectedMetric] = useState<'credits' | 'costs' | 'tasks'>('credits');
+  const [selectedMetric, setSelectedMetric] = useState<'credits' | 'tasks'>('credits');
+
+  React.useEffect(() => {
+    setChartsMounted(true);
+  }, []);
 
   const summary = useAnalyticsSummary(days);
   const usage = useUsageAnalytics();
@@ -161,10 +168,10 @@ export default function DashboardPage() {
   const isAnyError = summary.isError || usage.isError || subQuery.isError || aiCostsQuery.isError;
 
   const availableCredits = subQuery.data?.balance?.available_credits ?? 500;
+  const creditsUsed = usage.data?.quota?.creditsUsed ?? subQuery.data?.balance?.cycle_used_credits ?? 0;
+  const creditsLimit = usage.data?.quota?.creditsLimit ?? subQuery.data?.balance?.cycle_granted_credits ?? 100;
   const articlesUsed = usage.data?.quota?.articlesUsed ?? 0;
   const articlesLimit = usage.data?.quota?.articlesLimit ?? 100;
-  const costUsed = usage.data?.quota?.costUsedUsd ?? 0;
-  const costLimit = usage.data?.quota?.costLimitUsd ?? 20.0;
 
   // Chart 1: Donut data
   const donutData = Object.entries(summary.data?.by_status ?? {})
@@ -258,11 +265,11 @@ export default function DashboardPage() {
       description: 'Độ tối ưu SEO trung bình',
     },
     {
-      title: 'Chi phí AI tiêu thụ',
-      value: summary.isLoading ? '...' : `$${(summary.data?.total_cost || 0).toFixed(4)}`,
+      title: 'Credit đã dùng',
+      value: summary.isLoading ? '...' : `${(creditsUsed || summary.data?.total_credits_used || 0).toLocaleString()} cr`,
       icon: Wallet,
       iconBg: 'bg-[#F1F5F9] text-[#667085]',
-      description: 'Ngân sách API đã tiêu thụ',
+      description: 'Tổng Credit tiêu thụ kỳ này',
     },
   ];
 
@@ -361,6 +368,12 @@ export default function DashboardPage() {
         totalKeywords={Number(summary.data?.total_keywords ?? 0)}
       />
 
+      {/* 1-Click Quick Write Bar */}
+      <QuickWriteBar onSuccess={handleRefresh} />
+
+      {/* Closed-Loop SEO Command Center: GA4 + GSC + Claude Data Analyst + Aura Action Engine */}
+      <AuraCommandCenterWidget />
+
       {/* ========================================================= */}
       {/* 1. BIỂU ĐỒ CỘT & BIỂU ĐỒ GỢN SÓNG (TABS)                 */}
       {/* ========================================================= */}
@@ -377,7 +390,7 @@ export default function DashboardPage() {
               </span>
             </div>
             <p className="text-[13px] text-[#667085] font-normal mt-0.5 truncate">
-              Chào buổi sáng, {userName}! Biến động tiêu thụ Credit, chi phí AI và tiến độ bài viết.
+              Chào buổi sáng, {userName}! Biến động tiêu thụ Credit và tiến độ sản xuất bài viết SEO.
             </p>
           </div>
 
@@ -396,18 +409,6 @@ export default function DashboardPage() {
                 )}
               >
                 Tiêu thụ Credit
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedMetric('costs')}
-                className={cn(
-                  'rounded-[8px] px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap cursor-pointer',
-                  selectedMetric === 'costs'
-                    ? 'bg-white text-[#2583E9] shadow-[0_1px_2px_rgba(16,24,40,0.06)]'
-                    : 'text-[#667085] hover:text-[#172B4D]'
-                )}
-              >
-                Chi phí AI ($)
               </button>
               <button
                 type="button"
@@ -457,6 +458,7 @@ export default function DashboardPage() {
 
         {/* Khung vẽ biểu đồ Recharts */}
         <div className="h-72 sm:h-80 w-full pt-2 min-h-[280px]">
+          {chartsMounted && (
           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={280}>
             {chartType === 'bar' ? (
               /* Biểu đồ Cột (Bar Chart) */
@@ -475,9 +477,6 @@ export default function DashboardPage() {
                 />
                 {selectedMetric === 'credits' && (
                   <Bar dataKey="credits" fill="#2583E9" radius={[6, 6, 0, 0]} name="Credit đã dùng" />
-                )}
-                {selectedMetric === 'costs' && (
-                  <Bar dataKey="cost" fill="#3895E8" radius={[6, 6, 0, 0]} name="Chi phí USD ($)" />
                 )}
                 {selectedMetric === 'tasks' && (
                   <Bar dataKey="tasks" fill="#16A36A" radius={[6, 6, 0, 0]} name="Số tác vụ hoàn thành" />
@@ -523,17 +522,6 @@ export default function DashboardPage() {
                     name="Credit đã dùng"
                   />
                 )}
-                {selectedMetric === 'costs' && (
-                  <Area
-                    type="monotone"
-                    dataKey="cost"
-                    stroke="#3895E8"
-                    strokeWidth={2}
-                    fillOpacity={1}
-                    fill="url(#waveGradientInfo)"
-                    name="Chi phí USD ($)"
-                  />
-                )}
                 {selectedMetric === 'tasks' && (
                   <Area
                     type="monotone"
@@ -548,6 +536,7 @@ export default function DashboardPage() {
               </AreaChart>
             )}
           </ResponsiveContainer>
+          )}
         </div>
 
         {/* Thanh tóm tắt nhanh dưới biểu đồ */}
@@ -613,21 +602,14 @@ export default function DashboardPage() {
           })}
         </div>
 
-        {/* 2 Quota Progress Bars */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+        {/* Unified Single Credit Quota Bar (100% Credit-Only Model) */}
+        <div className="mt-4">
           <QuotaProgress
-            title="Hạn mức Bài viết chu kỳ này"
-            used={articlesUsed}
-            limit={articlesLimit}
-            suffix=" bài"
+            title="Ví Credit chu kỳ (Đồng bộ 100% mọi tính năng · Không giới hạn số bài viết)"
+            used={creditsUsed}
+            limit={creditsLimit}
+            suffix=" credits"
             barColor="bg-[#2583E9]"
-          />
-          <QuotaProgress
-            title="Ngân sách AI tiêu thụ tháng"
-            used={costUsed}
-            limit={costLimit}
-            prefix="$"
-            barColor="bg-[#3895E8]"
           />
         </div>
       </div>
@@ -666,7 +648,7 @@ export default function DashboardPage() {
                   <DropdownMenuContent className="w-52 p-1.5">
                     <DropdownMenuItem className="p-0">
                       <Link
-                        href="/content-studio"
+                        href="/articles"
                         className="flex items-center gap-2.5 px-3 py-2 w-full text-xs font-medium text-[#172B4D] hover:text-[#2583E9]"
                       >
                         <FileText className="h-4 w-4 text-[#2583E9]" />
@@ -884,6 +866,7 @@ export default function DashboardPage() {
                 </div>
               ) : (
                 <div className="h-56 min-h-[200px]">
+                  {chartsMounted && (
                   <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={200}>
                     <PieChart>
                       <Pie
@@ -901,15 +884,16 @@ export default function DashboardPage() {
                       <Legend iconType="circle" wrapperStyle={{ fontSize: '11px' }} />
                     </PieChart>
                   </ResponsiveContainer>
+                  )}
                 </div>
               )}
             </div>
 
-            {/* Bảng Chi phí AI theo Website */}
+            {/* Bảng Credit tiêu thụ theo Website */}
             <div className="rounded-[14px] bg-white border border-[#E8EDF3] p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-4">
               <div>
-                <h3 className="text-[15px] font-semibold text-[#172B4D]">Chi phí AI theo Website</h3>
-                <p className="text-xs text-[#667085]">Ngân sách tiêu thụ cho từng tên miền</p>
+                <h3 className="text-[15px] font-semibold text-[#172B4D]">Credit tiêu thụ theo Website</h3>
+                <p className="text-xs text-[#667085]">Tổng Credit đã dùng cho từng tên miền</p>
               </div>
 
               {websiteCosts.length === 0 ? (
@@ -922,19 +906,21 @@ export default function DashboardPage() {
                     <thead>
                       <tr className="border-b border-[#E8EDF3] text-[#98A2B3] font-medium">
                         <th className="pb-2">Website</th>
-                        <th className="pb-2 text-right">Cuộc gọi AI</th>
-                        <th className="pb-2 text-right">Chi phí (USD)</th>
+                        <th className="pb-2 text-right">Lượt xử lý</th>
+                        <th className="pb-2 text-right">Credit đã dùng</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E8EDF3]/70">
-                      {websiteCosts.slice(0, 5).map((site: { website_id: number; name: string; domain: string; calls: number; cost_usd: number }) => (
+                      {websiteCosts.slice(0, 5).map((site: { website_id: number; name: string; domain: string; calls: number; cost_usd: number; credits?: number }) => (
                         <tr key={site.website_id}>
                           <td className="py-2.5 font-medium text-[#172B4D]">
                             <div>{site.name}</div>
                             {site.domain && <div className="text-[10px] text-[#98A2B3]">{site.domain}</div>}
                           </td>
                           <td className="py-2.5 text-right text-[#667085]">{site.calls}</td>
-                          <td className="py-2.5 text-right font-semibold text-[#172B4D]">${site.cost_usd.toFixed(4)}</td>
+                          <td className="py-2.5 text-right font-semibold text-[#2583E9]">
+                            {(site.credits ?? site.calls * 18).toLocaleString()} cr
+                          </td>
                         </tr>
                       ))}
                     </tbody>

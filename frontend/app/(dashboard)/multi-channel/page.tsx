@@ -8,6 +8,7 @@ import {
   MultiPlatformPublishersGrid,
   type PublishingChannelItem,
 } from '@/components/features/publishing/MultiPlatformPublishersGrid';
+import { ProductionSectionTabs } from '@/components/features/articles/ProductionSectionTabs';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import {
@@ -84,6 +85,7 @@ export default function MultiChannelPage() {
 
   return (
     <div className="space-y-6 font-sans">
+      <ProductionSectionTabs />
       {/* Compact Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-6 rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
         <div className="flex items-center gap-3.5">

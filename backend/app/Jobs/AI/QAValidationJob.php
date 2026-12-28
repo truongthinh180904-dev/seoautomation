@@ -101,16 +101,52 @@ class QAValidationJob implements ShouldQueue
         if ($result->success) {
             $data = $result->data;
             $report = $data['qa_report'] ?? [];
+            $score = isset($data['score']) && is_numeric($data['score']) ? (int) round((float) $data['score']) : (int) ($article->seo_score ?? 0);
+            $passed = (bool) ($data['passed'] ?? ($score >= 90));
 
             if (isset($data['score']) && is_numeric($data['score'])) {
-                // Combine algorithmic score with AI score (average or override)
-                // We use AI override here
-                $article->seo_score = $data['score'];
+                $article->seo_score = $score;
                 $article->save();
             }
 
+            // Self-Healing QA Gate: nếu điểm < 90 hoặc chưa pass và chưa từng auto-fix, tự chạy 1 lượt SEOAutoFixService
+            $attempts = (int) data_get($article->pipeline_status, 'qa_autofix_attempts', 0);
+            if ((! $passed || $score < 90) && $attempts < 1) {
+                try {
+                    $statusPayload = (array) ($article->pipeline_status ?? []);
+                    $statusPayload['qa_autofix_attempts'] = $attempts + 1;
+                    $article->forceFill(['pipeline_status' => $statusPayload])->save();
+
+                    app(\App\Services\SEO\SEOAutoFixService::class)->autoFix($article->fresh());
+                    $article->refresh();
+                    Log::info("QA Self-Healing Auto-Fix applied for Article {$article->id} (initial score: {$score}).");
+                } catch (Throwable $fixErr) {
+                    Log::warning("QA Self-Healing Auto-Fix skipped for Article {$article->id}: ".$fixErr->getMessage());
+                }
+            }
+
+            // Autopilot Gate: nếu bật full_auto & đạt ngưỡng QA tối thiểu, tự duyệt và gán khung giờ xuất bản tiếp theo.
+            // Ngành YMYL tuyệt đối tắt tự động duyệt/đăng, bắt buộc người duyệt.
+            if ($article->workspace_id && $article->website_id && $article->status?->value !== 'published') {
+                try {
+                    if (! app(\App\Services\Quality\YmylPolicyService::class)->isYmylArticle($article)) {
+                        $rule = \App\Models\WebsiteAutomationRule::getOrCreateForWebsite($article->workspace_id, $article->website_id);
+                        $minScore = max(50, (int) ($rule->min_qa_score_for_auto_publish ?: 90));
+                        if ($rule->autopilot_mode === 'full_auto' && $score >= $minScore) {
+                            $nextSlot = app(\App\Services\SEO\Automation\SeoAutomationSchedulerService::class)->calculateNextPublishSlot($rule);
+                            $article->update([
+                                'status' => \App\Enums\ArticleStatus::APPROVED,
+                                'scheduled_publish_at' => $article->scheduled_publish_at ?? $nextSlot,
+                            ]);
+                        }
+                    }
+                } catch (Throwable $autoErr) {
+                    Log::debug("QA Autopilot schedule check skipped for Article {$article->id}: ".$autoErr->getMessage());
+                }
+            }
+
             $qualityReportService->generate($article->fresh(['keyword', 'wordpressSite']));
-            $pipeline->complete($article->fresh(), 'quality_check', 'Đã kiểm tra chất lượng bài viết.');
+            $pipeline->complete($article->fresh(), 'quality_check', "Đã kiểm tra chất lượng bài viết (QA: {$score}/100).");
 
             Log::info("QA Validation Report for Article {$article->id}: ".json_encode($report));
         } else {

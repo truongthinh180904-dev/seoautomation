@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ShieldCheck, CreditCard, Building2, ArrowLeft, Loader2, AlertTriangle, LayoutDashboard } from 'lucide-react';
+import { ShieldCheck, CreditCard, Building2, ArrowLeft, Loader2, AlertTriangle, LayoutDashboard, ListOrdered } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -16,18 +16,23 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isAuthenticated } = useAuthStore();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const isSuperAdmin =
     user?.role === 'super_admin' ||
     Boolean((user as { is_platform_admin?: boolean } | null)?.is_platform_admin);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (mounted && !isAuthenticated) {
       router.push('/login');
     }
-  }, [isAuthenticated, router]);
+  }, [mounted, isAuthenticated, router]);
 
-  if (!isAuthenticated || !user) {
+  if (!mounted || !isAuthenticated || !user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
         <Loader2 className="h-8 w-8 animate-spin text-[#2583E9]" />
@@ -75,6 +80,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       label: 'Quản lý Workspaces & Credit',
       href: '/admin/workspaces',
       icon: Building2,
+      exact: false,
+    },
+    {
+      label: 'Hàng đợi tác vụ (Queue)',
+      href: '/admin/queue',
+      icon: ListOrdered,
       exact: false,
     },
   ];

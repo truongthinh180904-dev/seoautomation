@@ -222,6 +222,7 @@ function extractKeywordFromPrompt(text: string, fallbackKeyword: string): string
     if (match && match[1]) {
       const candidate = match[1]
         .replace(/\s+(và|theo|với|bằng|chuẩn seo|ngay|đi|cho tôi|giúp tôi).*$/i, '')
+        .replace(/(?:\s+(?:nha|nhé|nhe|nhá|nghen|ạ|nhanh|luôn|giúp mình|cho mình|dùm|hộ))+\s*[!.?]*$/i, '')
         .trim();
       const lowerCand = candidate.toLowerCase();
       if (
@@ -1420,24 +1421,9 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
               className="hidden sm:inline-flex items-center gap-2 rounded-[9px] border border-[#E8EDF3] bg-[#F8FAFC] px-3 py-1.5 text-[11px] font-medium text-[#172B4D] hover:border-[#2583E9]/40 hover:bg-[#EAF3FF]/60 transition-all cursor-pointer"
               title="Bấm để mở nhanh Cấu hình viết bài & Chế độ AI"
             >
-              <span className="inline-flex items-center gap-1 text-[#172B4D] font-semibold">
-                <Briefcase className="h-3 w-3 text-[#2583E9]" />
-                {activeSkill ? activeSkill.brand_name : 'Skill: Mặc định'}
-              </span>
-              <span className="text-[#E8EDF3]">|</span>
               <span className="inline-flex items-center gap-1 text-[#2583E9] font-semibold">
                 <Sparkles className="h-3 w-3 text-[#2583E9]" />
                 {modeLabels[currentMode]}
-              </span>
-              <span className="text-[#E8EDF3]">|</span>
-              <span className="inline-flex items-center gap-1 text-[#667085]">
-                <FileText className="h-3 w-3 text-[#667085]" />
-                {currentLengthLabel}
-              </span>
-              <span className="text-[#E8EDF3]">|</span>
-              <span className="inline-flex items-center gap-1 text-[#667085]">
-                <ImageIcon className="h-3 w-3 text-[#3895E8]" />
-                {currentImageLabel}
               </span>
             </button>
 
@@ -1953,79 +1939,12 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
           onRejectAction={handleRejectAction}
         />
 
-        {/* Skill Quick Selector Bar (Chọn Skill Doanh nghiệp 1-click) */}
-        <div className="shrink-0 border-t border-[#E8EDF3] bg-[#F8FAFC] px-3 py-1.5">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-            <span className="text-[11px] font-semibold text-[#667085] uppercase tracking-wider shrink-0 flex items-center gap-1 mr-1">
-              <Sparkles className="h-3 w-3 text-[#2583E9]" />
-              Skill:
-            </span>
-
-            {/* Nút 1: Mặc định (Website) */}
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedSkillId('auto');
-                toast.info('🎯 Đã chuyển sang Skill mặc định theo hồ sơ Website.');
-              }}
-              className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all shrink-0 cursor-pointer',
-                selectedSkillId === 'auto'
-                  ? 'bg-[#2583E9] text-white font-semibold'
-                  : 'bg-white text-[#172B4D] border border-[#E8EDF3] hover:border-[#2583E9]/40 hover:bg-[#EAF3FF]/50'
-              )}
-            >
-              <span>⚙️ Mặc định (Website)</span>
-              {selectedSkillId === 'auto' && (
-                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-              )}
-            </button>
-
-            {/* Danh sách các Skill Brand Knowledge */}
-            {brandKnowledgeList?.map((bk) => {
-              const isSelected = selectedSkillId === bk.id;
-              const skillTitle = bk.brand_name || `Skill #${bk.id}`;
-              return (
-                <button
-                  key={bk.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedSkillId(bk.id);
-                    toast.success(`🎯 Đã kích hoạt Skill: ${skillTitle}`);
-                  }}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all shrink-0 cursor-pointer',
-                    isSelected
-                      ? 'bg-[#2583E9] text-white font-semibold'
-                      : 'bg-white text-[#172B4D] border border-[#E8EDF3] hover:border-[#2583E9]/40 hover:bg-[#EAF3FF]/50'
-                  )}
-                  title={`${skillTitle} • ${bk.industry_key || 'Đa ngành'}`}
-                >
-                  <span>🌟 {skillTitle}</span>
-                  {isSelected && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                  )}
-                </button>
-              );
-            })}
-
-            {/* Nút cuối: + Thêm Skill */}
-            <Link
-              href="/brand-knowledge"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-[#2583E9] bg-[#EAF3FF] border border-dashed border-[#2583E9]/40 hover:bg-[#DCEBFF] transition-colors shrink-0 cursor-pointer"
-              title="Mở trang Quản lý Hồ sơ Doanh nghiệp để thêm Skill mới"
-            >
-              <span>+ Thêm Skill</span>
-            </Link>
-          </div>
-        </div>
-
-        {/* Input Box Bottom (Gọn gàng, tối đa diện tích đọc & chat) */}
+        {/* Input Box Bottom (Tối giản, tối đa diện tích đọc & chat) */}
         <div className="shrink-0 border-t border-[#E8EDF3] bg-white p-2.5 md:p-3.5">
           <ChatInputBox
             onSendMessage={handleSendMessage}
             isLoading={isAiLoading}
-            placeholder={`Nhập yêu cầu (VD: "Tạo bài viết về từ khóa nha khoa smile 10 năm kinh nghiệm")...`}
+            placeholder='Nhắn tự nhiên với Aura (VD: "Viết bài nha khoa quận 1", "Traffic tuần này sao rồi?")...'
           />
         </div>
       </div>

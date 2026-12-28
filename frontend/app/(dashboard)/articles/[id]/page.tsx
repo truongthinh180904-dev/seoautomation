@@ -1,19 +1,62 @@
 "use client";
 
+import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Edit, ExternalLink, Loader2, Send } from 'lucide-react';
+import {
+  ArrowLeft,
+  Edit,
+  Eye,
+  ExternalLink,
+  Loader2,
+  Send,
+  Sparkles,
+  BarChart3,
+  FileText,
+  Clock,
+  SlidersHorizontal,
+  PanelRightClose,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ArticlePreview from '@/components/features/articles/ArticlePreview';
+import ArticleEditor from '@/components/features/articles/ArticleEditor';
+import SEOScorePanel from '@/components/features/articles/ArticleEditor/SEOScorePanel';
+import ArticleImportSettings from '@/components/features/articles/ArticleImportSettings';
+import ArticleTimeline from '@/components/features/articles/ArticleTimeline';
 import { useArticle, useArticleActions } from '@/hooks/useArticles';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 export default function ArticleDetailPage() {
   const { id } = useParams();
   const articleId = Number(id);
   const { data: articleResponse, isLoading, error } = useArticle(articleId);
-  const { autoFixArticle, publishArticle } = useArticleActions();
+  const { updateArticle, autoFixArticle, publishArticle } = useArticleActions();
   const article = articleResponse?.data;
+
+  const [mode, setMode] = useState<'preview' | 'edit'>('preview');
+  const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(true);
+  const [activeRightTab, setActiveRightTab] = useState<'seo' | 'settings' | 'timeline'>('seo');
+
+  const [editorValues, setEditorValues] = useState<{
+    title: string;
+    content: string;
+    metaDescription: string;
+  }>({
+    title: '',
+    content: '',
+    metaDescription: '',
+  });
+
+  useEffect(() => {
+    if (article) {
+      setEditorValues({
+        title: article.title || '',
+        content: article.content || '',
+        metaDescription: article.seo_description || '',
+      });
+    }
+  }, [article]);
 
   if (isLoading) {
     return (
@@ -34,7 +77,47 @@ export default function ArticleDetailPage() {
     );
   }
 
-  const canPublish = ['review', 'approved'].includes(article.status) && !!article.wordpress_site;
+  const canPublish = ['review', 'approved', 'draft'].includes(article.status) && !!article.wordpress_site;
+
+  const handleSave = async (updatedData: { title: string; content: string; metaDescription: string }) => {
+    try {
+      await updateArticle.mutateAsync({
+        id: article.id,
+        data: {
+          title: updatedData.title,
+          content: updatedData.content,
+          seo_description: updatedData.metaDescription,
+        },
+      });
+      toast.success('Đã lưu thay đổi bài viết!');
+    } catch {
+      toast.error('Không thể lưu bài viết.');
+    }
+  };
+
+  const handleStatusChange = async (newStatus: Article['status']) => {
+    try {
+      await updateArticle.mutateAsync({
+        id: article.id,
+        data: { status: newStatus },
+      });
+      toast.success(`Đã cập nhật trạng thái: ${newStatus}`);
+    } catch {
+      toast.error('Lỗi cập nhật trạng thái.');
+    }
+  };
+
+  const handleSettingsSave = async (payload: ArticleUpdatePayload) => {
+    try {
+      await updateArticle.mutateAsync({
+        id: article.id,
+        data: payload,
+      });
+      toast.success('Đã lưu cài đặt bài viết!');
+    } catch {
+      toast.error('Không thể lưu cài đặt bài viết.');
+    }
+  };
 
   const handlePublish = async () => {
     if (!window.confirm('Duyệt bài và gửi lên WordPress site đã kết nối?')) {
@@ -49,57 +132,235 @@ export default function ArticleDetailPage() {
     }
   };
 
+  const handleAutoFix = async () => {
+    try {
+      await autoFixArticle.mutateAsync(article.id);
+      toast.success('Đã tự động tối ưu SEO & cấu trúc bài viết!');
+    } catch {
+      toast.error('Không thể chạy Auto-fix SEO.');
+    }
+  };
+
+  const timelineEvents: Array<{ id: string; status: string; user: string; timestamp: string; note?: string }> = [];
+  if (article.created_at) {
+    timelineEvents.push({
+      id: 'init',
+      status: 'draft',
+      user: 'Khởi tạo từ khóa',
+      timestamp: new Date(article.created_at).toLocaleString('vi-VN'),
+      note: `Từ khóa: ${article.keyword?.keyword || article.focus_keyword || 'N/A'}`,
+    });
+  }
+  if (article.published_at || article.status === 'published') {
+    timelineEvents.push({
+      id: 'published',
+      status: 'published',
+      user: `Xuất bản (${article.wordpress_site?.name || 'Web'})`,
+      timestamp: article.published_at ? new Date(article.published_at).toLocaleString('vi-VN') : 'Đã xuất bản',
+      note: article.wordpress_post_url || article.wordpress_url || 'Đã đẩy lên CMS',
+    });
+  }
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-col gap-4 rounded-[14px] border border-[#E8EDF3] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
+    <div className="mx-auto max-w-[1560px] space-y-5 pb-12">
+      {/* Unified Header */}
+      <div className="flex flex-col gap-3 rounded-[14px] border border-[#E8EDF3] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center gap-3 min-w-0">
           <Link href="/articles">
             <Button variant="ghost" size="icon-sm" className="rounded-[9px] text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D]">
               <ArrowLeft className="h-4 w-4" />
             </Button>
           </Link>
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-[#172B4D]">Xem bài viết</h1>
-            <p className="text-xs text-[#667085]">Bản xem trước nội dung & thông số Onpage</p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg font-semibold tracking-tight text-[#172B4D] truncate">
+                {article.title || `Bài viết #${article.id}`}
+              </h1>
+              <span className="rounded-full bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-[#667085] border border-[#E8EDF3] shrink-0">
+                #{article.id}
+              </span>
+            </div>
+            <p className="text-xs text-[#667085]">
+              Xem trước, chỉnh sửa, kiểm duyệt QA &amp; xuất bản trong cùng 1 màn hình
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Preview / Edit Switcher */}
+          <div className="inline-flex items-center rounded-[10px] border border-[#E8EDF3] bg-[#F8FAFC] p-0.5">
+            <button
+              type="button"
+              onClick={() => setMode('preview')}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                mode === 'preview'
+                  ? 'bg-white text-[#2583E9] shadow-[0_1px_2px_rgba(16,24,40,0.06)] font-semibold'
+                  : 'text-[#667085] hover:text-[#172B4D]'
+              )}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              Xem trước
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('edit')}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                mode === 'edit'
+                  ? 'bg-white text-[#2583E9] shadow-[0_1px_2px_rgba(16,24,40,0.06)] font-semibold'
+                  : 'text-[#667085] hover:text-[#172B4D]'
+              )}
+            >
+              <Edit className="h-3.5 w-3.5" />
+              Chỉnh sửa &amp; SEO
+            </button>
+          </div>
+
+          {mode === 'edit' && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsRightSidebarOpen((v) => !v)}
+              className="h-9 rounded-[9px] text-xs gap-1.5"
+            >
+              {isRightSidebarOpen ? (
+                <>
+                  <PanelRightClose className="h-3.5 w-3.5" />
+                  Ẩn bảng SEO
+                </>
+              ) : (
+                <>
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#2583E9]" />
+                  Bảng SEO
+                </>
+              )}
+            </Button>
+          )}
+
           <Button
-            className="rounded-[9px] bg-[#16A36A] text-white hover:bg-[#138A59]"
-            disabled={!canPublish || publishArticle.isPending}
-            onClick={handlePublish}
-            title={article.wordpress_site ? 'Gửi bài lên WordPress' : 'Bài viết chưa gắn WordPress site'}
+            variant="outline"
+            size="sm"
+            className="h-9 rounded-[9px] text-xs gap-1.5"
+            onClick={handleAutoFix}
+            disabled={autoFixArticle.isPending}
           >
-            {publishArticle.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Send className="mr-1.5 h-4 w-4" />}
-            Gửi WordPress
+            {autoFixArticle.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2583E9]" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 text-[#2583E9]" />
+            )}
+            Auto-fix SEO
           </Button>
+
           {article.review_token && (
             <Link href={`/review/${article.review_token}`} target="_blank">
-              <Button variant="outline" className="rounded-[9px]">
-                <ExternalLink className="mr-1.5 h-4 w-4" />
-                Link duyệt public
+              <Button variant="outline" size="sm" className="h-9 rounded-[9px] text-xs gap-1.5">
+                <ExternalLink className="h-3.5 w-3.5" />
+                Link duyệt
               </Button>
             </Link>
           )}
-          <Link href={`/articles/${article.id}/edit`}>
-            <Button className="rounded-[9px]">
-              <Edit className="mr-1.5 h-4 w-4" />
-              Sửa bài
-            </Button>
-          </Link>
+
           <Button
-            variant="outline"
-            className="rounded-[9px]"
-            onClick={() => autoFixArticle.mutate(article.id)}
-            disabled={autoFixArticle.isPending}
+            size="sm"
+            className="h-9 rounded-[9px] bg-[#16A36A] text-white hover:bg-[#138A59] text-xs gap-1.5"
+            disabled={!canPublish || publishArticle.isPending}
+            onClick={handlePublish}
+            title={article.wordpress_site ? 'Duyệt & gửi bài lên WordPress' : 'Bài viết chưa gắn kênh xuất bản'}
           >
-            Auto-fix SEO
+            {publishArticle.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+            Gửi WordPress
           </Button>
         </div>
       </div>
 
-      <ArticlePreview article={article} />
+      {/* Unified Body */}
+      {mode === 'preview' ? (
+        <ArticlePreview article={article} />
+      ) : (
+        <div className="flex flex-col xl:flex-row gap-6 items-start">
+          <div className={cn('w-full transition-all', isRightSidebarOpen ? 'xl:w-[calc(100%-380px)]' : 'w-full')}>
+            <ArticleEditor
+              initialTitle={article.title || ''}
+              initialContent={article.content || ''}
+              initialMetaDescription={article.seo_description || ''}
+              keyword={article.keyword?.keyword || article.focus_keyword || ''}
+              onSave={handleSave}
+              isSaving={updateArticle.isPending}
+              hideSeoPanel={true}
+              onValuesChange={(vals) => setEditorValues(vals)}
+            />
+          </div>
+
+          {isRightSidebarOpen && (
+            <div className="w-full xl:w-[360px] shrink-0 space-y-4 sticky top-20">
+              <div className="flex items-center p-1 bg-[#F8FAFC] rounded-[11px] border border-[#E8EDF3]">
+                <button
+                  type="button"
+                  onClick={() => setActiveRightTab('seo')}
+                  className={cn(
+                    'flex-1 py-1.5 text-xs font-semibold rounded-[8px] transition-all flex items-center justify-center gap-1.5 cursor-pointer',
+                    activeRightTab === 'seo'
+                      ? 'bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.05)]'
+                      : 'text-[#667085] hover:text-[#172B4D]'
+                  )}
+                >
+                  <BarChart3 className="w-3.5 h-3.5 text-[#16A36A]" />
+                  SEO Score
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveRightTab('settings')}
+                  className={cn(
+                    'flex-1 py-1.5 text-xs font-semibold rounded-[8px] transition-all flex items-center justify-center gap-1.5 cursor-pointer',
+                    activeRightTab === 'settings'
+                      ? 'bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.05)]'
+                      : 'text-[#667085] hover:text-[#172B4D]'
+                  )}
+                >
+                  <FileText className="w-3.5 h-3.5 text-[#2583E9]" />
+                  Cài đặt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveRightTab('timeline')}
+                  className={cn(
+                    'flex-1 py-1.5 text-xs font-semibold rounded-[8px] transition-all flex items-center justify-center gap-1.5 cursor-pointer',
+                    activeRightTab === 'timeline'
+                      ? 'bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(16,24,40,0.05)]'
+                      : 'text-[#667085] hover:text-[#172B4D]'
+                  )}
+                >
+                  <Clock className="w-3.5 h-3.5 text-[#3895E8]" />
+                  Lịch sử
+                </button>
+              </div>
+
+              {activeRightTab === 'seo' && (
+                <SEOScorePanel
+                  content={editorValues.content || article.content || ''}
+                  title={editorValues.title || article.title || ''}
+                  metaDescription={editorValues.metaDescription || article.seo_description || ''}
+                  keyword={article.keyword?.keyword || article.focus_keyword || ''}
+                />
+              )}
+
+              {activeRightTab === 'settings' && (
+                <ArticleImportSettings
+                  article={article}
+                  onSave={handleSettingsSave}
+                  onStatusChange={handleStatusChange}
+                  isSaving={updateArticle.isPending}
+                />
+              )}
+
+              {activeRightTab === 'timeline' && <ArticleTimeline events={timelineEvents} />}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

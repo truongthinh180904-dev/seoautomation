@@ -125,33 +125,42 @@ class CostTrackingService
 
         $creditShortage = $balance->availableCredits < $requiredCredits;
 
-        // Đếm bài viết đã tạo trong chu kỳ hiện tại
+        // Đếm bài viết đã tạo trong chu kỳ hiện tại (chỉ để thống kê — không giới hạn cứng số bài, đồng bộ 100% theo Credit)
         $periodStart = $balance->periodStart ?? now()->startOfMonth();
         $articlesUsed = Article::where('workspace_id', $workspaceModel->id)
             ->where('created_at', '>=', $periodStart)
             ->count();
-        $articlesLimit = (int) $plan->articles_limit_per_cycle;
-        $articlesExceeded = $articlesLimit > 0 && $articlesUsed >= $articlesLimit;
+        $articlesLimit = null;
+        $articlesExceeded = false;
 
-        $canProceed = ! $creditShortage && ! $articlesExceeded;
+        $actualCostUsedUsd = (float) AiUsageLog::where('workspace_id', $workspaceModel->id)
+            ->where('created_at', '>=', $periodStart)
+            ->sum('cost_usd');
+        if ($actualCostUsedUsd <= 0 && $workspaceModel->legacy_tenant_id) {
+            $actualCostUsedUsd = (float) AiUsageLog::where('tenant_id', $workspaceModel->legacy_tenant_id)
+                ->where('created_at', '>=', $periodStart)
+                ->sum('cost_usd');
+        }
+
+        $canProceed = ! $creditShortage;
 
         $message = null;
         if ($creditShortage) {
             $message = sprintf('Không đủ credit (cần %d, hiện có %d).', $requiredCredits, $balance->availableCredits);
-        } elseif ($articlesExceeded) {
-            $message = sprintf('Đã đạt giới hạn bài viết của gói (%d bài).', $articlesLimit);
         }
 
         return new QuotaCheckResultDTO(
             canProceed: $canProceed,
             articlesExceeded: $articlesExceeded,
             costExceeded: $creditShortage,
-            warningThreshold: ($articlesLimit > 0 && ($articlesUsed / $articlesLimit) >= 0.8) || ($balance->availableCredits <= 50),
+            warningThreshold: $balance->availableCredits <= 50,
             articlesLimit: $articlesLimit,
             articlesUsed: $articlesUsed,
-            costLimitUsd: (float) $balance->cycleGrantedCredits,
-            costUsedUsd: (float) $balance->cycleUsedCredits,
-            message: $message
+            costLimitUsd: null,
+            costUsedUsd: round($actualCostUsedUsd, 6),
+            message: $message,
+            creditsLimit: (int) $balance->cycleGrantedCredits,
+            creditsUsed: (int) $balance->cycleUsedCredits,
         );
     }
 
@@ -211,10 +220,26 @@ class CostTrackingService
             ->map(fn ($value) => round((float) $value, 6))
             ->all();
 
+        $workspace = Workspace::where('legacy_tenant_id', $tenantId)->first();
+        $creditsByAction = [];
+        if ($workspace) {
+            $creditsByAction = \App\Models\CreditTransaction::query()
+                ->where('workspace_id', $workspace->id)
+                ->where('amount', '<', 0)
+                ->where('created_at', '>=', now()->startOfMonth())
+                ->select('reference_type', DB::raw('ABS(SUM(amount)) as total_credits'))
+                ->groupBy('reference_type')
+                ->pluck('total_credits', 'reference_type')
+                ->map(fn ($v) => (int) $v)
+                ->all();
+        }
+
         return [
             'subscription' => $subscription,
             'quota' => $this->checkQuota($tenantId)->toArray(),
             'cost_by_job_type' => $costByJobType,
+            'credits_by_action' => $creditsByAction,
+            'credit_pricing' => config('ai_costs.credits', []),
         ];
     }
 

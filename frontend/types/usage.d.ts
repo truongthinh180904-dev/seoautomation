@@ -25,9 +25,13 @@ interface UsageAnalytics {
     articlesUsed: number;
     costLimitUsd: number | null;
     costUsedUsd: number;
+    creditsLimit?: number | null;
+    creditsUsed?: number | null;
     message: string | null;
   };
   cost_by_job_type: Record<string, number>;
+  credits_by_action?: Record<string, number>;
+  credit_pricing?: Record<string, number>;
 }
 
 interface AnalyticsSummaryResponse {
@@ -38,6 +42,7 @@ interface AnalyticsSummaryResponse {
   avg_seo: number;
   avg_words: number;
   total_cost: number;
+  total_credits_used?: number;
   credit_history_daily?: Array<{
     date: string;
     credits_used: number;

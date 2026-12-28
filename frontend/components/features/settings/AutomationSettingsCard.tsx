@@ -30,6 +30,15 @@ export interface WebsiteAutomationRulesData {
   alert_ranking_drop_threshold: number;
   alert_traffic_drop_percentage: number;
   email_notifications_enabled: boolean;
+  autopilot_mode?: 'manual' | 'semi_auto' | 'full_auto';
+  publish_schedule_hours?: string[];
+  publish_days_of_week?: number[];
+  articles_per_day_limit?: number;
+  min_qa_score_for_auto_publish?: number;
+  auto_ping_index_enabled?: boolean;
+  auto_refresh_enabled?: boolean;
+  weekly_digest_enabled?: boolean;
+  timezone?: string;
   updated_at?: string;
 }
 
@@ -58,7 +67,17 @@ export function AutomationSettingsCard({
     alert_ranking_drop_threshold: 3,
     alert_traffic_drop_percentage: 20,
     email_notifications_enabled: true,
+    autopilot_mode: 'semi_auto',
+    publish_schedule_hours: ['08:30', '14:00', '20:00'],
+    publish_days_of_week: [1, 2, 3, 4, 5, 6, 7],
+    articles_per_day_limit: 2,
+    min_qa_score_for_auto_publish: 90,
+    auto_ping_index_enabled: true,
+    auto_refresh_enabled: false,
+    weekly_digest_enabled: true,
+    timezone: 'Asia/Ho_Chi_Minh',
   });
+  const [newHourInput, setNewHourInput] = useState('09:00');
 
   const fetchRules = useCallback(async () => {
     try {
@@ -156,6 +175,182 @@ export function AutomationSettingsCard({
       </CardHeader>
 
       <CardContent className="space-y-6 pt-2">
+        {/* Section 0: Autopilot Publishing & Guardrails */}
+        <div className="space-y-4 pb-5 border-b border-[#E8EDF3]">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#172B4D]">
+              <ShieldCheck className="h-4 w-4 text-[#16A36A]" />
+              <span>Chế độ Tự Động Hóa &amp; Khung Giờ Đăng Bài (Autopilot Guardrails)</span>
+            </div>
+            <Badge className="bg-[#EAF3FF] text-[#2583E9] text-[11px]">
+              Múi giờ: {rules.timezone || 'Asia/Ho_Chi_Minh'}
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {([
+              {
+                key: 'manual',
+                title: 'Gợi ý (Manual)',
+                desc: 'AI viết xong lưu nháp, người dùng tự rà soát & bấm đăng.',
+              },
+              {
+                key: 'semi_auto',
+                title: 'Duyệt 1-Click (Khuyên dùng)',
+                desc: 'Tự viết, tự QA ≥ 90, gửi đề xuất để duyệt 1-Click lên lịch.',
+              },
+              {
+                key: 'full_auto',
+                title: 'Tự chạy toàn phần (Full-Auto)',
+                desc: 'Tự viết → QA ≥ 90 → Tự đăng đúng khung giờ vàng → Ping Index.',
+              },
+            ] as const).map((mode) => {
+              const active = (rules.autopilot_mode || 'semi_auto') === mode.key;
+              return (
+                <button
+                  key={mode.key}
+                  type="button"
+                  onClick={() => setRules({ ...rules, autopilot_mode: mode.key })}
+                  className={`text-left rounded-[12px] border p-3.5 transition-all cursor-pointer ${
+                    active
+                      ? 'border-[#2583E9] bg-[#EAF3FF]/60 ring-1 ring-[#2583E9]/25'
+                      : 'border-[#E8EDF3] bg-white hover:border-[#D5DFEC]'
+                  }`}
+                >
+                  <p className="text-xs font-semibold text-[#172B4D]">{mode.title}</p>
+                  <p className="mt-1 text-[11px] text-[#667085]">{mode.desc}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-[#172B4D]">Khung giờ đăng bài tự động</Label>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(rules.publish_schedule_hours && rules.publish_schedule_hours.length > 0
+                  ? rules.publish_schedule_hours
+                  : ['08:30', '14:00', '20:00']
+                ).map((hr) => (
+                  <span
+                    key={hr}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#EAF3FF] px-2.5 py-1 text-xs font-mono font-semibold text-[#2583E9]"
+                  >
+                    {hr}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRules({
+                          ...rules,
+                          publish_schedule_hours: (rules.publish_schedule_hours || []).filter((h) => h !== hr),
+                        })
+                      }
+                      className="text-[#2583E9]/70 hover:text-[#E35D5B] cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5 pt-1">
+                <Input
+                  type="time"
+                  value={newHourInput}
+                  onChange={(e) => setNewHourInput(e.target.value)}
+                  className="h-8 w-28 text-xs font-mono"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs"
+                  onClick={() => {
+                    const current = rules.publish_schedule_hours || ['08:30', '14:00', '20:00'];
+                    if (newHourInput && !current.includes(newHourInput)) {
+                      setRules({
+                        ...rules,
+                        publish_schedule_hours: [...current, newHourInput].sort(),
+                      });
+                    }
+                  }}
+                >
+                  + Thêm giờ
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="articles_per_day" className="text-xs font-medium text-[#172B4D]">
+                Giới hạn đăng tối đa / ngày
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="articles_per_day"
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={rules.articles_per_day_limit ?? 2}
+                  onChange={(e) =>
+                    setRules({ ...rules, articles_per_day_limit: parseInt(e.target.value, 10) || 1 })
+                  }
+                  className="w-20 text-center font-mono text-sm"
+                />
+                <span className="text-xs text-[#667085]">bài / ngày</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="min_qa_auto" className="text-xs font-medium text-[#172B4D]">
+                Ngưỡng QA tối thiểu để tự đăng
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="min_qa_auto"
+                  type="number"
+                  min={50}
+                  max={100}
+                  value={rules.min_qa_score_for_auto_publish ?? 90}
+                  onChange={(e) =>
+                    setRules({ ...rules, min_qa_score_for_auto_publish: parseInt(e.target.value, 10) || 90 })
+                  }
+                  className="w-20 text-center font-mono text-sm"
+                />
+                <span className="text-xs text-[#667085]">/ 100 điểm</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <label className="flex items-center justify-between p-3 rounded-[10px] border border-[#E8EDF3] bg-[#F8FAFC] cursor-pointer">
+              <span className="text-xs font-medium text-[#172B4D]">Auto-Ping Index sau đăng</span>
+              <input
+                type="checkbox"
+                checked={rules.auto_ping_index_enabled ?? true}
+                onChange={(e) => setRules({ ...rules, auto_ping_index_enabled: e.target.checked })}
+                className="h-4 w-4 accent-[#2583E9]"
+              />
+            </label>
+            <label className="flex items-center justify-between p-3 rounded-[10px] border border-[#E8EDF3] bg-[#F8FAFC] cursor-pointer">
+              <span className="text-xs font-medium text-[#172B4D]">Aura tự Refresh bài tụt hạng</span>
+              <input
+                type="checkbox"
+                checked={rules.auto_refresh_enabled ?? false}
+                onChange={(e) => setRules({ ...rules, auto_refresh_enabled: e.target.checked })}
+                className="h-4 w-4 accent-[#2583E9]"
+              />
+            </label>
+            <label className="flex items-center justify-between p-3 rounded-[10px] border border-[#E8EDF3] bg-[#F8FAFC] cursor-pointer">
+              <span className="text-xs font-medium text-[#172B4D]">Báo cáo SEO tuần tự động</span>
+              <input
+                type="checkbox"
+                checked={rules.weekly_digest_enabled ?? true}
+                onChange={(e) => setRules({ ...rules, weekly_digest_enabled: e.target.checked })}
+                className="h-4 w-4 accent-[#2583E9]"
+              />
+            </label>
+          </div>
+        </div>
+
         {/* Section 1: Schedule Toggles */}
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-[#172B4D]">

@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\Website;
 use App\Models\Workspace;
 use App\Services\Billing\CreditLedgerService;
+use App\Services\Quality\YmylPolicyService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -90,8 +91,14 @@ class BulkGenerationService
 
         $batchUuid = (string) Str::uuid();
 
+        $isYmylWebsite = app(YmylPolicyService::class)->isYmylWebsite($website);
+        $autoPublish = $isYmylWebsite ? false : (bool) ($data['auto_publish'] ?? false);
+        $publishMode = $isYmylWebsite
+            ? 'draft'
+            : (string) ($data['publish_mode'] ?? ($autoPublish ? 'publish' : 'draft'));
+
         /** @var BulkBatch $batch */
-        $batch = DB::transaction(function () use ($workspace, $website, $data, $actor, $batchUuid, $totalItems, $unitCost, $totalCredits, $items) {
+        $batch = DB::transaction(function () use ($workspace, $website, $data, $actor, $batchUuid, $totalItems, $unitCost, $totalCredits, $items, $autoPublish, $publishMode) {
             $createdBatch = BulkBatch::create([
                 'uuid' => $batchUuid,
                 'workspace_id' => $workspace->id,
@@ -109,9 +116,9 @@ class BulkGenerationService
                     'target_word_count' => (int) ($data['target_word_count'] ?? 1400),
                     'length_tier' => $data['length_tier'] ?? 'auto',
                     'include_images' => (bool) ($data['include_images'] ?? true),
-                    'auto_publish' => (bool) ($data['auto_publish'] ?? false),
+                    'auto_publish' => $autoPublish,
                     'auto_internal_links' => (bool) ($data['auto_internal_links'] ?? true),
-                    'publish_mode' => $data['publish_mode'] ?? ($data['auto_publish'] ?? false ? 'publish' : 'draft'),
+                    'publish_mode' => $publishMode,
                     'unit_cost' => $unitCost,
                     'delay_seconds' => (int) ($data['delay_seconds'] ?? 2),
                     'items' => $items,
@@ -205,24 +212,20 @@ class BulkGenerationService
                     $targetWordCount = 1400; // Mặc định tối ưu SEO & tiết kiệm chi phí Token
                 }
 
-                $publishMode = (string) ($settings['publish_mode'] ?? ($settings['auto_publish'] ?? false ? 'publish' : 'draft'));
-                $articleStatus = ArticleStatus::DRAFT;
-                $scheduledAt = null;
-                $wpStatus = 'draft';
+                $isYmylWebsite = app(YmylPolicyService::class)->isYmylWebsite($website);
+                $requestedPublishMode = $isYmylWebsite
+                    ? 'draft'
+                    : (string) ($settings['publish_mode'] ?? ($settings['auto_publish'] ?? false ? 'publish' : 'draft'));
 
-                if ($publishMode === 'publish') {
-                    $articleStatus = ArticleStatus::APPROVED;
-                    $wpStatus = 'publish';
-                } elseif ($publishMode === 'scheduled') {
-                    $articleStatus = ArticleStatus::APPROVED;
-                    $wpStatus = 'future';
-                    // Phân bổ giãn cách Cadence chuẩn: 2 bài/ngày vào khung giờ 8h và 14h
+                $requestedScheduledAt = null;
+                if ($requestedPublishMode === 'scheduled') {
+                    // Lưu lịch dự kiến vào media_plan để chỉ áp dụng sau khi bài đã viết xong nội dung thật và được duyệt.
                     $dayOffset = (int) floor($idx / 2) + 1;
                     $hour = ($idx % 2 === 0) ? 8 : 14;
-                    $scheduledAt = now()->addDays($dayOffset)->setTime($hour, 0, 0);
+                    $requestedScheduledAt = now()->addDays($dayOffset)->setTime($hour, 0, 0);
                 }
 
-                // Khởi tạo bài viết
+                // Khởi tạo bài viết ở trạng thái DRAFT; không tự duyệt và không dispatch PublishToWordPressJob khi nội dung vẫn là placeholder.
                 $article = Article::create([
                     'tenant_id' => $tenantId,
                     'workspace_id' => $workspace->id,
@@ -235,21 +238,19 @@ class BulkGenerationService
                     'slug' => Str::slug($item['keyword']).'-'.Str::random(5),
                     'focus_keyword' => $item['keyword'],
                     'word_count' => $targetWordCount,
-                    'status' => $articleStatus,
-                    'wp_status' => $wpStatus,
-                    'scheduled_publish_at' => $scheduledAt,
+                    'status' => ArticleStatus::DRAFT,
+                    'wp_status' => 'draft',
+                    'scheduled_publish_at' => null,
                     'media_plan' => [
                         'length_tier' => $settings['length_tier'] ?? 'auto',
                         'auto_internal_links' => (bool) ($settings['auto_internal_links'] ?? true),
                         'include_images' => (bool) ($settings['include_images'] ?? true),
                         'tone' => $settings['tone'] ?? 'professional',
+                        'requested_publish_mode' => $requestedPublishMode,
+                        'requested_scheduled_publish_at' => $requestedScheduledAt?->toIso8601String(),
                     ],
                     'content' => '<h1>'.htmlspecialchars((string) $item['keyword'], ENT_QUOTES, 'UTF-8').'</h1><p>Nội dung đang được khởi tạo hàng loạt bởi AI Content Pipeline...</p>',
                 ]);
-
-                if (in_array($publishMode, ['publish', 'scheduled'], true) && $article->wordpress_site_id) {
-                    \App\Jobs\Publishing\PublishToWordPressJob::dispatch($article->id, $article->wordpress_site_id);
-                }
 
                 // Quyết toán trừ credit thành công từ phần đã giữ trước
                 $this->creditLedger->deductCredits(
@@ -266,6 +267,8 @@ class BulkGenerationService
                     fromReserved: true
                 );
 
+                $keywordModel->update(['status' => KeywordStatus::COMPLETED]);
+
                 $items[$idx]['status'] = 'completed';
                 $items[$idx]['article_id'] = $article->id;
                 $items[$idx]['article_title'] = $article->title;
@@ -274,6 +277,9 @@ class BulkGenerationService
                 $batch->increment('credits_settled', $unitCost);
                 $batch->decrement('credits_reserved', $unitCost);
             } catch (Throwable $e) {
+                if (! empty($item['keyword_id'])) {
+                    Keyword::whereKey($item['keyword_id'])->update(['status' => KeywordStatus::FAILED]);
+                }
                 Log::warning('BulkBatch item failed, issuing auto-refund', [
                     'batch_id' => $batch->id,
                     'item_index' => $idx,

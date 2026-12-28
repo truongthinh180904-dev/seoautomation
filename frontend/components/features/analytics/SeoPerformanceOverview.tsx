@@ -68,6 +68,11 @@ function CustomTooltip({ active, payload, label }: CustomChartTooltipProps) {
 
 export default function SeoPerformanceOverview({ data, isLoading }: SeoPerformanceOverviewProps) {
   const [metricTab, setMetricTab] = useState<'gsc' | 'ga4'>('gsc');
+  const [mounted, setMounted] = useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   if (isLoading) {
     return (
@@ -284,8 +289,9 @@ export default function SeoPerformanceOverview({ data, isLoading }: SeoPerforman
         </div>
 
         {chartData.length > 0 ? (
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-72 w-full min-h-[260px]">
+            {mounted && (
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={260}>
               {metricTab === 'gsc' ? (
                 <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: -10, bottom: 0 }}>
                   <defs>
@@ -359,6 +365,7 @@ export default function SeoPerformanceOverview({ data, isLoading }: SeoPerforman
                 </ComposedChart>
               )}
             </ResponsiveContainer>
+            )}
           </div>
         ) : (
           <div className="h-64 flex items-center justify-center text-[#98A2B3] text-sm font-medium">

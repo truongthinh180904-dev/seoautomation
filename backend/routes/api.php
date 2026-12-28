@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\V1\PublishingChannelController;
 use App\Http\Controllers\Api\V1\QueueStatusController;
 use App\Http\Controllers\Api\V1\ScheduleController;
 use App\Http\Controllers\Api\V1\SEO\RankTrackerController;
+use App\Http\Controllers\Api\V1\SEO\AuraAutopilotController;
 use App\Http\Controllers\Api\V1\SEO\SeoAutomationController;
 use App\Http\Controllers\Api\V1\SEO\SeoIntelligenceController;
 use App\Http\Controllers\Api\V1\SeoScoringController;
@@ -292,10 +293,12 @@ Route::prefix('v1')->group(function () {
             Route::post('content-studio/assist', [ContentStudioController::class, 'assist']);
             Route::post('content-studio/autosave', [ContentStudioController::class, 'autosave']);
 
-            // Internal Linking Intelligence & AI Images
+            // Internal Linking Intelligence, External Link Audit & AI Images
             Route::get('internal-links', [InternalLinkController::class, 'index']);
             Route::get('internal-links/graph', [InternalLinkController::class, 'graph']);
             Route::get('internal-links/orphans', [InternalLinkController::class, 'orphans']);
+            Route::get('internal-links/external', [InternalLinkController::class, 'externalLinks']);
+            Route::post('internal-links/external/scan', [InternalLinkController::class, 'scanExternalLinks']);
             Route::post('internal-links/scan', [InternalLinkController::class, 'scan']);
             Route::post('internal-links/{id}/accept', [InternalLinkController::class, 'accept']);
             Route::post('internal-links/{id}/reject', [InternalLinkController::class, 'reject']);
@@ -398,6 +401,16 @@ Route::prefix('v1')->group(function () {
                 Route::get('{id}', [SeoIntelligenceController::class, 'show']);
                 Route::post('{id}/dismiss', [SeoIntelligenceController::class, 'dismiss']);
                 Route::post('{id}/action', [SeoIntelligenceController::class, 'action']);
+            });
+
+            // Claude SEO Data Analyst (GA4 + GSC) & Aura Action Engine (Closed-Loop Autopilot)
+            Route::prefix('aura-autopilot')->group(function () {
+                Route::get('command-center', [AuraAutopilotController::class, 'commandCenter']);
+                Route::post('analyze', [AuraAutopilotController::class, 'analyze']);
+                Route::post('proposals/{id}/execute', [AuraAutopilotController::class, 'executeProposal']);
+                Route::post('proposals/{id}/rollback', [AuraAutopilotController::class, 'rollbackProposal']);
+                Route::post('proposals/{id}/dismiss', [AuraAutopilotController::class, 'dismissProposal']);
+                Route::post('weekly-digest', [AuraAutopilotController::class, 'sendWeeklyDigest']);
             });
 
             // SEO Automation Engine & Rules (Phase 3.8)

@@ -32,7 +32,7 @@ export default function ArticleTable({ articles, isLoading }: ArticleTableProps)
               <th className="px-5 py-3.5 text-left text-[11px] font-semibold text-[#667085] uppercase tracking-wider">Từ khoá</th>
               <th className="px-5 py-3.5 text-left text-[11px] font-semibold text-[#667085] uppercase tracking-wider whitespace-nowrap">Trạng thái</th>
               <th className="px-5 py-3.5 text-left text-[11px] font-semibold text-[#667085] uppercase tracking-wider whitespace-nowrap">Điểm SEO</th>
-              <th className="px-5 py-3.5 text-left text-[11px] font-semibold text-[#667085] uppercase tracking-wider whitespace-nowrap">Chi phí AI</th>
+              <th className="px-5 py-3.5 text-left text-[11px] font-semibold text-[#667085] uppercase tracking-wider whitespace-nowrap">Credit</th>
               <th className="px-5 py-3.5 text-right text-[11px] font-semibold text-[#667085] uppercase tracking-wider whitespace-nowrap">Thao tác</th>
             </tr>
           </thead>
@@ -65,8 +65,8 @@ export default function ArticleTable({ articles, isLoading }: ArticleTableProps)
                     <span className="text-[#98A2B3] font-medium">--</span>
                   )}
                 </td>
-                <td className="px-5 py-3.5 text-sm font-mono text-[#667085] whitespace-nowrap">
-                  ${Number(article.ai_cost_usd || 0).toFixed(4)}
+                <td className="px-5 py-3.5 text-sm font-mono text-[#2583E9] font-semibold whitespace-nowrap">
+                  {article.status === 'failed' ? '0 cr' : '20 cr'}
                 </td>
                 <td className="px-5 py-3.5 text-right text-sm font-medium whitespace-nowrap">
                   <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
