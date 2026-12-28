@@ -14,6 +14,7 @@ use App\Http\Resources\ArticleResource;
 use App\Jobs\AI\GenerateOutlineJob;
 use App\Jobs\Media\GenerateArticleImagesJob;
 use App\Jobs\Publishing\PublishToWordPressJob;
+use App\Jobs\SERP\SerpResearchJob;
 use App\Models\MediaAsset;
 use App\Models\Workspace;
 use App\Repositories\Contracts\ArticleRepositoryInterface;
@@ -446,6 +447,7 @@ class ArticleController extends Controller
             'target_audience' => $validated['target_audience'] ?? ($keyword->meta['content_brief']['target_audience'] ?? null),
             'article_goal' => $validated['article_goal'] ?? ($keyword->meta['content_brief']['article_goal'] ?? null),
             'desired_length' => $validated['desired_length'] ?? ($keyword->meta['content_brief']['desired_length'] ?? null),
+            'target_word_count' => $validated['target_word_count'] ?? ($keyword->meta['content_brief']['target_word_count'] ?? null),
             'writing_style' => $validated['writing_style'] ?? ($keyword->meta['content_brief']['writing_style'] ?? null),
             'desired_cta' => $validated['desired_cta'] ?? ($keyword->meta['content_brief']['desired_cta'] ?? null),
             'reference_urls' => $validated['reference_urls'] ?? ($keyword->meta['content_brief']['reference_urls'] ?? null),
@@ -454,7 +456,7 @@ class ArticleController extends Controller
             'desired_image_count' => $validated['desired_image_count'] ?? ($keyword->meta['content_brief']['desired_image_count'] ?? null),
             'special_requirements' => $validated['special_requirements'] ?? ($keyword->meta['content_brief']['special_requirements'] ?? null),
             'content_type' => $validated['content_type'] ?? ($keyword->meta['content_brief']['content_type'] ?? 'auto'),
-            'search_intent' => $validated['search_intent'] ?? ($keyword->meta['content_brief']['search_intent'] ?? $keyword->intent ?? null),
+            'search_intent' => $validated['search_intent'] ?? ($keyword->meta['content_brief']['search_intent'] ?? $keyword->search_intent ?? null),
             'require_outline_approval' => $validated['require_outline_approval'] ?? false,
         ], fn ($v) => $v !== null && $v !== '');
 
@@ -552,7 +554,7 @@ class ArticleController extends Controller
             return $article->fresh();
         });
 
-        GenerateOutlineJob::dispatch($keyword->id, $article->id)->onQueue('ai-writing');
+        SerpResearchJob::dispatch($keyword, $article->id)->onQueue('ai-research');
 
         return response()->json([
             'message' => 'AI article generation queued.',

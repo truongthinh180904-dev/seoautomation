@@ -37,7 +37,7 @@ class QAValidationAgent extends BaseAgent
 
         $systemPrompt = $promptData['system_prompt']
             ."\n\n".app(GoogleSeoPolicyService::class)->qaAuditPolicyBlock()
-            ."\n\nYou MUST return the response ONLY as a JSON object with this exact structure: {\"passed\": boolean, \"score\": number, \"checks\": [{\"name\": \"string\", \"passed\": boolean, \"message\": \"string\"}]}. Do not include markdown formatting.";
+            ."\n\nYou MUST return the response ONLY as a JSON object with this exact structure: {\"passed\": boolean, \"score\": number, \"checks\": [{\"name\": \"string\", \"passed\": boolean, \"message\": \"string\", \"evidence_quote\": \"exact quote from article/title/description or MISSING_IN_CONTENT / UNVERIFIED_IN_BRAND_FACTS\"}]}. Do not include markdown formatting.";
 
         $userPrompt = $promptData['user_prompt'];
         // Append metadata/content only if the active prompt template did not already substitute them

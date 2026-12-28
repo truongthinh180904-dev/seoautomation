@@ -33,6 +33,7 @@ class InternalLinkingAgent extends BaseAgent
         $promptData = $this->promptBuilderService->build($this->getType(), [
             'article_content' => $contentChunk,
             'related_posts' => $postsSummary,
+            'urls' => $postsSummary,
         ], $tenantId);
 
         $systemPrompt = $promptData['system_prompt']."\n\nYou MUST return the response ONLY as a JSON object with this exact structure: {\"modified_content\": \"HTML string with <a> tags inserted\", \"links_added\": [{\"url\": \"string\", \"anchor_text\": \"string\"}]}. Do not include markdown formatting.";

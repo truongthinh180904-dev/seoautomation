@@ -39,6 +39,8 @@ class BrandKnowledgeRequest extends FormRequest
             'product_catalog.*.name' => 'nullable|string|max:255',
             'product_catalog.*.description' => 'nullable|string|max:1000',
             'product_catalog.*.url' => 'nullable|string|max:255',
+            'product_catalog.*.price_range' => 'nullable|string|max:255',
+            'product_catalog.*.unit' => 'nullable|string|max:100',
             'taboo_words' => 'nullable|array',
             'taboo_words.*' => 'string|max:100',
             'preferred_terms' => 'nullable|array',
@@ -65,6 +67,8 @@ class BrandKnowledgeRequest extends FormRequest
             'business_profile.sales_policy' => 'nullable|string|max:1500',
             'business_profile.warranty_policy' => 'nullable|string|max:1500',
             'business_profile.contact_info' => 'nullable|string|max:1000',
+            'business_profile.address' => 'nullable|string|max:1000',
+            'business_profile.pricing_info' => 'nullable|string|max:3000',
 
             // 3.3: E-E-A-T & Verified Credentials (Thông tin chuyên môn và độ tin cậy)
             'eeat_credentials' => 'nullable|array',
@@ -80,6 +84,7 @@ class BrandKnowledgeRequest extends FormRequest
             'eeat_credentials.reference_sources' => 'nullable|array',
             'eeat_credentials.reference_sources.*' => 'string|max:500',
             'eeat_credentials.content_reviewer' => 'nullable|string|max:255',
+            'eeat_credentials.content_reviewer_credentials' => 'nullable|string|max:500',
 
             // 3.4: Brand Orientation (Định hướng thương hiệu)
             'brand_orientation' => 'nullable|array',

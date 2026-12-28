@@ -51,7 +51,8 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
     }
 
     public function __construct(
-        public Keyword $keyword
+        public Keyword $keyword,
+        public ?int $articleId = null
     ) {
         $this->onQueue('ai-research');
     }
@@ -137,29 +138,26 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
             BelongsToTenant::setExecutionContext($this->keyword->tenant_id);
             BelongsToWorkspace::setExecutionContext($this->keyword->workspace_id);
 
-            $context = [
-                'keyword' => $this->keyword->keyword,
-                'keyword_id' => $this->keyword->id,
-                'tenant_id' => $this->keyword->tenant_id,
-                'workspace_id' => $this->keyword->workspace_id,
-            ];
-
-            $result = $agent->execute($context);
-
-            if (! $result->success) {
-                throw new \RuntimeException($result->error ?? 'SerpResearchAgent failed without specific error message.');
-            }
-
-            // Find or auto-provision an Article for this keyword
-            $article = Article::where('keyword_id', $this->keyword->id)
-                ->where('tenant_id', $this->keyword->tenant_id)
-                ->first();
+            // Find or auto-provision an Article for this keyword (preserving existing article & content_brief)
+            $article = $this->articleId
+                ? Article::where('id', $this->articleId)->where('tenant_id', $this->keyword->tenant_id)->first()
+                : null;
 
             if (! $article) {
+                $article = Article::where('keyword_id', $this->keyword->id)
+                    ->where('tenant_id', $this->keyword->tenant_id)
+                    ->latest('id')
+                    ->first();
+            }
+
+            $isNewArticle = false;
+            if (! $article) {
+                $isNewArticle = true;
                 $keywordMeta = $this->keyword->meta ?? [];
                 $article = Article::create([
                     'tenant_id' => $this->keyword->tenant_id,
                     'workspace_id' => $this->keyword->workspace_id,
+                    'website_id' => $this->keyword->website_id,
                     'keyword_id' => $this->keyword->id,
                     'campaign_id' => $this->keyword->campaign_id,
                     'wordpress_site_id' => $this->keyword->wordpress_site_id,
@@ -183,13 +181,48 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
                 $task->update(['article_id' => $article->id]);
             }
 
-            $pipeline->reset($article);
-            $pipeline->start($article, 'outline', 'Bắt đầu lập dàn ý từ dữ liệu SERP.');
+            if ($isNewArticle) {
+                $pipeline->reset($article);
+            }
 
-            // Collect competitor crawling jobs for top search results
+            $pipeline->start($article, 'serp_research', 'Đang phân tích SERP và tìm nguồn đối chiếu thực tế.');
+
+            $context = [
+                'keyword' => $this->keyword->keyword,
+                'keyword_id' => $this->keyword->id,
+                'tenant_id' => $this->keyword->tenant_id,
+                'workspace_id' => $this->keyword->workspace_id,
+            ];
+
+            $serpFailedReason = null;
+            try {
+                $result = $agent->execute($context);
+                if (! $result->success) {
+                    $serpFailedReason = $result->error ?? 'SerpResearchAgent failed without specific error message.';
+                }
+            } catch (Throwable $serpErr) {
+                $serpFailedReason = $serpErr->getMessage();
+            }
+
+            // Nếu SERP lỗi (đặc biệt trên production khi không dùng mock): ghi cảnh báo rõ và cho phép chạy tiếp
+            if ($serpFailedReason !== null) {
+                Log::warning("SerpResearchJob degraded (no SERP) for keyword #{$this->keyword->id}: {$serpFailedReason}");
+                $this->recordDegradedSerpWarning($article, $pipeline, $serpFailedReason);
+
+                GenerateOutlineJob::dispatch($this->keyword->id, $article->id)->onQueue('ai-writing');
+
+                return;
+            }
+
+            $pipeline->complete($article->fresh(), 'serp_research', 'Đã thu thập dữ liệu SERP.');
+
+            // Collect competitor crawling jobs: lấy tối đa 10 nguồn cho bài top/listicle hoặc khi cần bổ sung nguồn, mặc định 3 nguồn
+            $isListicleQuery = (bool) preg_match('/\b(top\s*\d*|danh sách|tổng hợp\s+\d+)\b/iu', (string) $this->keyword->keyword);
+            $crawlLimit = $isListicleQuery ? 10 : 5;
+
             $serpResults = SerpResult::where('keyword_id', $this->keyword->id)
                 ->orderBy('position')
-                ->take(3)
+                ->take($crawlLimit)
                 ->get();
 
             $crawlJobs = [];
@@ -210,12 +243,31 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
             $articleId = $article->id;
 
             if (! empty($crawlJobs)) {
+                $pipeline->start($article->fresh(), 'competitor_crawl', 'Đang thu thập và kiểm chứng nội dung từ '.count($crawlJobs).' nguồn SERP.');
+
                 try {
                     Bus::batch($crawlJobs)
                         ->name("crawl_competitors_kw_{$keywordId}")
                         ->onQueue('ai-research')
                         ->allowFailures()
                         ->finally(function () use ($keywordId, $articleId) {
+                            $art = Article::find($articleId);
+                            if ($art) {
+                                $crawledCount = \App\Models\CompetitorAnalysis::where('keyword_id', $keywordId)
+                                    ->where('analysis_completed', true)
+                                    ->count();
+                                if ($crawledCount === 0) {
+                                    $status = (array) ($art->pipeline_status ?? []);
+                                    $status['degraded_no_serp'] = true;
+                                    $warnings = (array) ($status['warnings'] ?? []);
+                                    $warnings[] = 'Không thu thập được nội dung từ nguồn đối thủ SERP; bài viết sẽ chạy tiếp không bịa số liệu.';
+                                    $status['warnings'] = array_values(array_unique($warnings));
+                                    $art->forceFill(['pipeline_status' => $status])->save();
+                                    app(ArticlePipelineService::class)->complete($art->fresh(), 'competitor_crawl', 'Cảnh báo: 0 nguồn đối thủ crawl thành công, tiếp tục với dữ liệu xác minh.');
+                                } else {
+                                    app(ArticlePipelineService::class)->complete($art->fresh(), 'competitor_crawl', "Đã thu thập {$crawledCount} nguồn đối chiếu.");
+                                }
+                            }
                             GenerateOutlineJob::dispatch($keywordId, $articleId)->onQueue('ai-writing');
                         })
                         ->dispatch();
@@ -223,9 +275,11 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
                     foreach ($crawlJobs as $job) {
                         dispatch($job);
                     }
+                    $pipeline->complete($article->fresh(), 'competitor_crawl', 'Đã đưa các nguồn đối thủ vào hàng đợi.');
                     GenerateOutlineJob::dispatch($keywordId, $articleId)->onQueue('ai-writing');
                 }
             } else {
+                $this->recordDegradedSerpWarning($article, $pipeline, 'Không tìm thấy URL kết quả SERP nào để đối chiếu.');
                 GenerateOutlineJob::dispatch($keywordId, $articleId)->onQueue('ai-writing');
             }
         } finally {
@@ -247,5 +301,23 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
         if ($task) {
             app(TaskService::class)->failTask($task, $exception->getMessage());
         }
+    }
+
+    protected function recordDegradedSerpWarning(Article $article, ArticlePipelineService $pipeline, string $reason): void
+    {
+        $warning = 'Thiếu dữ liệu SERP/đối thủ (không dùng dữ liệu giả): '.$reason;
+        $pipeline->complete($article->fresh(), 'serp_research', 'Cảnh báo: '.$warning);
+
+        $fresh = $article->fresh();
+        $status = (array) ($fresh->pipeline_status ?? []);
+        $status['degraded_no_serp'] = true;
+        $warnings = (array) ($status['warnings'] ?? []);
+        $warnings[] = $warning;
+        $status['warnings'] = array_values(array_unique($warnings));
+
+        $fresh->forceFill([
+            'pipeline_status' => $status,
+            'review_notes' => trim(($fresh->review_notes ? $fresh->review_notes."\n" : '').'[Cảnh báo SERP] '.$warning),
+        ])->save();
     }
 }

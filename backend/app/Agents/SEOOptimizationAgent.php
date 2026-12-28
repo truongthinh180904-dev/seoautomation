@@ -7,6 +7,7 @@ use App\DTOs\AIRequestDTO;
 use App\Enums\AgentType;
 use App\Services\AI\JsonResponseParser;
 use App\Services\SEO\GoogleSeoPolicyService;
+use App\Services\SEO\SeoMetadataAlignmentService;
 
 class SEOOptimizationAgent extends BaseAgent
 {
@@ -66,12 +67,20 @@ class SEOOptimizationAgent extends BaseAgent
             return AgentResultDTO::failure($this->getType(), 'SEO validation failed: Missing seo_title or seo_description');
         }
 
+        $alignment = app(SeoMetadataAlignmentService::class)->align(
+            seoTitle: (string) $seoTitle,
+            seoDescription: (string) $seoDescription,
+            articleContent: (string) $articleContent,
+            keyword: (string) $keyword
+        );
+
         return AgentResultDTO::success(
             agent: $this->getType(),
             data: [
-                'seo_title' => mb_substr($seoTitle, 0, 60),
-                'seo_description' => mb_substr($seoDescription, 0, 160),
+                'seo_title' => $alignment['seo_title'],
+                'seo_description' => $alignment['seo_description'],
                 'faqs' => is_array($faqs) ? $faqs : [],
+                'alignment_warnings' => $alignment['violations'],
             ],
             tokens: $response->totalTokens,
             latency: $response->latencyMs

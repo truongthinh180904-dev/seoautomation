@@ -146,6 +146,8 @@ export default function BrandKnowledgePage() {
       sales_policy: '',
       warranty_policy: '',
       contact_info: '',
+      address: '',
+      pricing_info: '',
     },
     eeat_credentials: {
       expert_team: [],
@@ -155,6 +157,7 @@ export default function BrandKnowledgePage() {
       partners_certifications: [],
       reference_sources: [],
       content_reviewer: '',
+      content_reviewer_credentials: '',
     },
     brand_orientation: {
       writing_style: 'Chuyên nghiệp, rõ ràng, dễ hiểu',
@@ -263,6 +266,8 @@ export default function BrandKnowledgePage() {
         sales_policy: '',
         warranty_policy: '',
         contact_info: '',
+        address: '',
+        pricing_info: '',
       },
       eeat_credentials: {
         expert_team: [],
@@ -272,6 +277,7 @@ export default function BrandKnowledgePage() {
         partners_certifications: [],
         reference_sources: [],
         content_reviewer: '',
+        content_reviewer_credentials: '',
       },
       brand_orientation: {
         writing_style: 'Chuyên nghiệp, rõ ràng, dễ hiểu',
@@ -338,6 +344,8 @@ export default function BrandKnowledgePage() {
         sales_policy: bp.sales_policy || '',
         warranty_policy: bp.warranty_policy || '',
         contact_info: bp.contact_info || '',
+        address: bp.address || '',
+        pricing_info: bp.pricing_info || '',
       },
       eeat_credentials: {
         expert_team: eeat.expert_team || [],
@@ -347,6 +355,7 @@ export default function BrandKnowledgePage() {
         partners_certifications: eeat.partners_certifications || [],
         reference_sources: eeat.reference_sources || [],
         content_reviewer: eeat.content_reviewer || '',
+        content_reviewer_credentials: eeat.content_reviewer_credentials || '',
       },
       brand_orientation: {
         writing_style: orient.writing_style || profile.tone_of_voice || 'professional',
@@ -432,6 +441,7 @@ export default function BrandKnowledgePage() {
             partners_certifications: splitLines(partnersText),
             reference_sources: splitLines(referencesText),
             content_reviewer: formData.eeat_credentials.content_reviewer?.trim() || '',
+            content_reviewer_credentials: formData.eeat_credentials.content_reviewer_credentials?.trim() || '',
           },
           brand_orientation: {
             ...formData.brand_orientation,
@@ -1684,7 +1694,7 @@ export default function BrandKnowledgePage() {
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700">Thông tin liên hệ chính thức</label>
                   <Input
-                    placeholder="Hotline, Email CSKH, Địa chỉ trụ sở chính..."
+                    placeholder="Hotline, Email CSKH..."
                     value={formData.business_profile.contact_info || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1693,6 +1703,39 @@ export default function BrandKnowledgePage() {
                       })
                     }
                     className="h-9.5 rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700">Địa chỉ phòng khám / Cơ sở chính thức</label>
+                  <Textarea
+                    rows={2}
+                    placeholder="Ví dụ: 123 Lê Lợi, Phường Bến Thành, Quận 1, TP.HCM"
+                    value={formData.business_profile.address || ''}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        business_profile: { ...formData.business_profile, address: e.target.value },
+                      })
+                    }
+                    className="rounded-xl border-slate-200 text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700">Bảng giá / Khoảng giá dịch vụ xác thực</label>
+                  <Textarea
+                    rows={2}
+                    placeholder={"Ví dụ:\nBọc răng sứ Zirconia: 3.500.000 - 4.500.000 VNĐ/răng\nDán sứ Veneer: 6.000.000 - 8.000.000 VNĐ/răng"}
+                    value={formData.business_profile.pricing_info || ''}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        business_profile: { ...formData.business_profile, pricing_info: e.target.value },
+                      })
+                    }
+                    className="rounded-xl border-slate-200 text-xs"
                   />
                 </div>
               </div>
@@ -1763,9 +1806,9 @@ export default function BrandKnowledgePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Người chịu trách nhiệm kiểm duyệt nội dung</label>
+                  <label className="text-xs font-semibold text-slate-700">Bác sĩ / Chuyên gia chịu trách nhiệm duyệt bài</label>
                   <Input
-                    placeholder="Ví dụ: Hội đồng Cố vấn Y khoa / Ban Biên tập Kỹ thuật..."
+                    placeholder="Ví dụ: BS.CKI Nguyễn Văn An..."
                     value={formData.eeat_credentials.content_reviewer || ''}
                     onChange={(e) =>
                       setFormData({
@@ -1776,6 +1819,21 @@ export default function BrandKnowledgePage() {
                     className="h-9.5 rounded-xl text-xs"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700">Chuyên khoa &amp; Chứng chỉ hành nghề của Bác sĩ duyệt bài</label>
+                <Input
+                  placeholder="Ví dụ: Chuyên khoa Răng Hàm Mặt - CCHN số 005678/HCM-CCHN"
+                  value={formData.eeat_credentials.content_reviewer_credentials || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      eeat_credentials: { ...formData.eeat_credentials, content_reviewer_credentials: e.target.value },
+                    })
+                  }
+                  className="h-9.5 rounded-xl text-xs"
+                />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-3">

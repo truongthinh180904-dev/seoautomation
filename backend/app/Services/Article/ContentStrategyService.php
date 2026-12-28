@@ -62,6 +62,18 @@ class ContentStrategyService
                 'Câu hỏi thường gặp trước khi quyết định',
             ],
         ],
+        'listicle' => [
+            'key' => 'listicle',
+            'label' => 'Listicle / Top List (Danh sách tổng hợp có nguồn kiểm chứng)',
+            'default_length' => 'comprehensive',
+            'structure_blueprint' => [
+                'Tiêu chí tuyển chọn & Phương pháp đánh giá minh bạch',
+                'Danh sách các đơn vị / phòng khám có nguồn kiểm chứng rõ ràng (tối đa 10 nguồn)',
+                'Bảng đối chiếu nhanh các tiêu chí cốt lõi (địa chỉ, dịch vụ, nguồn tham khảo)',
+                'Kinh nghiệm kiểm tra trực tiếp trước khi lựa chọn',
+                'Câu hỏi thường gặp (FAQ)',
+            ],
+        ],
         'transactional_article' => [
             'key' => 'transactional_article',
             'label' => 'Transactional Article (Bài viết chuyển đổi / Báo giá)',
@@ -319,7 +331,7 @@ class ContentStrategyService
         $intentDetection = $this->detectSearchIntents(
             primaryKeyword: $primaryKeyword,
             topicDescription: (string) ($brief['topic_description'] ?? ''),
-            explicitIntent: (string) ($brief['search_intent'] ?? $keyword->intent ?? ''),
+            explicitIntent: (string) ($brief['search_intent'] ?? $keyword->search_intent ?? ''),
             localLocation: $localLocation,
             industryProfile: $businessContext['industry_profile'] ?? []
         );
@@ -363,8 +375,10 @@ class ContentStrategyService
             ? implode(', ', $personas)
             : 'Người dùng hoặc khách hàng tiềm năng đang quan tâm trực tiếp đến "'.$keywordAnalysis['primary_keyword'].'"';
 
-        $problemsSolved = $businessContext['usable_verified_information']['problems_solved']
-            ?? ($businessContext['industry_profile']['sensitive_claims_to_control'][0] ?? 'Cần thông tin chính xác, minh bạch để giải quyết vấn đề hoặc đưa ra quyết định đúng đắn.');
+        $rawProblemsSolved = trim((string) ($businessContext['usable_verified_information']['problems_solved'] ?? ''));
+        $problemsSolved = $rawProblemsSolved !== ''
+            ? $rawProblemsSolved
+            : 'Cần thông tin chính xác, minh bạch để giải quyết vấn đề liên quan đến "'.$keywordAnalysis['primary_keyword'].'" và đưa ra quyết định đúng đắn.';
 
         $evidenceNeeded = $ymylLevel === 'high'
             ? 'Căn cứ chuyên môn xác thực, quy trình tiêu chuẩn, phân tích lợi ích & rủi ro khách quan, minh bạch pháp lý/chuyên môn.'
@@ -417,12 +431,31 @@ class ContentStrategyService
 
         $contentTypeConfig = self::CONTENT_TYPES[$contentTypeKey] ?? self::CONTENT_TYPES['informational_article'];
 
-        // Xác định độ dài mục tiêu (Section 6.2)
+        // Xác định độ dài mục tiêu (ưu tiên: người dùng nhập > keyword > mặc định theo tier)
         $lengthKey = trim((string) ($brief['desired_length'] ?? ''));
         if (! isset(self::LENGTH_TIERS[$lengthKey])) {
             $lengthKey = $contentTypeConfig['default_length'] ?? 'standard';
         }
         $lengthTier = self::LENGTH_TIERS[$lengthKey];
+
+        $userTargetWordCount = (int) ($brief['target_word_count'] ?? 0);
+        $keywordTargetWordCount = (int) ($keyword->target_word_count ?? 0);
+        if ($userTargetWordCount > 0) {
+            $resolvedTargetWordCount = $userTargetWordCount;
+            $targetWordCountRange = [
+                max(300, (int) round($resolvedTargetWordCount * 0.85)),
+                (int) round($resolvedTargetWordCount * 1.15),
+            ];
+        } elseif ($keywordTargetWordCount > 0) {
+            $resolvedTargetWordCount = $keywordTargetWordCount;
+            $targetWordCountRange = [
+                max(300, (int) round($resolvedTargetWordCount * 0.85)),
+                (int) round($resolvedTargetWordCount * 1.15),
+            ];
+        } else {
+            $resolvedTargetWordCount = $lengthTier['target'];
+            $targetWordCountRange = [$lengthTier['min'], $lengthTier['max']];
+        }
 
         // Lấy cơ hội Internal Linking thực tế từ DB + URL do user nhập trong form
         $internalLinkOpportunities = $this->resolveInternalLinkOpportunities($website, $keyword, $brief);
@@ -435,12 +468,20 @@ class ContentStrategyService
                 ? $businessContext['usable_verified_information']['priority_cta']
                 : ($appropriateCtas[0] ?? 'Liên hệ với '.$businessContext['brand_name'].' để được tư vấn chi tiết'));
 
+        // Kiểm chứng nguồn cho bài listicle ("top ...")
+        $listicleVerification = $contentTypeKey === 'listicle'
+            ? $this->evaluateListicleSources($keyword, $keywordAnalysis, $brief)
+            : null;
+
         return [
             'content_type' => $contentTypeKey,
             'content_type_label' => $contentTypeConfig['label'],
             'length_tier' => $lengthKey,
-            'target_word_count_range' => [$lengthTier['min'], $lengthTier['max']],
-            'target_word_count' => $lengthTier['target'],
+            'target_word_count_range' => $targetWordCountRange,
+            'target_word_count' => $resolvedTargetWordCount,
+            'listicle_verification_status' => $listicleVerification['status'] ?? null,
+            'verified_listicle_entities' => $listicleVerification['verified_entities'] ?? [],
+            'suggested_title_alternatives' => $listicleVerification['suggested_title_alternatives'] ?? [],
             'article_goal' => ! empty($brief['article_goal'])
                 ? trim((string) $brief['article_goal'])
                 : 'Giải quyết trọn vẹn nhu cầu tìm kiếm cho từ khóa "'.$keywordAnalysis['primary_keyword'].'" đồng thời xây dựng uy tín chuyên môn cho '.$businessContext['brand_name'].'.',
@@ -565,6 +606,17 @@ class ContentStrategyService
             $lines[] = '- Internal Linking Opportunities (Use Natural Anchor Text): '.implode(' | ', $linkStrs);
         }
 
+        if (($s4['content_type'] ?? '') === 'listicle') {
+            if (($s4['listicle_verification_status'] ?? '') === 'insufficient_verified_sources') {
+                $lines[] = '- [CẢNH BÁO LISTICLE — THIẾU NGUỒN KIỂM CHỨNG]: Hiện chưa đủ ít nhất 3 đơn vị/phòng khám có nguồn kiểm chứng được. TUYỆT ĐỐI KHÔNG tự bịa tên phòng khám/đơn vị! Hãy chuyển sang cấu trúc bài tiêu chí lựa chọn theo một trong các tiêu đề đề xuất sau: '.implode(' | ', (array) ($s4['suggested_title_alternatives'] ?? []));
+            } elseif (! empty($s4['verified_listicle_entities'])) {
+                $lines[] = '- [DANH SÁCH ĐƠN VỊ ĐÃ KIỂM CHỨNG NGUỒN (CHỈ ĐƯỢC DÙNG CÁC ĐƠN VỊ NÀY, KHÔNG BỊA THÊM)]:';
+                foreach ($s4['verified_listicle_entities'] as $entity) {
+                    $lines[] = '  * '.$entity['name'].' (Nguồn: '.$entity['source_url'].')';
+                }
+            }
+        }
+
         $lines[] = '';
         $lines[] = '[STEP 5: RECOMMENDED STRUCTURAL FLOW FOR THIS CONTENT TYPE]';
         foreach (($s5['recommended_h2_flow'] ?? []) as $idx => $stepTitle) {
@@ -658,6 +710,9 @@ class ContentStrategyService
         if ($wordCountTier === 'advanced' || preg_match('/(toàn tập|cẩm nang toàn diện|tất tần tật|a-z)/u', $kw)) {
             return 'pillar_page';
         }
+        if (preg_match('/\b(top\s*\d*|danh sách|tổng hợp\s+\d+)\b/iu', $kw)) {
+            return 'listicle';
+        }
         if (preg_match('/(so sánh|vs|khác nhau|nên chọn .+ hay)/u', $kw)) {
             return 'comparison_article';
         }
@@ -716,19 +771,25 @@ class ContentStrategyService
             }
         }
 
-        // 2. Lấy thêm các bài viết cùng Website để gợi ý liên kết nội bộ tự nhiên
+        // 2. Lấy thêm các bài viết cùng Website để gợi ý liên kết nội bộ tự nhiên (loại chính bài đang viết)
+        $currentArticleId = isset($brief['article_id']) ? (int) $brief['article_id'] : null;
+
         $existingArticles = Article::query()
             ->where('website_id', $website->id)
             ->whereNotNull('slug')
             ->where('slug', '!=', '')
             ->whereNotNull('title')
+            ->where(function ($q) use ($keyword) {
+                $q->whereNull('keyword_id')->orWhere('keyword_id', '!=', $keyword->id);
+            })
+            ->when($currentArticleId, fn ($q) => $q->where('id', '!=', $currentArticleId))
             ->orderByDesc('id')
-            ->limit(5)
-            ->get(['id', 'title', 'slug', 'focus_keyword', 'wordpress_post_url']);
+            ->limit(6)
+            ->get(['id', 'keyword_id', 'title', 'slug', 'focus_keyword', 'wordpress_post_url']);
 
         $baseUrl = rtrim($website->url ?: ('https://'.$website->domain), '/');
         foreach ($existingArticles as $art) {
-            if ($art->keyword_id === $keyword->id) {
+            if ((int) $art->keyword_id === (int) $keyword->id) {
                 continue;
             }
             $url = $art->wordpress_post_url ?: ($baseUrl.'/'.ltrim((string) $art->slug, '/'));
@@ -790,7 +851,9 @@ class ContentStrategyService
         $list[] = 'kinh nghiệm '.$primaryKeyword;
         if (in_array($primaryIntent, ['commercial_investigation', 'transactional'], true)) {
             $list[] = 'chi phí '.$primaryKeyword.' mới nhất';
-            $list[] = 'tiêu chí lựa chọn '.$primaryKeyword.' uy tín';
+            $list[] = mb_stripos($primaryKeyword, 'uy tín', 0, 'UTF-8') !== false
+                ? 'tiêu chí lựa chọn '.$primaryKeyword
+                : 'tiêu chí lựa chọn '.$primaryKeyword.' uy tín';
         } else {
             $list[] = 'quy trình '.$primaryKeyword.' chuẩn chuyên môn';
             $list[] = 'những lưu ý quan trọng khi '.$primaryKeyword;
@@ -822,5 +885,98 @@ class ContentStrategyService
         }
 
         return [];
+    }
+
+    /**
+     * Kiểm chứng các đơn vị/phòng khám cho bài dạng listicle ("top ..."):
+     * chỉ giữ các đơn vị có URL nguồn kiểm chứng được (tối đa 10 nguồn).
+     * Nếu < 3 đơn vị có nguồn, đề xuất đổi tiêu đề sang góc bài tiêu chí lựa chọn.
+     *
+     * @param  array<string, mixed>  $keywordAnalysis
+     * @param  array<string, mixed>  $brief
+     * @return array{
+     *     status: string,
+     *     verified_entities: array<int, array{name: string, source_url: string, address?: string, license?: string}>,
+     *     suggested_title_alternatives: array<int, string>
+     * }
+     */
+    protected function evaluateListicleSources(Keyword $keyword, array $keywordAnalysis, array $brief): array
+    {
+        $verified = [];
+        $seenUrls = [];
+
+        foreach ((array) ($brief['verified_entities'] ?? []) as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $name = trim((string) ($item['name'] ?? ''));
+            $sourceUrl = trim((string) ($item['source_url'] ?? $item['url'] ?? ''));
+            if ($name === '' || ! filter_var($sourceUrl, FILTER_VALIDATE_URL)) {
+                continue;
+            }
+            $key = strtolower($sourceUrl);
+            if (isset($seenUrls[$key])) {
+                continue;
+            }
+            $seenUrls[$key] = true;
+            $verified[] = array_filter([
+                'name' => $name,
+                'source_url' => $sourceUrl,
+                'address' => isset($item['address']) ? trim((string) $item['address']) : null,
+                'license' => isset($item['license']) ? trim((string) $item['license']) : null,
+            ]);
+            if (count($verified) >= 10) {
+                break;
+            }
+        }
+
+        if (count($verified) < 10 && $keyword->id) {
+            $comps = \App\Models\CompetitorAnalysis::where('keyword_id', $keyword->id)
+                ->where('analysis_completed', true)
+                ->limit(10)
+                ->get(['title', 'url']);
+
+            foreach ($comps as $comp) {
+                $url = trim((string) ($comp->url ?? ''));
+                $title = trim((string) ($comp->title ?? ''));
+                if ($title === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
+                    continue;
+                }
+                $key = strtolower($url);
+                if (isset($seenUrls[$key])) {
+                    continue;
+                }
+                $seenUrls[$key] = true;
+                $verified[] = [
+                    'name' => $title,
+                    'source_url' => $url,
+                ];
+                if (count($verified) >= 10) {
+                    break;
+                }
+            }
+        }
+
+        if (count($verified) >= 3) {
+            return [
+                'status' => 'verified',
+                'verified_entities' => $verified,
+                'suggested_title_alternatives' => [],
+            ];
+        }
+
+        $primaryKw = trim((string) ($keywordAnalysis['primary_keyword'] ?? $keyword->keyword));
+        $topicCore = trim((string) preg_replace('/^\s*top\s*\d*\s*/iu', '', $primaryKw));
+        $topicCore = $topicCore !== '' ? $topicCore : $primaryKw;
+
+        return [
+            'status' => 'insufficient_verified_sources',
+            'verified_entities' => $verified,
+            'suggested_title_alternatives' => [
+                "Tiêu chí lựa chọn {$topicCore} an toàn và minh bạch",
+                "Kinh nghiệm chọn {$topicCore}: Những yếu tố quan trọng cần kiểm tra",
+                "Hướng dẫn đánh giá {$topicCore} dựa trên giấy phép và quy trình chuẩn",
+            ],
+        ];
     }
 }

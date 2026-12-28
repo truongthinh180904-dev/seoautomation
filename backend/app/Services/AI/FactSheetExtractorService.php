@@ -27,7 +27,7 @@ class FactSheetExtractorService
         $verifiedFaqs = [];
         $verifiedNumbers = [];
 
-        foreach ($items->take(3) as $index => $comp) {
+        foreach ($items->take(10) as $index => $comp) {
             $url = (string) (data_get($comp, 'url') ?? data_get($comp, 'competitor_url') ?? '');
             $title = (string) (data_get($comp, 'title') ?? data_get($comp, 'page_title') ?? '');
             $wordCount = (int) (data_get($comp, 'word_count') ?? 0);
@@ -87,9 +87,16 @@ class FactSheetExtractorService
                 'contact_info' => array_filter([
                     'hotline' => $bp['hotline'] ?? $bp['phone'] ?? null,
                     'address' => $bp['address'] ?? null,
+                    'contact_info' => $bp['contact_info'] ?? null,
                     'website' => $brand->website?->url ?? null,
                 ]),
+                'pricing_info' => $bp['pricing_info'] ?? null,
                 'eeat_credentials' => array_filter([
+                    'operating_license' => $eeat['operating_license'] ?? null,
+                    'content_reviewer' => $eeat['content_reviewer'] ?? null,
+                    'content_reviewer_credentials' => $eeat['content_reviewer_credentials'] ?? null,
+                    'expert_team' => $eeat['expert_team'] ?? null,
+                    'verified_qualifications' => $eeat['verified_qualifications'] ?? null,
                     'years_in_business' => $eeat['years_in_business'] ?? null,
                     'certifications' => $eeat['certifications'] ?? null,
                     'author_credentials' => $eeat['author_credentials'] ?? null,

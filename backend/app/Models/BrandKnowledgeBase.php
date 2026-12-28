@@ -205,6 +205,8 @@ class BrandKnowledgeBase extends Model
             'sales_policy' => '',
             'warranty_policy' => '',
             'contact_info' => '',
+            'address' => '',
+            'pricing_info' => '',
         ];
     }
 
@@ -232,6 +234,7 @@ class BrandKnowledgeBase extends Model
             'partners_certifications' => [],
             'reference_sources' => [],
             'content_reviewer' => '',
+            'content_reviewer_credentials' => '',
         ];
     }
 

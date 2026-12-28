@@ -182,11 +182,18 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
             $entities = array_values(array_unique(array_merge($entities, $strategyEntities)));
             $faqs = ! empty($outlineFaqs) ? $outlineFaqs : $faqs;
 
-            $resolvedTargetWordCount = (int) (
-                data_get($strategyAnalysis, 'step_4_content_strategy.target_word_count')
-                ?: ($keyword->target_word_count ?: 1800)
-            );
+            $userTargetWordCount = (int) ($brief['target_word_count'] ?? 0);
+            $resolvedTargetWordCount = $userTargetWordCount > 0
+                ? $userTargetWordCount
+                : ((int) ($keyword->target_word_count ?? 0) > 0
+                    ? (int) $keyword->target_word_count
+                    : (int) (data_get($strategyAnalysis, 'step_4_content_strategy.target_word_count') ?: 1800));
             $specialRequirements = (string) ($brief['special_requirements'] ?? $keyword->brief_notes ?? '');
+
+            $hasVerifiedAuthor = $brandModel !== null && (
+                (! empty($brandModel->eeat_credentials['expert_team']) && count(array_filter((array) $brandModel->eeat_credentials['expert_team'])) > 0)
+                || ! empty(trim((string) ($brandModel->eeat_credentials['content_reviewer'] ?? '')))
+            );
 
             $context = [
                 'keyword' => $keyword->keyword,
@@ -199,6 +206,7 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
                 'strategy_block' => $strategyBlock,
                 'fact_sheet_block' => $factSheetBlock,
                 'style_blueprint_block' => $styleBlueprintBlock,
+                'has_verified_author' => $hasVerifiedAuthor,
                 'quality_tier' => $brief['quality_tier'] ?? null,
                 'article_id' => $this->articleId,
                 'keyword_id' => $this->keywordId,
@@ -245,7 +253,34 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
                 'ai_cost_usd' => $data['ai_cost_usd'] ?? 0,
                 'duplicate_check_hash' => $data['duplicate_check_hash'] ?? null,
             ]);
-            $pipeline->complete($article->fresh(), 'writing', 'Đã viết nội dung bài.');
+
+            // Hậu kiểm tính chính xác & chống bịa đặt ngay sau khi viết xong
+            try {
+                if (class_exists(\App\Services\Quality\TrustAndFactVerificationService::class)) {
+                    $factCheck = app(\App\Services\Quality\TrustAndFactVerificationService::class)->verify(
+                        $article->fresh(['website', 'brandKnowledge', 'keyword'])
+                    );
+                    $freshStatus = (array) ($article->fresh()->pipeline_status ?? []);
+                    $freshStatus['post_writing_fact_check'] = [
+                        'passed' => empty($factCheck['claim_violations'] ?? []),
+                        'score' => $factCheck['trust_score'] ?? null,
+                        'claim_violations' => $factCheck['claim_violations'] ?? [],
+                        'warnings' => $factCheck['warnings'] ?? [],
+                        'checked_at' => now()->toIso8601String(),
+                    ];
+                    $article->forceFill(['pipeline_status' => $freshStatus])->save();
+
+                    if (! empty($factCheck['claim_violations'])) {
+                        Log::warning("Post-writing fact verification flagged potential fabrication on Article #{$article->id}", [
+                            'violations' => $factCheck['claim_violations'],
+                        ]);
+                    }
+                }
+            } catch (Throwable $factErr) {
+                Log::debug("Post-writing fact verification skipped for Article #{$article->id}: ".$factErr->getMessage());
+            }
+
+            $pipeline->complete($article->fresh(), 'writing', 'Đã viết nội dung bài và hậu kiểm tính chính xác.');
 
             if ($task && $task->credits_reserved > 0) {
                 $taskService->updateProgress($task, 70, 'writing_done');

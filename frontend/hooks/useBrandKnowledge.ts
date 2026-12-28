@@ -5,6 +5,8 @@ export interface ProductCatalogItem {
   name: string;
   description?: string | null;
   url?: string | null;
+  price_range?: string | null;
+  unit?: string | null;
 }
 
 export interface BusinessProfileInfo {
@@ -25,6 +27,8 @@ export interface BusinessProfileInfo {
   sales_policy?: string;
   warranty_policy?: string;
   contact_info?: string;
+  address?: string;
+  pricing_info?: string;
 }
 
 export interface EeatCredentialsInfo {
@@ -35,6 +39,7 @@ export interface EeatCredentialsInfo {
   partners_certifications?: string[];
   reference_sources?: string[];
   content_reviewer?: string;
+  content_reviewer_credentials?: string;
 }
 
 export interface BrandOrientationInfo {

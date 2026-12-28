@@ -42,10 +42,11 @@ class AIPromptSeeder extends Seeder
             ],
             [
                 'agent_type' => AgentType::WRITING->value,
-                'name' => 'Article Writing Default',
+                'version' => '1.1.0',
+                'name' => 'Article Writing Default v1.1',
                 'system_prompt' => 'You are a top-tier SEO copywriter writing in Vietnamese.',
-                'user_prompt_template' => "Write a human, helpful Vietnamese SEO article for keyword: {{keyword}}\nOutline JSON:\n{{outline_json}}\nSemantic keywords: {{semantic_keywords}}\nEntities: {{entities}}\nFAQs to answer: {{faqs_to_answer}}\n\nReturn ONLY valid JSON with this exact structure: {\"title\":\"string containing the keyword\",\"content\":\"HTML article content longer than 1200 words\",\"excerpt\":\"short summary\"}.",
-                'variables' => ['keyword', 'outline_json', 'semantic_keywords', 'entities', 'faqs_to_answer'],
+                'user_prompt_template' => "Write a human, helpful Vietnamese SEO article for keyword: {{keyword}}\nTarget word count: {{target_word_count}} words\nOutline JSON:\n{{outline_json}}\nSemantic keywords: {{semantic_keywords}}\nEntities: {{entities}}\nFAQs to answer: {{faqs_to_answer}}\nBrief notes & special requirements:\n{{brief_notes}}\nMust-include points:\n{{must_include_points}}\nTopics/claims to avoid:\n{{avoid_topics}}\n\nReturn ONLY valid JSON with this exact structure: {\"title\":\"string containing the keyword\",\"content\":\"HTML article content matching target word count\",\"excerpt\":\"short summary\"}.",
+                'variables' => ['keyword', 'target_word_count', 'outline_json', 'semantic_keywords', 'entities', 'faqs_to_answer', 'brief_notes', 'must_include_points', 'avoid_topics'],
             ],
             [
                 'agent_type' => AgentType::SEO_OPTIMIZATION->value,
@@ -56,10 +57,11 @@ class AIPromptSeeder extends Seeder
             ],
             [
                 'agent_type' => AgentType::INTERNAL_LINKING->value,
-                'name' => 'Internal Linking Default',
+                'version' => '1.1.0',
+                'name' => 'Internal Linking Default v1.1',
                 'system_prompt' => 'You are an SEO internal linking expert.',
-                'user_prompt_template' => "Suggest internal links for this article from the list of available URLs.\nArticle: {{article_content}}\nURLs: {{urls}}",
-                'variables' => ['article_content', 'urls'],
+                'user_prompt_template' => "Insert natural internal links into this article using ONLY the provided related posts list.\nArticle:\n{{article_content}}\n\nRelated posts (JSON array with title & url):\n{{related_posts}}",
+                'variables' => ['article_content', 'related_posts'],
             ],
             [
                 'agent_type' => AgentType::QA_VALIDATION->value,
@@ -80,18 +82,25 @@ class AIPromptSeeder extends Seeder
         $admin = User::first();
 
         foreach ($prompts as $prompt) {
+            $version = $prompt['version'] ?? '1.0.0';
+
+            AIPromptVersion::where('agent_type', $prompt['agent_type'])
+                ->whereNull('tenant_id')
+                ->where('version', '!=', $version)
+                ->update(['is_default' => false]);
+
             AIPromptVersion::updateOrCreate(
                 [
                     'agent_type' => $prompt['agent_type'],
-                    'is_default' => true,
+                    'version' => $version,
                     'tenant_id' => null,
                 ],
                 [
-                    'version' => '1.0.0',
                     'name' => $prompt['name'],
                     'system_prompt' => $prompt['system_prompt'],
                     'user_prompt_template' => $prompt['user_prompt_template'],
                     'variables' => $prompt['variables'],
+                    'is_default' => true,
                     'is_active' => true,
                     'created_by' => $admin?->id,
                     'created_at' => now(),

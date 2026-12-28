@@ -962,7 +962,7 @@ class PipelineTest extends TestCase
      */
     public function test_article_generate_endpoint_uses_task_service_and_reserves_credits(): void
     {
-        Queue::fake([GenerateOutlineJob::class]);
+        Queue::fake([SerpResearchJob::class, GenerateOutlineJob::class]);
 
         $this->creditLedger->grantCredits($this->workspace, 50, CreditGrantSource::SUBSCRIPTION_CYCLE, now()->addDays(30));
 
@@ -980,8 +980,8 @@ class PipelineTest extends TestCase
 
         $response->assertStatus(202);
 
-        Queue::assertPushed(GenerateOutlineJob::class, function ($job) use ($kw) {
-            return $job->keywordId === $kw->id;
+        Queue::assertPushed(SerpResearchJob::class, function ($job) use ($kw) {
+            return $job->keyword->id === $kw->id;
         });
 
         $balance = $this->creditLedger->getBalance($this->workspace);

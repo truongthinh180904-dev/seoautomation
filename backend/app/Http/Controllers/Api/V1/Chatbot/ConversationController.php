@@ -16,6 +16,7 @@ use App\Models\Website;
 use App\Models\Workspace;
 use App\Services\Chatbot\AiOrchestratorService;
 use App\Services\Chatbot\AuraAgentBrain;
+use App\Services\Chatbot\AuraBulkPlanService;
 use App\Services\Chatbot\ConversationService;
 use App\Services\Chatbot\IntentParserService;
 use App\Services\Chatbot\SmartCopilotService;
@@ -437,17 +438,22 @@ class ConversationController extends Controller
             ]
         );
 
-        // 2. Thu thập ngữ cảnh lịch sử tin nhắn gần đây của cuộc trò chuyện
+        // 2. Thu thập ngữ cảnh lịch sử tối đa 50 tin nhắn MỚI NHẤT của cuộc trò chuyện (reorder() để bỏ orderBy('id','asc') mặc định của quan hệ)
         $recentHistoryMessages = $conversation->messages()
+            ->reorder()
             ->orderByDesc('id')
-            ->limit(10)
+            ->limit(50)
             ->get()
-            ->reverse();
+            ->reverse()
+            ->values();
 
         $historyContextText = '';
         foreach ($recentHistoryMessages as $hMsg) {
             $sender = $hMsg->role === 'user' ? 'Khách hàng' : 'Trợ lý Aura';
-            $historyContextText .= "{$sender}: {$hMsg->content}\n";
+            $snippet = mb_strlen((string) $hMsg->content, 'UTF-8') > 600
+                ? mb_substr((string) $hMsg->content, 0, 600).'...'
+                : (string) $hMsg->content;
+            $historyContextText .= "{$sender}: {$snippet}\n";
         }
 
         // Tìm từ khóa ngữ cảnh gần nhất trong hội thoại nếu người dùng bấm/gõ xác nhận ("tạo ngay", "viết đi", "ok")
@@ -461,8 +467,20 @@ class ConversationController extends Controller
             }
         }
 
+        // Kiểm tra xem trong cuộc trò chuyện có bản nháp kế hoạch viết hàng loạt đang chờ duyệt/sửa không (luôn lấy bản mới nhất theo id)
+        $pendingBulkPlan = null;
+        foreach ($recentHistoryMessages->sortByDesc('id') as $msg) {
+            $bp = $msg->metadata['bulk_plan'] ?? null;
+            if (is_array($bp)) {
+                if (($bp['status'] ?? null) === 'draft') {
+                    $pendingBulkPlan = $bp;
+                }
+                break;
+            }
+        }
+
         $lower = mb_strtolower($content, 'UTF-8');
-        $isConfirmation = (bool) preg_match('/^(ok|đồng ý|tạo đi|viết đi|tạo ngay|tạo bài|tạo bài viết nháp|lập dàn ý|triển khai|bắt đầu|chốt|duyệt)/ui', $lower);
+        $isConfirmation = ! $pendingBulkPlan && (bool) preg_match('/^(tạo đi|viết đi|tạo ngay|tạo bài|tạo bài viết nháp|lập dàn ý)/ui', $lower);
 
         $intent = $this->intentParser->parse($content, [
             'workspace_id' => $workspace->id,
@@ -545,9 +563,11 @@ class ConversationController extends Controller
             $extractedKeyword = AuraAgentBrain::normalizeKeyword($extractedKeyword);
         }
 
-        // Bộ não LLM: hiểu ý định thật (viết bài / phân tích GSC-GA4 / đề xuất Aura / hỏi lại / tư vấn)
+        // Bộ não LLM: hiểu ý định thật (viết bài / lập kế hoạch hàng loạt / phân tích GSC-GA4 / đề xuất Aura / hỏi lại / tư vấn)
         $brain = app(AuraAgentBrain::class);
-        $decision = AuraAgentBrain::isGreeting($content) ? null : $brain->decide($content, $historyContextText, $workspace, $website, $lastKeyword);
+        $hasPendingBulkPlan = $pendingBulkPlan !== null;
+        $skipBrain = ! $hasPendingBulkPlan && AuraAgentBrain::isGreeting($content);
+        $decision = $skipBrain ? null : $brain->decide($content, $historyContextText, $workspace, $website, $lastKeyword, $hasPendingBulkPlan);
         $brainResult = null;
         $forceWrite = false;
         $brainUnderstanding = null;
@@ -559,6 +579,19 @@ class ConversationController extends Controller
                     $brainUnderstanding = trim(($decision['understanding'] ?? '').(! empty($decision['angle']) ? " Góc tiếp cận: {$decision['angle']}" : ''));
                     if (! empty($decision['angle'])) {
                         $historyContextText .= "\nGóc tiếp cận gợi ý cho bài (search intent: ".($decision['search_intent'] ?? 'auto')."): {$decision['angle']}";
+                    }
+                    break;
+                case AuraAgentBrain::ACTION_BULK_PLAN:
+                    $brainResult = app(AuraBulkPlanService::class)->proposePlan($content, $workspace, $website, $decision['keyword']);
+                    break;
+                case AuraAgentBrain::ACTION_REVISE_PLAN:
+                    if ($pendingBulkPlan) {
+                        $brainResult = app(AuraBulkPlanService::class)->revisePlan($content, $pendingBulkPlan, $workspace, $website);
+                    }
+                    break;
+                case AuraAgentBrain::ACTION_CONFIRM_PLAN:
+                    if ($pendingBulkPlan) {
+                        $brainResult = app(AuraBulkPlanService::class)->confirmAndSchedulePlan($pendingBulkPlan, $workspace, $website, $user);
                     }
                     break;
                 case AuraAgentBrain::ACTION_SMALLTALK:
@@ -581,6 +614,17 @@ class ConversationController extends Controller
                         ];
                     }
                     break;
+            }
+        }
+
+        // Deterministic fallback cho luồng Kế hoạch hàng loạt (khi chạy test hoặc LLM tạm bỏ qua)
+        if ($brainResult === null && ! $forceWrite) {
+            if ($pendingBulkPlan && AuraAgentBrain::isBulkPlanConfirmation($content)) {
+                $brainResult = app(AuraBulkPlanService::class)->confirmAndSchedulePlan($pendingBulkPlan, $workspace, $website, $user);
+            } elseif ($pendingBulkPlan && AuraAgentBrain::isBulkPlanEdit($content)) {
+                $brainResult = app(AuraBulkPlanService::class)->revisePlan($content, $pendingBulkPlan, $workspace, $website);
+            } elseif (AuraAgentBrain::isBulkPlanRequest($content)) {
+                $brainResult = app(AuraBulkPlanService::class)->proposePlan($content, $workspace, $website);
             }
         }
 

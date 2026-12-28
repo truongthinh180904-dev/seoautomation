@@ -435,6 +435,13 @@ class PublishingSafetyAndYmylGuardTest extends TestCase
 
     public function test_publish_job_allows_ymyl_article_after_explicit_human_approval(): void
     {
+        BrandKnowledgeBase::where('website_id', $this->ymylWebsite->id)->update([
+            'eeat_credentials' => [
+                'content_reviewer' => 'BS.CKI Nguyễn Văn An',
+                'operating_license' => '01234/HCM-GPHĐ',
+            ],
+        ]);
+
         Http::fake([
             'https://example-wp.test/wp-json/wp/v2/users/me' => Http::response(['id' => 1], 200),
             'https://example-wp.test/wp-json/wp/v2/posts' => Http::response([

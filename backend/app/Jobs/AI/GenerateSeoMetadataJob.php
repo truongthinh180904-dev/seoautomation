@@ -102,7 +102,6 @@ class GenerateSeoMetadataJob implements ShouldBeUnique, ShouldQueue
                 $article->faqs = $data['faqs'];
             }
 
-            $article->seo_score = $seoScoreService->calculate($article);
             $article->status = ArticleStatus::REVIEW;
             $article->generateReviewToken();
             $article->save();
@@ -112,7 +111,7 @@ class GenerateSeoMetadataJob implements ShouldBeUnique, ShouldQueue
                 'processed_at' => now(),
             ]);
 
-            $pipeline->start($article->fresh(), 'quality_check', 'Đang tạo báo cáo SEO QA.');
+            $pipeline->start($article->fresh(), 'quality_check', 'Đang tạo báo cáo SEO QA và tính điểm chính thức.');
             $qualityReportService->generate($article->fresh(['keyword', 'wordpressSite']));
             $pipeline->complete($article->fresh(), 'quality_check', 'Đã tạo báo cáo SEO QA.');
             $pipeline->complete($article->fresh(), 'done', 'Bài viết đã sẵn sàng để duyệt.');

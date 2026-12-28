@@ -73,6 +73,7 @@ class GenerateArticleRequest extends FormRequest
             'target_audience' => 'nullable|string|max:500',
             'article_goal' => 'nullable|string|max:500',
             'desired_length' => 'nullable|string|max:50',
+            'target_word_count' => 'nullable|integer|min:300|max:10000',
             'writing_style' => 'nullable|string|max:150',
             'desired_cta' => 'nullable|string|max:500',
             'reference_urls' => 'nullable',

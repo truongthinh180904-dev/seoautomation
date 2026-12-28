@@ -363,9 +363,17 @@ class BrandKnowledgeService
             $lines[] = '- Market & Service Area: '.trim(($bp['country_market'] ?? 'Việt Nam').' - '.($bp['service_area'] ?? ''));
         }
 
-        $lines[] = '- Tone of Voice: '.($kb->tone_of_voice ?: 'professional');
+        $hasVerifiedAuthor = (! empty($eeat['expert_team']) && is_array($eeat['expert_team']) && count(array_filter($eeat['expert_team'])) > 0)
+            || ! empty(trim((string) ($eeat['content_reviewer'] ?? '')));
+
+        $rawTone = (string) ($kb->tone_of_voice ?: 'professional');
+        $effectiveTone = $this->resolveEffectiveVoice($rawTone, $hasVerifiedAuthor);
+        $lines[] = '- Tone of Voice: '.$effectiveTone;
         if (! empty($orientation['writing_style'])) {
-            $lines[] = '- Writing Style: '.$orientation['writing_style'];
+            $lines[] = '- Writing Style: '.$this->resolveEffectiveVoice((string) $orientation['writing_style'], $hasVerifiedAuthor);
+        }
+        if (! $hasVerifiedAuthor) {
+            $lines[] = '- Author Voice Guard: Chưa có tác giả/bác sĩ xác thực → giữ giọng biên tập khách quan, chuẩn mực, dễ hiểu; KHÔNG sử dụng giọng xưng danh chuyên gia.';
         }
         if (! empty($orientation['pronouns_addressing'])) {
             $lines[] = '- Pronouns / Way of Addressing Reader: '.$orientation['pronouns_addressing'];
@@ -403,6 +411,9 @@ class BrandKnowledgeService
             foreach ($kb->product_catalog as $prod) {
                 if (is_array($prod) && ! empty($prod['name'])) {
                     $itemStr = $prod['name'];
+                    if (! empty($prod['price_range'])) {
+                        $itemStr .= ' [Giá: '.$prod['price_range'].(! empty($prod['unit']) ? '/'.$prod['unit'] : '').']';
+                    }
                     if (! empty($prod['description'])) {
                         $itemStr .= ' ('.$prod['description'].')';
                     }
@@ -419,6 +430,12 @@ class BrandKnowledgeService
             }
         }
 
+        if (! empty($bp['address'])) {
+            $lines[] = '- Verified Business Address: '.$bp['address'];
+        }
+        if (! empty($bp['pricing_info'])) {
+            $lines[] = '- Verified Pricing Information: '.$bp['pricing_info'];
+        }
         if (! empty($bp['sales_policy'])) {
             $lines[] = '- Verified Sales Policy: '.$bp['sales_policy'];
         }
@@ -476,7 +493,11 @@ class BrandKnowledgeService
             }
         }
         if (! empty($eeat['content_reviewer'])) {
-            $lines[] = '- Designated Content Reviewer: '.$eeat['content_reviewer'];
+            $reviewerLine = (string) $eeat['content_reviewer'];
+            if (! empty($eeat['content_reviewer_credentials'])) {
+                $reviewerLine .= ' ('.$eeat['content_reviewer_credentials'].')';
+            }
+            $lines[] = '- Designated Content Reviewer: '.$reviewerLine;
             $hasAnyEeat = true;
         }
 
@@ -626,6 +647,8 @@ class BrandKnowledgeService
                         'name' => trim((string) $product['name']),
                         'description' => isset($product['description']) ? trim((string) $product['description']) : null,
                         'url' => isset($product['url']) ? trim((string) $product['url']) : null,
+                        'price_range' => isset($product['price_range']) ? trim((string) $product['price_range']) : null,
+                        'unit' => isset($product['unit']) ? trim((string) $product['unit']) : null,
                     ];
                 } elseif (is_string($product) && trim($product) !== '') {
                     $cleanedCatalog[] = [
@@ -800,5 +823,21 @@ class BrandKnowledgeService
         $website->forceFill([
             'brand_voice_summary' => $summary,
         ]);
+    }
+
+    /**
+     * Hạ giọng "chuyên gia" / "authoritative" về giọng biên tập khách quan khi chưa có tác giả thật được xác minh.
+     */
+    protected function resolveEffectiveVoice(string $voice, bool $hasVerifiedAuthor): string
+    {
+        if ($hasVerifiedAuthor) {
+            return $voice;
+        }
+
+        if (preg_match('/chuyên\s+gia|authoritative|bác\s+sĩ/iu', $voice)) {
+            return 'Biên tập viên tổng hợp thông tin khách quan, chuẩn mực, rõ ràng và dễ hiểu';
+        }
+
+        return $voice;
     }
 }

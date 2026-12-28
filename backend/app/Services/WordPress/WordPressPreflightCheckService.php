@@ -4,12 +4,16 @@ namespace App\Services\WordPress;
 
 use App\Models\Article;
 use App\Models\WordPressSite;
+use App\Services\Quality\PublishContentGateService;
 
 class WordPressPreflightCheckService
 {
     public function __construct(
-        protected WordPressPublishService $publishService
-    ) {}
+        protected WordPressPublishService $publishService,
+        protected ?PublishContentGateService $contentGate = null
+    ) {
+        $this->contentGate = $this->contentGate ?? app(PublishContentGateService::class);
+    }
 
     public function runAll(Article $article, WordPressSite $site): array
     {
@@ -20,6 +24,11 @@ class WordPressPreflightCheckService
             $this->checkSeoScoreThreshold($article),
             $this->checkMediaReady($article),
         ];
+
+        $gateResult = $this->contentGate->evaluate($article, requireSystemApproval: true);
+        foreach ($gateResult['checks'] as $gateCheck) {
+            $checks[] = $gateCheck;
+        }
 
         return [
             'passed' => collect($checks)->every(fn ($check) => $check['passed']),

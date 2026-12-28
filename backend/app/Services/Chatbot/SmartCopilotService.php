@@ -403,7 +403,7 @@ PROMPT;
                 'mode' => $automationRule->autopilot_mode ?? 'manual',
                 'sync_gsc' => (bool) $automationRule->sync_gsc_enabled,
                 'sync_ga4' => (bool) $automationRule->sync_ga4_enabled,
-                'daily_limit' => (int) ($automationRule->daily_publish_limit ?? 0),
+                'daily_limit' => (int) ($automationRule->articles_per_day_limit ?? 2),
             ] : null,
             'ai_config' => [
                 'writing_quality_tier' => $aiConfig['writing_quality_tier'] ?? 'standard',

@@ -36,8 +36,9 @@ class WritingAgent extends BaseAgent
         $semanticKeywords = implode(', ', $context['semantic_keywords'] ?? []);
         $entities = implode(', ', $context['entities'] ?? []);
         $targetWordCount = max(800, min(5000, (int) ($context['target_word_count'] ?? 1800)));
-        $minWordCount = max(650, (int) round($targetWordCount * 0.75));
-        $maxWordCount = (int) round($targetWordCount * 1.20);
+        $minWordCount = max(650, (int) round($targetWordCount * 0.85));
+        $maxWordCount = (int) round($targetWordCount * 1.15);
+        $hasVerifiedAuthor = (bool) ($context['has_verified_author'] ?? false);
 
         $faqsToAnswer = '';
         if (! empty($context['faqs']) && is_array($context['faqs'])) {
@@ -68,7 +69,8 @@ class WritingAgent extends BaseAgent
         $systemPrompt .= "\n\n".app(GoogleSeoPolicyService::class)->writingPolicyBlock(
             $targetWordCount,
             $minWordCount,
-            $maxWordCount
+            $maxWordCount,
+            $hasVerifiedAuthor
         );
 
         $userPrompt = $promptData['user_prompt'];

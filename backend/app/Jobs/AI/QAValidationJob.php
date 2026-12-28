@@ -5,6 +5,7 @@ namespace App\Jobs\AI;
 use App\Agents\QAValidationAgent;
 use App\Models\Article;
 use App\Services\Article\ArticlePipelineService;
+use App\Services\Brand\BrandKnowledgeService;
 use App\Services\SEO\ArticleQualityReportService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -32,7 +33,7 @@ class QAValidationJob implements ShouldQueue
         ArticleQualityReportService $qualityReportService,
         ArticlePipelineService $pipeline
     ): void {
-        $article = Article::with('keyword')->find($this->articleId);
+        $article = Article::with(['keyword', 'website'])->find($this->articleId);
 
         if (! $article) {
             return;
@@ -65,6 +66,24 @@ class QAValidationJob implements ShouldQueue
         $imgCount = preg_match_all('/<img\b/i', $rawHtml) ?: 0;
         $imgWithAltCount = preg_match_all('/<img\b[^>]*\balt\s*=\s*["\'][^"\']+["\']/i', $rawHtml) ?: 0;
 
+        $brandFacts = [];
+        if ($article->website) {
+            try {
+                $structured = app(BrandKnowledgeService::class)->extractStructuredContext(
+                    $article->website,
+                    $article->brand_knowledge_id
+                );
+                $brandFacts = [
+                    'brand_name' => $structured['brand_name'] ?? '',
+                    'industry_key' => $structured['industry_key'] ?? 'other',
+                    'tier_a_verified_facts' => $structured['tier_a_verified_facts'] ?? [],
+                    'unverified_fields' => $structured['unverified_fields'] ?? [],
+                ];
+            } catch (Throwable) {
+                $brandFacts = [];
+            }
+        }
+
         $articleData = [
             'keyword' => $keyword,
             'title' => $article->title,
@@ -72,6 +91,7 @@ class QAValidationJob implements ShouldQueue
             'seo_title_length' => mb_strlen($article->seo_title ?? ''),
             'seo_description' => $article->seo_description,
             'seo_description_length' => mb_strlen($article->seo_description ?? ''),
+            'brand_facts' => $brandFacts,
             'word_count' => $wordCount,
             'keyword_density_percentage' => round($density, 2),
             'has_faqs' => ! empty($article->faqs),
@@ -104,10 +124,16 @@ class QAValidationJob implements ShouldQueue
             $score = isset($data['score']) && is_numeric($data['score']) ? (int) round((float) $data['score']) : (int) ($article->seo_score ?? 0);
             $passed = (bool) ($data['passed'] ?? ($score >= 90));
 
-            if (isset($data['score']) && is_numeric($data['score'])) {
-                $article->seo_score = $score;
-                $article->save();
-            }
+            $aiQaReport = [
+                'score' => $score,
+                'passed' => $passed,
+                'qa_report' => $report,
+                'checked_at' => now()->toIso8601String(),
+            ];
+
+            // Chỉ lưu điểm AI QA vào ai_qa_report; điểm chính thức articles.seo_score do ArticleQualityReportService tính duy nhất
+            $article->ai_qa_report = $aiQaReport;
+            $article->save();
 
             // Self-Healing QA Gate: nếu điểm < 90 hoặc chưa pass và chưa từng auto-fix, tự chạy 1 lượt SEOAutoFixService
             $attempts = (int) data_get($article->pipeline_status, 'qa_autofix_attempts', 0);

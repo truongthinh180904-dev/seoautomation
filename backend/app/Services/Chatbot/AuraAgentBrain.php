@@ -31,6 +31,12 @@ class AuraAgentBrain
 
     public const ACTION_SMALLTALK = 'smalltalk';
 
+    public const ACTION_BULK_PLAN = 'propose_bulk_plan';
+
+    public const ACTION_REVISE_PLAN = 'revise_bulk_plan';
+
+    public const ACTION_CONFIRM_PLAN = 'confirm_bulk_plan';
+
     public function __construct(
         protected ?AIProviderService $aiProvider = null,
         protected ?JsonResponseParser $jsonParser = null,
@@ -67,7 +73,7 @@ class AuraAgentBrain
      *
      * @return array{action: string, keyword: ?string, search_intent: ?string, angle: ?string, understanding: ?string, clarify_question: ?string, missing: array<int, string>}|null
      */
-    public function decide(string $message, string $historyContext, Workspace $workspace, ?Website $website, ?string $lastKeyword = null): ?array
+    public function decide(string $message, string $historyContext, Workspace $workspace, ?Website $website, ?string $lastKeyword = null, bool $hasPendingBulkPlan = false): ?array
     {
         $hasAnyKey = ! empty(config('ai.providers.openai.api_key'))
             || ! empty(config('ai.providers.gemini.api_key'))
@@ -78,7 +84,10 @@ class AuraAgentBrain
 
         $system = <<<'TXT'
 Bạn là BỘ NÃO ĐIỀU PHỐI của Aura — trợ lý SEO điều hành toàn bộ hệ thống (không chỉ viết bài). Đọc yêu cầu tiếng Việt tự nhiên của người dùng và chọn ĐÚNG MỘT hành động:
-- "write_article": người dùng muốn viết/tạo một bài viết cụ thể. Trích "keyword" là TỪ KHÓA/CHỦ ĐỀ THUẦN, đã bỏ mọi từ đệm/lịch sự (nha, nhé, đi, giúp mình, cho tôi...). Ví dụ "viết bài nha khoa sài gòn giá rẻ nha" -> keyword "nha khoa sài gòn giá rẻ".
+- "write_article": người dùng muốn viết/tạo MỘT bài viết cụ thể. Trích "keyword" là TỪ KHÓA/CHỦ ĐỀ THUẦN, đã bỏ mọi từ đệm/lịch sự (nha, nhé, đi, giúp mình, cho tôi...). Ví dụ "viết bài nha khoa sài gòn giá rẻ nha" -> keyword "nha khoa sài gòn giá rẻ".
+- "propose_bulk_plan": người dùng muốn gợi ý danh sách nhiều chủ đề/từ khóa viết thêm (dựa trên GSC/GA4/bài đã có hoặc một chủ đề lớn) hoặc lên kế hoạch viết & đăng hàng loạt theo ngày/lịch. Trích "keyword" là chủ đề gốc nếu có (hoặc null để tự lấy từ GSC/GA4).
+- "revise_bulk_plan": CHỈ chọn khi `has_pending_bulk_plan = true` VÀ người dùng đang sửa kế hoạch nháp (bỏ/thêm từ khóa, đổi số bài/ngày, đổi giờ đăng, đổi chế độ tự động...).
+- "confirm_bulk_plan": CHỈ chọn khi `has_pending_bulk_plan = true` VÀ người dùng duyệt/chốt/xác nhận lên lịch (VD: "duyệt", "ok lên lịch đi", "chốt nhé", "xác nhận").
 - "analyze_performance": hỏi về hiệu suất/traffic/thứ hạng, phân tích GSC/GA4, hướng phát triển SEO, bài nào tụt/tăng, nên làm gì tiếp.
 - "aura_proposals": muốn xem/áp dụng đề xuất tự động của Aura (làm mới bài tụt hạng, đẩy internal link, từ khóa vệ tinh), tối ưu mạng lưới liên kết.
 - "clarify": yêu cầu thiếu dữ kiện cốt lõi để hành động đúng (ví dụ chỉ nói "viết bài đi" mà không có chủ đề và lịch sử không có từ khóa). Đặt đúng 1 câu hỏi ngắn.
@@ -94,13 +103,14 @@ TXT;
         $context = [
             'website' => $website ? ['name' => $website->name, 'domain' => $website->domain ?? $website->url] : null,
             'last_keyword' => $lastKeyword,
+            'has_pending_bulk_plan' => $hasPendingBulkPlan,
         ];
 
         try {
             $response = $this->aiProvider->complete(new AIRequestDTO(
                 systemPrompt: $system,
                 userPrompt: "Ngữ cảnh: ".json_encode($context, JSON_UNESCAPED_UNICODE)
-                    ."\nLịch sử gần đây:\n".($historyContext !== '' ? mb_substr($historyContext, -1800) : '(mở đầu)')
+                    ."\nLịch sử gần đây:\n".($historyContext !== '' ? mb_substr($historyContext, -6000) : '(mở đầu)')
                     ."\n\nYêu cầu mới của người dùng: \"{$message}\"",
                 model: (string) config('ai.providers.openai.default_model', 'gpt-4.1-mini'),
                 agentType: AgentType::ASSISTANT_CHAT,
@@ -115,7 +125,17 @@ TXT;
             return null;
         }
 
-        $allowed = [self::ACTION_WRITE_ARTICLE, self::ACTION_ANALYZE, self::ACTION_PROPOSALS, self::ACTION_CLARIFY, self::ACTION_CHAT, self::ACTION_SMALLTALK];
+        $allowed = [
+            self::ACTION_WRITE_ARTICLE,
+            self::ACTION_BULK_PLAN,
+            self::ACTION_REVISE_PLAN,
+            self::ACTION_CONFIRM_PLAN,
+            self::ACTION_ANALYZE,
+            self::ACTION_PROPOSALS,
+            self::ACTION_CLARIFY,
+            self::ACTION_CHAT,
+            self::ACTION_SMALLTALK,
+        ];
         if (! is_array($parsed) || ! in_array($parsed['action'] ?? null, $allowed, true)) {
             return null;
         }
@@ -148,6 +168,45 @@ TXT;
 
         return mb_strlen($m) <= 40 && (bool) preg_match(
             '/^(?:(?:xin )?chào(?: bạn| aura| em| fen)?|hi|hello|hey|alo|aura ơi|ê|ok|oke|cảm ơn(?: bạn| nhé| nha)?|thanks|thank you|bạn là ai|bạn làm được gì|giúp được gì|làm được gì)(?: nha| nhé| nhe| ạ)?$/u',
+            $m
+        );
+    }
+
+    /**
+     * Nhận diện yêu cầu lập kế hoạch nội dung / lên lịch viết hàng loạt.
+     */
+    public static function isBulkPlanRequest(string $message): bool
+    {
+        $m = mb_strtolower(trim($message), 'UTF-8');
+
+        return (bool) preg_match(
+            '/(lên lịch.*(hàng loạt|viết bài|bài viết)|kế hoạch (viết bài|nội dung|seo)|gợi ý.*(chủ đề|từ khóa).*(viết thêm|lên lịch|hàng loạt)|đề xuất.*(chủ đề|từ khóa).*(viết|lên lịch)|lên chủ đề viết|viết hàng loạt.*(mỗi ngày|lịch|bài\/ngày))/ui',
+            $m
+        );
+    }
+
+    /**
+     * Nhận diện xác nhận duyệt kế hoạch hàng loạt đang chờ.
+     */
+    public static function isBulkPlanConfirmation(string $message): bool
+    {
+        $m = mb_strtolower(trim($message), 'UTF-8');
+
+        return mb_strlen($m) <= 60 && (bool) preg_match(
+            '/^(ok|oke|okay|duyệt|chốt|xác nhận|đồng ý|triển khai|lên lịch đi|ok lên lịch|duyệt kế hoạch|chốt kế hoạch|chạy đi|bắt đầu lên lịch)/ui',
+            $m
+        );
+    }
+
+    /**
+     * Nhận diện yêu cầu chỉnh sửa kế hoạch nháp đang chờ.
+     */
+    public static function isBulkPlanEdit(string $message): bool
+    {
+        $m = mb_strtolower(trim($message), 'UTF-8');
+
+        return (bool) preg_match(
+            '/(bỏ số|xóa số|bỏ từ khóa|xóa từ khóa|thêm từ khóa|đổi thành|bài\/ngày|mỗi ngày \d+|lúc \d+h|giảm còn|giảm xuống|sửa kế hoạch|tự động hoàn toàn|full.?auto)/ui',
             $m
         );
     }

@@ -119,13 +119,17 @@ class SerpResearchService
                 );
             }
 
+            if (empty($dtos) && app()->isProduction()) {
+                throw new SerpApiException('Serper API trả về danh sách kết quả SERP rỗng cho từ khóa: '.$keyword);
+            }
+
             $relatedSearches = [];
             if (! empty($data['relatedSearches'])) {
                 $relatedSearches = array_column($data['relatedSearches'], 'query');
             } elseif (! empty($data['related_searches'])) {
                 $relatedSearches = array_column($data['related_searches'], 'query');
             }
-            if (empty($relatedSearches)) {
+            if (empty($relatedSearches) && ! app()->isProduction()) {
                 $relatedSearches = $this->generateDefaultRelatedSearches($keyword, $language);
             }
 
@@ -139,7 +143,7 @@ class SerpResearchService
                     'link' => $item['link'] ?? '',
                 ];
             }
-            if (empty($peopleAlsoAsk)) {
+            if (empty($peopleAlsoAsk) && ! app()->isProduction()) {
                 $peopleAlsoAsk = $this->generateDefaultPeopleAlsoAsk($keyword, $language);
             }
         } else {
@@ -172,8 +176,12 @@ class SerpResearchService
                 );
             }
 
+            if (empty($dtos) && app()->isProduction()) {
+                throw new SerpApiException('SerpAPI trả về danh sách kết quả SERP rỗng cho từ khóa: '.$keyword);
+            }
+
             $relatedSearches = array_column($data['related_searches'] ?? [], 'query');
-            if (empty($relatedSearches)) {
+            if (empty($relatedSearches) && ! app()->isProduction()) {
                 $relatedSearches = $this->generateDefaultRelatedSearches($keyword, $language);
             }
 

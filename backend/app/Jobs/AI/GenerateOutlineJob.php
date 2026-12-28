@@ -103,6 +103,8 @@ class GenerateOutlineJob implements ShouldBeUnique, ShouldQueue
                 ? $brandKnowledgeService->buildPromptContext($website, $brandKnowledgeId)
                 : '';
 
+            $brief['article_id'] = $article->id;
+
             $strategyAnalysis = $website
                 ? $strategyService->analyzeBeforeWriting($website, $keyword, $brief)
                 : [];
@@ -110,13 +112,15 @@ class GenerateOutlineJob implements ShouldBeUnique, ShouldQueue
                 ? $strategyService->buildStrategyPromptBlock($strategyAnalysis)
                 : '';
 
-            $resolvedTargetWordCount = (int) (
-                data_get($strategyAnalysis, 'step_4_content_strategy.target_word_count')
-                ?: ($keyword->target_word_count ?: 1800)
-            );
+            $userTargetWordCount = (int) ($brief['target_word_count'] ?? 0);
+            $resolvedTargetWordCount = $userTargetWordCount > 0
+                ? $userTargetWordCount
+                : ((int) ($keyword->target_word_count ?? 0) > 0
+                    ? (int) $keyword->target_word_count
+                    : (int) (data_get($strategyAnalysis, 'step_4_content_strategy.target_word_count') ?: 1800));
             $resolvedIntent = (string) (
                 data_get($strategyAnalysis, 'step_2_keyword_analysis.primary_search_intent')
-                ?: ($keyword->intent ?: 'informational')
+                ?: ($keyword->search_intent ?: 'informational')
             );
 
             $context = [

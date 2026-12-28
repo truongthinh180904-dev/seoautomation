@@ -15,4 +15,10 @@ return [
     'featured_image_required' => false,
     'faq_required' => false,
     'auto_publish_threshold' => 80,
+
+    // ContentQualityScoringService: bật chế độ chỉ ghi log trước ('log_only') để đánh giá trên bài cũ trước khi chuyển sang 'enforce'
+    'content_quality_scoring' => [
+        'enabled' => true,
+        'mode' => env('QUALITY_SCORING_MODE', 'log_only'),
+    ],
 ];

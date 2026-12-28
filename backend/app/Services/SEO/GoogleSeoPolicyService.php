@@ -28,23 +28,32 @@ class GoogleSeoPolicyService
 TXT;
     }
 
-    public function writingPolicyBlock(int $targetWordCount, int $minWordCount, int $maxWordCount): string
-    {
+    public function writingPolicyBlock(
+        int $targetWordCount,
+        int $minWordCount,
+        int $maxWordCount,
+        bool $hasVerifiedAuthor = false
+    ): string {
+        $voiceInstruction = $hasVerifiedAuthor
+            ? '- Viết tiếng Việt tự nhiên, sắc sảo, giàu tính thực chiến, bám sát hồ sơ chuyên môn của tác giả/người kiểm duyệt đã xác thực trong Brand Knowledge.'
+            : '- Viết tiếng Việt tự nhiên, mạch lạc, dễ hiểu như một biên tập viên tổng hợp thông tin khách quan có căn cứ. KHÔNG xưng danh bác sĩ/chuyên gia đầu ngành và KHÔNG dùng giọng điệu cá nhân của người hành nghề vì chưa có thông tin tác giả xác thực.';
+
         return <<<TXT
 === TIÊU CHUẨN VIẾT BÀI GOOGLE SEARCH ESSENTIALS, PEOPLE-FIRST & E-E-A-T (BẮT BUỘC) ===
 
 1. TUÂN THỦ CHÍNH SÁCH CHỐNG SPAM CỦA GOOGLE (VI PHẠM = LOẠI):
 - KHÔNG Keyword Stuffing: không lặp từ khóa chính/phụ một cách máy móc hay ép từ khóa vào mọi heading.
 - KHÔNG Scaled Content Abuse / Thin Content: không viết lại bề mặt kiểu "tóm tắt lại bài có sẵn trên mạng" mà không mang lại phân tích sâu, ví dụ cụ thể hoặc giá trị thực cho người đọc.
-- KHÔNG kéo dài bài bằng đoạn văn vô nghĩa: Google không quy định số từ tối thiểu hay tối đa để lên top. Độ dài mục tiêu tham khảo khoảng {$targetWordCount} từ (linh hoạt trong {$minWordCount}–{$maxWordCount} từ tùy chiều sâu chủ đề), chỉ viết những gì thật sự hữu ích.
+- KHÔNG kéo dài bài bằng đoạn văn vô nghĩa: Google không quy định số từ tối thiểu hay tối đa để lên top. Độ dài mục tiêu tham khảo khoảng {$targetWordCount} từ (dung sai nhất quán ±15%, trong khoảng {$minWordCount}–{$maxWordCount} từ tùy chiều sâu chủ đề), chỉ viết những gì thật sự hữu ích.
 
-2. NGUYÊN TẮC E-E-A-T & CHỐNG BỊA ĐẶT (ZERO HALLUCINATION):
-- TUYỆT ĐỐI KHÔNG tự bịa số liệu thống kê, tỷ lệ phần trăm, năm nghiên cứu, tên tổ chức, giấy phép, chứng nhận hay review khách hàng. Chỉ dùng dữ liệu đã có trong Fact Sheet / Brand Knowledge / dữ liệu đối thủ đã cung cấp.
+2. NGUYÊN TẮC E-E-A-T & CHỐNG BỊA ĐẶT (ZERO HALLUCINATION — TUYỆT ĐỐI):
+- TUYỆT ĐỐI KHÔNG tự bịa số liệu thống kê, tỷ lệ phần trăm, năm nghiên cứu, tên phòng khám/tổ chức, địa chỉ, bảng giá, giấy phép, chứng nhận hay review khách hàng. Chỉ dùng dữ liệu đã có trong Fact Sheet / Brand Knowledge / tối đa 10 nguồn tham khảo đã xác minh.
+- Chỉ được nâng cao chất lượng văn phong cho mạch lạc, dễ đọc; KHÔNG ĐƯỢC bịa thêm sự kiện hay con số không có trong nguồn.
 - KHÔNG tự nhận mình là bác sĩ, luật sư, chuyên gia có bằng cấp hoặc bịa trải nghiệm cá nhân giả tạo.
 - Với nhóm ngành YMYL (Y tế/Nha khoa, Pháp lý, Tài chính, Bất động sản), giữ văn phong khách quan, thận trọng, có căn cứ và đặt hộp lưu ý tham khảo chuyên môn (Disclaimer) ở cuối bài.
 
 3. VĂN PHONG TỰ NHIÊN NHƯ NGƯỜI THẬT (ANTI-AI PATTERNS 10/10 — BURSTINESS & DIVERSITY):
-- Viết tiếng Việt tự nhiên, sắc sảo, giàu tính thực chiến như một chuyên gia đầu ngành đang chia sẻ thẳng cho người đọc.
+{$voiceInstruction}
 - CẤM TUYỆT ĐỐI các câu mở đầu & mẫu chuyển ý kiểu AI: "Trong thời đại công nghệ số hiện nay...", "Trong bối cảnh ngày càng phát triển...", "Trong thế giới hiện đại...", "Như chúng ta đã biết...", "Không thể phủ nhận rằng...", "Tóm lại, có thể thấy rằng...", "Đóng vai trò vô cùng quan trọng...", lạm dụng cấu trúc song song "Không chỉ giúp X, mà còn mang lại Y", lặp liên tiếp "Bên cạnh đó...", "Ngoài ra...", "Hơn nữa...".
 - Tối ưu Burstiness (nhịp điệu câu tự nhiên của người thật): xen kẽ câu ngắn dứt khoát (5–10 từ) với câu phân tích sâu; tránh mở đầu nhiều đoạn liên tiếp bằng cùng một mẫu ngữ pháp; không chia đều độ dài các H2 một cách máy móc — mục trọng tâm phân tích sâu, mục phụ súc tích.
 - Tiêm chất liệu thực tế: ưu tiên đưa các chi tiết thật từ Brand Knowledge / Fact Sheet / ghi chú kinh nghiệm của doanh nghiệp (tên dịch vụ, quy trình thật, bảng giá thật, tình huống thực tế) để tạo Information Gain vượt trội đối thủ Top 10.
@@ -69,9 +78,10 @@ TXT;
 === CHUẨN GOOGLE TITLE LINKS, META DESCRIPTION & FAQ ===
 1. seo_title (tối đa 60 ký tự):
    - Độc nhất, mô tả chính xác giá trị cốt lõi của bài viết, chứa từ khóa chính tự nhiên (ưu tiên gần đầu tiêu đề nhưng không gượng ép).
+   - CHỈ ĐƯỢC HỨA THỨ BÀI VIẾT THỰC SỰ CÓ (Promise-Content Alignment): TUYỆT ĐỐI KHÔNG viết "Bảng giá", "Top N", "Địa chỉ cụ thể", "Bác sĩ khuyên", "Bảng so sánh", "Review" nếu trong nội dung bài không thực sự có phần/số liệu tương ứng.
    - Không giật tít sai sự thật, không lặp từ khóa vô nghĩa, không viết HOA toàn bộ.
 2. seo_description (135–160 ký tự):
-   - Tóm tắt ngắn gọn lợi ích/câu trả lời người đọc nhận được khi bấm vào trang; tạo động lực click tự nhiên, không nhồi danh sách từ khóa.
+   - Tóm tắt ngắn gọn lợi ích/câu trả lời thực sự có trong bài; tuyệt đối không hứa hẹn thông tin không xuất hiện trong nội dung.
 3. faqs (3–5 câu hỏi):
    - Chọn các thắc mắc thực tế nhất mà người tìm kiếm đặt ra; mỗi câu trả lời súc tích (2–4 câu), đi thẳng vào trọng tâm, hoàn toàn không bịa số liệu.
 TXT;
@@ -93,12 +103,14 @@ TXT;
 9. Internal/External Links & Image ALT: Liên kết tự nhiên (không nhồi/không link rác), hình ảnh (nếu có) có ALT mô tả đúng ngữ cảnh không?
 10. FAQ & CTA: Có giải đáp thắc mắc thực tế và kết luận/CTA phù hợp mục đích trang không?
 
-QUY TẮC CHẤM ĐIỂM (BẮT BUỘC, ĐỂ KẾT QUẢ NHẤT QUÁN):
+QUY TẮC CHẤM ĐIỂM & BẰNG CHỨNG (BẮT BUỘC, ĐỂ KẾT QUẢ NHẤT QUÁN):
 - Mỗi tiêu chí tối đa 10 điểm; bắt đầu từ 10 và CHỈ trừ điểm khi chỉ ra được lỗi cụ thể, có thể kiểm chứng trong nội dung/chỉ số. Không trừ điểm theo cảm tính.
+- BẮT BUỘC trích dẫn bằng chứng (trường "evidence_quote") cho MỌI check: trích nguyên văn đoạn trong bài viết/tiêu đề/mô tả chứng minh đánh giá, hoặc ghi rõ "MISSING_IN_CONTENT" / "UNVERIFIED_IN_BRAND_FACTS" nếu thiếu.
+- BẮT BUỘC đối chiếu chéo title, seo_title, seo_description và toàn văn bài viết với "brand_facts" (tier_a_verified_facts & unverified_fields): phát hiện ngay nếu hứa bảng giá/Top N mà bài không có, hoặc nêu claim (bảo hành, bằng cấp, tu nghiệp, giấy phép, bác sĩ duyệt) nằm trong unverified_fields.
 - Nội dung bài được gửi dưới dạng văn bản trơn: marker [H2]/[H3] đánh dấu thẻ heading thật. Dùng chỉ số "structure" (h2_count, h3_count, table_count, list_count...) làm nguồn sự thật về cấu trúc; TUYỆT ĐỐI không báo thiếu heading/bảng/danh sách nếu chỉ số structure cho thấy đã có.
 - Không trừ điểm vì thiếu Internal Link hoặc hình ảnh nếu link_count/image_count = 0 (hai phần này được chèn ở bước sau của pipeline); chỉ trừ nếu ảnh đã có mà thiếu ALT.
 - Không trừ điểm chỉ vì bài dài/ngắn hơn mục tiêu trong khoảng ±15%.
-- "passed" = true khi score >= 90 và không có lỗi nghiêm trọng (bịa số liệu, nhồi từ khóa, sai thông tin, thiếu direct answer). Mỗi check không đạt phải nêu lý do cụ thể và cách sửa trong "message".
+- "passed" = true khi score >= 90 và không có lỗi nghiêm trọng (bịa số liệu, claim chưa xác minh, hứa hão ở title/description, nhồi từ khóa, sai thông tin, thiếu direct answer). Mỗi check không đạt phải nêu lý do cụ thể, trích dẫn evidence_quote và cách sửa trong "message".
 TXT;
     }
 }

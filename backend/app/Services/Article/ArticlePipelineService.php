@@ -10,6 +10,8 @@ class ArticlePipelineService
 {
     public const STEPS = [
         'queued' => 'Đã đưa vào hàng đợi',
+        'serp_research' => 'Phân tích SERP',
+        'competitor_crawl' => 'Thu thập nguồn đối thủ',
         'outline' => 'Tạo dàn ý',
         'writing' => 'Viết bài',
         'seo_metadata' => 'Tối ưu SEO',
