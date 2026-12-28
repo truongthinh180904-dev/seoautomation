@@ -272,6 +272,7 @@ class EndToEndSaasWorkflowTest extends TestCase
         $article->update([
             'title' => 'Cẩm Nang Du Lịch Phú Quốc 3 Ngày 2 Đêm Tự Túc Chi Tiết',
             'content' => '<h2>1. Thời điểm đẹp nhất đi Phú Quốc</h2><p>Từ tháng 11 đến tháng 4 năm sau là mùa khô tuyệt đẹp.</p>',
+            'seo_score' => 88,
             'status' => ArticleStatus::APPROVED,
             'faqs' => [
                 [

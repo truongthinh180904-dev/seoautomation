@@ -198,6 +198,35 @@ export default function SubscriptionSettingsPage() {
         </Card>
       </div>
 
+      {/* Unified Credit Tariff Strip */}
+      <div className="rounded-[14px] border border-[#2583E9]/20 bg-[#F5F9FF] p-4 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-[#172B4D] flex items-center gap-1.5">
+            <Zap className="h-4 w-4 text-[#2583E9]" />
+            Đồng bộ 100% Credit toàn hệ thống — Không giới hạn số bài viết, chỉ trừ theo từng tính năng:
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-[11px]">
+          {[
+            'Viết bài SEO 10/10: 20 cr',
+            'Hàng loạt (≥10 bài): 18 cr/bài',
+            'Khám phá từ khóa: 2 cr',
+            'Phân tích SERP / Content Gap: 3 cr',
+            'AI Content Refresh: 2 cr',
+            'Claude Phân tích GA4/GSC: 2 cr',
+            'Tạo ảnh AI: 5 cr',
+            'Ảnh Stock & Đồng bộ GA4/GSC: 0 cr',
+          ].map((item) => (
+            <span
+              key={item}
+              className="rounded-full border border-[#2583E9]/20 bg-white px-2.5 py-1 font-medium text-[#172B4D]"
+            >
+              {item}
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* Hiển thị Card chuyển khoản nếu có đơn chờ thanh toán / chờ xác nhận */}
       {pendingOrder && (
         <div className="space-y-3">

@@ -13,6 +13,7 @@ enum AgentType: string
     case INTERNAL_LINKING = 'internal_linking';
     case QA_VALIDATION = 'qa_validation';
     case PUBLISHING = 'publishing';
+    case ASSISTANT_CHAT = 'assistant_chat';
 
     public function label(): string
     {
@@ -26,6 +27,7 @@ enum AgentType: string
             self::INTERNAL_LINKING => 'Liên kết nội bộ',
             self::QA_VALIDATION => 'Kiểm tra chất lượng',
             self::PUBLISHING => 'Đăng bài',
+            self::ASSISTANT_CHAT => 'Trợ lý AI Aura',
         };
     }
 
@@ -34,7 +36,8 @@ enum AgentType: string
         return match ($this) {
             self::SERP_RESEARCH,
             self::COMPETITOR_ANALYSIS,
-            self::CONTENT_ANALYSIS => 'ai-research',
+            self::CONTENT_ANALYSIS,
+            self::ASSISTANT_CHAT => 'ai-research',
 
             self::OUTLINE,
             self::WRITING,

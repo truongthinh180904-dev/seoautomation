@@ -713,6 +713,7 @@ class PipelineTest extends TestCase
             'title' => 'Hướng dẫn tối ưu SEO',
             'slug' => 'huong-dan-toi-uu-seo',
             'content' => '<h2>1. SEO là gì?</h2><p>SEO là tối ưu hóa công cụ tìm kiếm.</p>',
+            'seo_score' => 88,
             'status' => ArticleStatus::APPROVED,
             'faqs' => [
                 [

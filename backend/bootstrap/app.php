@@ -41,6 +41,13 @@ return Application::configure(basePath: dirname(__DIR__))
             ->runInBackground()
             ->appendOutputTo(storage_path('logs/scheduler.log'));
 
+        // Process Autopilot scheduled article publishing & auto-ping index — every 5 minutes
+        $schedule->command('seo:process-autopilot-publish')
+            ->everyFiveMinutes()
+            ->withoutOverlapping(5)
+            ->runInBackground()
+            ->appendOutputTo(storage_path('logs/scheduler.log'));
+
         // Detect and reset stalled jobs — every 15 minutes
         $schedule->command('seo:check-stalled --threshold=10')
             ->everyFifteenMinutes()
@@ -52,6 +59,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('credit:process-cycles')
             ->hourly()
             ->withoutOverlapping(10)
+            ->runInBackground()
+            ->appendOutputTo(storage_path('logs/scheduler.log'));
+
+        // Send Weekly Executive SEO Digest every Monday 08:00 Asia/Ho_Chi_Minh
+        $schedule->command('seo:send-weekly-digest')
+            ->weeklyOn(1, '08:00')
+            ->timezone('Asia/Ho_Chi_Minh')
+            ->withoutOverlapping(15)
             ->runInBackground()
             ->appendOutputTo(storage_path('logs/scheduler.log'));
     })

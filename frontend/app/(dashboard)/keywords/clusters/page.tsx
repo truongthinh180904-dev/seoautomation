@@ -38,6 +38,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Progress } from '@/components/ui/progress';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatCard } from '@/components/shared/StatCard';
+import { KeywordSectionTabs } from '@/components/features/keywords/KeywordSectionTabs';
 import { toast } from 'sonner';
 import {
   useTopicClusters,
@@ -296,6 +297,7 @@ export default function TopicClustersPage() {
 
   return (
     <div className="space-y-6">
+      <KeywordSectionTabs />
       {/* Page Header */}
       <PageHeader
         title="Cụm chủ đề SEO (Topic Clusters & Silo)"

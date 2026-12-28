@@ -103,19 +103,15 @@ export function PricingTable({
             <ul className="mb-8 space-y-2.5 text-xs text-[#667085] flex-1">
               <li className="flex items-start">
                 <Check className="mr-2 h-4 w-4 shrink-0 text-[#16A36A] mt-0.5" />
-                <span>Giới hạn <strong className="text-[#172B4D]">{plan.articles_limit_per_cycle}</strong> bài viết / tháng</span>
+                <span><strong className="text-[#172B4D]">Không giới hạn số bài viết</strong> — trừ linh hoạt theo Credit (~{Math.floor(plan.credits_per_cycle / 20).toLocaleString()} bài SEO chuẩn)</span>
               </li>
               <li className="flex items-start">
                 <Check className="mr-2 h-4 w-4 shrink-0 text-[#16A36A] mt-0.5" />
-                <span>Kết nối tối đa <strong className="text-[#172B4D]">{plan.websites_limit}</strong> website WordPress</span>
+                <span>Kết nối tối đa <strong className="text-[#172B4D]">{plan.websites_limit}</strong> website xuất bản</span>
               </li>
               <li className="flex items-start">
                 <Check className="mr-2 h-4 w-4 shrink-0 text-[#16A36A] mt-0.5" />
                 <span>Tối đa <strong className="text-[#172B4D]">{plan.max_concurrent_tasks}</strong> tác vụ chạy đồng thời</span>
-              </li>
-              <li className="flex items-start">
-                <Check className="mr-2 h-4 w-4 shrink-0 text-[#16A36A] mt-0.5" />
-                <span>Tối đa <strong className="text-[#172B4D]">{plan.max_images_per_article}</strong> ảnh mỗi bài viết</span>
               </li>
               {plan.features?.map((feature, idx) => (
                 <li key={idx} className="flex items-start">

@@ -27,6 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatCard } from '@/components/shared/StatCard';
+import { KeywordSectionTabs } from '@/components/features/keywords/KeywordSectionTabs';
 import { toast } from 'sonner';
 import apiClient from '@/lib/api/client';
 
@@ -247,6 +248,7 @@ export default function ContentGapPage() {
 
   return (
     <div className="space-y-6">
+      <KeywordSectionTabs />
       {/* Header */}
       <PageHeader
         title="Phân Tích Khoảng Trống Nội Dung (Content Gap)"

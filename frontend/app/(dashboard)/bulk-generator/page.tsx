@@ -38,6 +38,7 @@ import apiClient, { get, post } from '@/lib/api/client';
 import { BulkProgressMonitor, BulkBatchProgress } from '@/components/features/bulk/BulkProgressMonitor';
 import { BulkProductionCalendar, CampaignOption } from '@/components/features/bulk/BulkProductionCalendar';
 import { AutomationFlowCanvas } from '@/components/features/bulk/AutomationFlowCanvas';
+import { ProductionSectionTabs } from '@/components/features/articles/ProductionSectionTabs';
 
 interface WebsiteItem {
   id: number;
@@ -124,8 +125,8 @@ export default function BulkGeneratorPage() {
       const res = await get<ApiResponseEnvelope<WebsiteItem[]>>('/websites');
       if (res && res.data) {
         setWebsites(res.data);
-        if (res.data.length > 0 && !selectedWebsiteId) {
-          setSelectedWebsiteId(res.data[0].id);
+        if (res.data.length > 0) {
+          setSelectedWebsiteId((prev) => prev ?? res.data[0].id);
         }
       }
     } catch {
@@ -133,7 +134,7 @@ export default function BulkGeneratorPage() {
     } finally {
       setIsLoadingWebsites(false);
     }
-  }, [selectedWebsiteId]);
+  }, []);
 
   // Load topic clusters
   const fetchTopicClusters = useCallback(async () => {
@@ -471,6 +472,7 @@ export default function BulkGeneratorPage() {
 
   return (
     <div className="space-y-6 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <ProductionSectionTabs />
       {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
         <div>

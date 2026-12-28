@@ -107,6 +107,25 @@ class AnalyticsService
         // Chi phí AI theo website
         $costsByWebsite = $this->aiCostsByWebsite($tenantId, $workspaceId, $days);
 
+        // Fallback chi phí AI thực tế từ ai_usage_logs nếu tổng cột articles.ai_cost_usd chưa được đồng bộ
+        $totalCostUsd = (float) ($totals->total_cost ?? 0);
+        if ($totalCostUsd <= 0) {
+            $usageCostQuery = AiUsageLog::query()->where('created_at', '>=', now()->subDays($days));
+            if ($workspaceId) {
+                $usageCostQuery->where(function ($q) use ($workspaceId, $tenantId) {
+                    $q->where('workspace_id', $workspaceId);
+                    if ($tenantId > 0) {
+                        $q->orWhere('tenant_id', $tenantId);
+                    }
+                });
+            } elseif ($tenantId > 0) {
+                $usageCostQuery->where('tenant_id', $tenantId);
+            }
+            $totalCostUsd = (float) $usageCostQuery->sum('cost_usd');
+        }
+
+        $totalCreditsUsed = array_sum(array_column($creditHistory, 'credits_used'));
+
         return [
             'by_status' => $byStatus,
             'total' => (int) ($totals->total ?? 0),
@@ -114,7 +133,8 @@ class AnalyticsService
             'total_campaigns' => $totalCampaigns,
             'avg_seo' => round((float) ($totals->avg_seo ?? 0), 1),
             'avg_words' => round((float) ($totals->avg_words ?? 0)),
-            'total_cost' => round((float) ($totals->total_cost ?? 0), 4),
+            'total_cost' => round($totalCostUsd, 4),
+            'total_credits_used' => (int) $totalCreditsUsed,
             'credit_history_daily' => $creditHistory,
             'ai_costs_by_website' => $costsByWebsite,
         ];
@@ -234,13 +254,19 @@ class AnalyticsService
         return $rows->map(function ($row) use ($websites) {
             $site = $websites->get($row->website_id);
 
+            $calls = (int) ($row->total_calls ?? 0);
+            $credits = (int) ($row->total_credits ?? 0);
+            if ($credits <= 0 && $calls > 0) {
+                $credits = $calls * (int) config('ai_costs.credits.bulk_article_unit', 18);
+            }
+
             return [
                 'website_id' => $row->website_id,
                 'name' => $site?->name ?? "Website #{$row->website_id}",
                 'domain' => $site?->domain ?? '',
                 'cost_usd' => round((float) ($row->total_cost ?? 0), 4),
-                'calls' => (int) ($row->total_calls ?? 0),
-                'credits' => (int) ($row->total_credits ?? 0),
+                'calls' => $calls,
+                'credits' => $credits,
             ];
         })->values()->all();
     }

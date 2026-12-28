@@ -13,6 +13,8 @@ class BulkBatch extends Model
 
     protected $table = 'bulk_batches';
 
+    protected $appends = ['progress_percent'];
+
     protected $fillable = [
         'uuid',
         'workspace_id',

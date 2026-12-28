@@ -72,6 +72,12 @@ export default function RankHistoryChart({
   historyData,
   isLoading,
 }: RankHistoryChartProps) {
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const chartPoints = historyData.map((item) => ({
     check_date: item.check_date,
     position: item.position ?? null,
@@ -161,8 +167,9 @@ export default function RankHistoryChart({
             </p>
           </div>
         ) : (
-          <div className="w-full h-64">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="w-full h-64 min-h-[240px]">
+            {mounted && (
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={240}>
               <LineChart
                 data={chartPoints}
                 margin={{ top: 10, right: 20, left: -10, bottom: 0 }}
@@ -195,6 +202,7 @@ export default function RankHistoryChart({
                 />
               </LineChart>
             </ResponsiveContainer>
+            )}
           </div>
         )}
       </CardContent>

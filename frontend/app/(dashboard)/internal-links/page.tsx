@@ -26,6 +26,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import apiClient from '@/lib/api/client';
+import { ProductionSectionTabs } from '@/components/features/articles/ProductionSectionTabs';
 
 interface WebsiteOption {
   id: number;
@@ -75,9 +76,43 @@ interface GraphEdge {
   status: string;
 }
 
+interface ExternalDomainNode {
+  domain: string;
+  inbound_count: number;
+  broken_count: number;
+  dofollow_count: number;
+}
+
+interface ExternalLinkItem {
+  id: number;
+  article_id: number;
+  url: string;
+  domain: string;
+  anchor_text?: string;
+  rel_attribute: string;
+  http_status?: number | null;
+  is_broken: boolean;
+  last_checked_at?: string | null;
+  article?: { id: number; title: string; slug: string; status: string };
+}
+
+interface ExternalLinksSummary {
+  stats: {
+    total_external_links: number;
+    unique_domains: number;
+    broken_links: number;
+    dofollow_count: number;
+    nofollow_count: number;
+  };
+  domains: Array<{ domain: string; count: number; broken_count: number; dofollow_count: number }>;
+  links: ExternalLinkItem[];
+}
+
 interface GraphData {
   nodes: GraphNode[];
   edges: GraphEdge[];
+  external_nodes?: ExternalDomainNode[];
+  external_edges?: Array<{ id: number; source_article_id: number; target_domain: string; url: string; rel: string; is_broken: boolean }>;
 }
 
 interface OrphanArticle {
@@ -108,6 +143,15 @@ export default function InternalLinksPage() {
   // Orphans state
   const [orphans, setOrphans] = useState<OrphanArticle[]>([]);
   const [isLoadingOrphans, setIsLoadingOrphans] = useState<boolean>(false);
+
+  // External links state
+  const [externalData, setExternalData] = useState<ExternalLinksSummary>({
+    stats: { total_external_links: 0, unique_domains: 0, broken_links: 0, dofollow_count: 0, nofollow_count: 0 },
+    domains: [],
+    links: [],
+  });
+  const [isLoadingExternal, setIsLoadingExternal] = useState<boolean>(false);
+  const [isScanningExternal, setIsScanningExternal] = useState<boolean>(false);
 
   // Actions
   const [isScanning, setIsScanning] = useState<boolean>(false);
@@ -141,6 +185,7 @@ export default function InternalLinksPage() {
     loadSuggestions(selectedWebsiteId);
     loadGraph(selectedWebsiteId);
     loadOrphans(selectedWebsiteId);
+    loadExternalLinks(selectedWebsiteId);
   }, [selectedWebsiteId]);
 
   async function loadSuggestions(websiteId: number) {
@@ -182,6 +227,42 @@ export default function InternalLinksPage() {
       toast.error('Lỗi tải danh sách bài viết mồ côi');
     } finally {
       setIsLoadingOrphans(false);
+    }
+  }
+
+  async function loadExternalLinks(websiteId: number) {
+    try {
+      setIsLoadingExternal(true);
+      const res = await apiClient.get<{ data: ExternalLinksSummary }>(
+        `/internal-links/external?website_id=${websiteId}`
+      );
+      if (res.data?.data) {
+        setExternalData(res.data.data);
+      }
+    } catch {
+      // ignore if empty
+    } finally {
+      setIsLoadingExternal(false);
+    }
+  }
+
+  async function handleScanExternalLinks() {
+    if (!selectedWebsiteId) return;
+    try {
+      setIsScanningExternal(true);
+      const res = await apiClient.post<{ message: string; data: ExternalLinksSummary }>(
+        '/internal-links/external/scan',
+        { website_id: selectedWebsiteId, check_health: true }
+      );
+      if (res.data?.data) {
+        setExternalData(res.data.data);
+      }
+      toast.success(res.data?.message || 'Đã quét External Links & kiểm tra mã HTTP 404!');
+      loadGraph(selectedWebsiteId);
+    } catch {
+      toast.error('Không thể quét External Links.');
+    } finally {
+      setIsScanningExternal(false);
     }
   }
 
@@ -268,6 +349,7 @@ export default function InternalLinksPage() {
 
   return (
     <div className="space-y-6">
+      <ProductionSectionTabs />
       {/* Top Header */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between bg-white p-6 rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
         <div>
@@ -275,10 +357,10 @@ export default function InternalLinksPage() {
             <div className="p-2 rounded-[10px] bg-[#EAF3FF] text-[#2583E9]">
               <Link2 className="h-5 w-5" />
             </div>
-            Đồ Thị Liên Kết Nội Bộ &amp; Đề Xuất Anchor Text
+            Mạng Lưới Liên Kết Nội Bộ &amp; External Links
           </h1>
           <p className="mt-1 text-xs text-[#667085]">
-            Tự động phát hiện cơ hội liên kết theo ngữ cảnh Silo, loại bỏ bài viết mồ côi và tối ưu hóa On-Page.
+            Quản trị toàn diện bản đồ Internal Link (Pillar/Cluster/Orphan) và kiểm soát External Links (dofollow/nofollow/link gãy 404).
           </p>
         </div>
 
@@ -386,6 +468,10 @@ export default function InternalLinksPage() {
             <TabsTrigger value="graph" className="gap-1.5 text-xs font-semibold rounded-[8px] text-[#667085] data-[state=active]:bg-[#2583E9] data-[state=active]:text-white">
               <Network className="h-3.5 w-3.5" />
               Đồ thị liên kết ({graphData.nodes.length} bài)
+            </TabsTrigger>
+            <TabsTrigger value="external" className="gap-1.5 text-xs font-semibold rounded-[8px] text-[#667085] data-[state=active]:bg-[#2583E9] data-[state=active]:text-white">
+              <Globe className="h-3.5 w-3.5" />
+              External Links ({externalData.stats.total_external_links})
             </TabsTrigger>
           </TabsList>
         </div>
@@ -648,10 +734,10 @@ export default function InternalLinksPage() {
                             </Badge>
                           </td>
                           <td className="px-6 py-4 text-right whitespace-nowrap">
-                            <Link href={`/content-studio/${art.id}`}>
+                            <Link href={`/articles/${art.id}`}>
                               <Button size="sm" variant="outline" className="text-xs font-semibold gap-1 rounded-[9px] border-[#E8EDF3] text-[#2583E9] hover:bg-[#EAF3FF]">
                                 <ExternalLink className="h-3 w-3" />
-                                Mở trong Studio
+                                Mở &amp; Sửa bài
                               </Button>
                             </Link>
                           </td>
@@ -773,10 +859,10 @@ export default function InternalLinksPage() {
                         )}
 
                         <div className="pt-2">
-                          <Link href={`/content-studio/${selectedNode.id}`} className="w-full">
+                          <Link href={`/articles/${selectedNode.id}`} className="w-full">
                             <Button className="w-full gap-2 font-semibold bg-[#2583E9] hover:bg-[#1474D4] text-white rounded-[9px] text-xs">
                               <ExternalLink className="h-3.5 w-3.5" />
-                              Mở bài viết trong Studio
+                              Mở &amp; Sửa bài viết
                             </Button>
                           </Link>
                         </div>
@@ -787,9 +873,164 @@ export default function InternalLinksPage() {
                         <p className="mt-2 text-xs text-[#667085]">Click vào bất kỳ bài viết nào trong đồ thị để xem chi tiết liên kết.</p>
                       </div>
                     )}
+
+                    {(graphData.external_nodes?.length ?? 0) > 0 && (
+                      <div className="pt-4 border-t border-[#E8EDF3] space-y-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3]">
+                          External Domains kết nối ({graphData.external_nodes?.length})
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {graphData.external_nodes?.slice(0, 12).map((ext) => (
+                            <span
+                              key={ext.domain}
+                              className={`inline-flex items-center gap-1 rounded-full border border-dashed px-2.5 py-0.5 text-[11px] font-medium ${
+                                ext.broken_count > 0
+                                  ? 'border-[#E35D5B] bg-[#FEF2F2] text-[#E35D5B]'
+                                  : 'border-[#2583E9]/40 bg-[#EAF3FF]/50 text-[#2583E9]'
+                              }`}
+                            >
+                              <Globe className="h-3 w-3" />
+                              {ext.domain} ({ext.inbound_count})
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* TAB 4: EXTERNAL LINKS AUDIT */}
+        <TabsContent value="external" className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Card className="border-[#E8EDF3] rounded-[14px] bg-white">
+              <CardContent className="p-4">
+                <p className="text-xs text-[#667085]">Tổng External Links</p>
+                <p className="mt-1 text-xl font-bold text-[#172B4D]">{externalData.stats.total_external_links}</p>
+              </CardContent>
+            </Card>
+            <Card className="border-[#E8EDF3] rounded-[14px] bg-white">
+              <CardContent className="p-4">
+                <p className="text-xs text-[#667085]">Domain đích duy nhất</p>
+                <p className="mt-1 text-xl font-bold text-[#2583E9]">{externalData.stats.unique_domains}</p>
+              </CardContent>
+            </Card>
+            <Card className="border-[#E8EDF3] rounded-[14px] bg-white">
+              <CardContent className="p-4">
+                <p className="text-xs text-[#667085]">Dofollow / Nofollow</p>
+                <p className="mt-1 text-xl font-bold text-[#16A36A]">
+                  {externalData.stats.dofollow_count}{' '}
+                  <span className="text-sm font-medium text-[#667085]">/ {externalData.stats.nofollow_count}</span>
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="border-[#E35D5B]/25 rounded-[14px] bg-[#FEF2F2]">
+              <CardContent className="p-4">
+                <p className="text-xs text-[#667085]">Link gãy (404 / Lỗi)</p>
+                <p className="mt-1 text-xl font-bold text-[#E35D5B]">{externalData.stats.broken_links}</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card className="rounded-[14px] border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <CardTitle className="text-base font-semibold text-[#172B4D] flex items-center gap-2">
+                  <Globe className="h-5 w-5 text-[#2583E9]" />
+                  Quản trị External Links &amp; Kiểm tra Sức khỏe Liên kết (404)
+                </CardTitle>
+                <CardDescription className="text-xs text-[#667085]">
+                  Theo dõi toàn bộ liên kết trỏ ra ngoài từ bài viết, kiểm soát thuộc tính rel và phát hiện link hỏng kịp thời.
+                </CardDescription>
+              </div>
+              <Button
+                onClick={handleScanExternalLinks}
+                disabled={isScanningExternal || !selectedWebsiteId}
+                className="gap-1.5 bg-[#2583E9] hover:bg-[#1474D4] text-white rounded-[9px] text-xs font-semibold"
+              >
+                {isScanningExternal ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                Quét External Links &amp; Check 404
+              </Button>
+            </CardHeader>
+
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs text-[#667085]">
+                  <thead className="bg-[#F8FAFC] border-y border-[#E8EDF3] uppercase text-[#98A2B3] font-semibold">
+                    <tr>
+                      <th className="px-5 py-3">Domain &amp; URL đích</th>
+                      <th className="px-5 py-3">Anchor Text</th>
+                      <th className="px-5 py-3">Bài viết nguồn</th>
+                      <th className="px-5 py-3">Rel</th>
+                      <th className="px-5 py-3">HTTP Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E8EDF3]">
+                    {isLoadingExternal ? (
+                      <tr>
+                        <td colSpan={5} className="px-5 py-8 text-center">
+                          <Loader2 className="mx-auto h-5 w-5 animate-spin text-[#2583E9]" />
+                        </td>
+                      </tr>
+                    ) : externalData.links.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-5 py-10 text-center text-[#667085]">
+                          Chưa có dữ liệu External Links. Bấm <strong>Quét External Links &amp; Check 404</strong> để trích xuất từ toàn bộ bài viết.
+                        </td>
+                      </tr>
+                    ) : (
+                      externalData.links.map((lnk) => (
+                        <tr key={lnk.id} className="hover:bg-[#F8FAFC]">
+                          <td className="px-5 py-3.5 max-w-xs">
+                            <p className="font-semibold text-[#172B4D]">{lnk.domain}</p>
+                            <a
+                              href={lnk.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] text-[#2583E9] hover:underline truncate block"
+                            >
+                              {lnk.url}
+                            </a>
+                          </td>
+                          <td className="px-5 py-3.5 text-[#172B4D] font-medium">
+                            {lnk.anchor_text || '—'}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            {lnk.article ? (
+                              <Link href={`/articles/${lnk.article.id}`} className="text-[#2583E9] hover:underline font-medium">
+                                {lnk.article.title}
+                              </Link>
+                            ) : (
+                              `#${lnk.article_id}`
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <Badge variant="outline" className="text-[10px] uppercase">
+                              {lnk.rel_attribute}
+                            </Badge>
+                          </td>
+                          <td className="px-5 py-3.5">
+                            {lnk.is_broken ? (
+                              <Badge className="bg-[#FEF2F2] text-[#E35D5B] hover:bg-[#FEF2F2]">
+                                Lỗi ({lnk.http_status || 'Unreachable'})
+                              </Badge>
+                            ) : lnk.http_status ? (
+                              <Badge className="bg-[#ECFDF5] text-[#16A36A] hover:bg-[#ECFDF5]">
+                                HTTP {lnk.http_status}
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary">Chưa kiểm tra</Badge>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

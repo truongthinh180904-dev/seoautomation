@@ -4,6 +4,8 @@ import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import ArticleTable from '@/components/features/articles/ArticleTable';
 import { ContentGenerationModal } from '@/components/features/articles/ContentGenerationModal';
+import { ProductionSectionTabs } from '@/components/features/articles/ProductionSectionTabs';
+import { QuickWriteBar } from '@/components/features/dashboard/QuickWriteBar';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { useArticles } from '@/hooks/useArticles';
@@ -28,6 +30,7 @@ function ArticlesPageContent() {
 
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
+      <ProductionSectionTabs />
       <PageHeader
         title="Kho Bài Viết AI"
         description="Theo dõi tiến độ, chi phí và chất lượng SEO đa ngành"
@@ -56,6 +59,8 @@ function ArticlesPageContent() {
         onOpenChange={setIsGenerateModalOpen}
         onSuccess={() => refetch()}
       />
+
+      <QuickWriteBar compact onSuccess={() => refetch()} />
 
       <div className="bg-white p-3 rounded-[14px] border border-[#E8EDF3] shadow-[0_1px_2px_rgba(16,24,40,0.03)] flex flex-col sm:flex-row gap-3 items-center">
         <div className="relative flex-1 w-full">

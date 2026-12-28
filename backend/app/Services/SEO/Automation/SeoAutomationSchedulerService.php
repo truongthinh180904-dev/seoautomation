@@ -13,9 +13,11 @@ use App\Models\Website;
 use App\Models\WebsiteAutomationRule;
 use App\Models\WebsiteGoogleAnalytics;
 use App\Models\WebsiteSearchConsole;
+use App\Services\Quality\YmylPolicyService;
 use App\Services\SEO\Intelligence\SeoIntelligenceService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class SeoAutomationSchedulerService
 {
@@ -40,7 +42,19 @@ class SeoAutomationSchedulerService
      */
     public function updateRulesForWebsite(int $workspaceId, int $websiteId, array $data): WebsiteAutomationRule
     {
-        $rule = $this->getRulesForWebsite($workspaceId, $websiteId);
+        $website = Website::where('workspace_id', $workspaceId)->findOrFail($websiteId);
+
+        if (
+            array_key_exists('autopilot_mode', $data)
+            && (string) $data['autopilot_mode'] === 'full_auto'
+            && app(YmylPolicyService::class)->isYmylWebsite($website)
+        ) {
+            throw ValidationException::withMessages([
+                'autopilot_mode' => ['Ngành YMYL không được phép bật tự động đăng (full_auto). Bắt buộc người duyệt trước khi xuất bản.'],
+            ]);
+        }
+
+        $rule = WebsiteAutomationRule::getOrCreateForWebsite($workspaceId, $website->id);
 
         $rule->update(array_filter([
             'sync_gsc_enabled' => array_key_exists('sync_gsc_enabled', $data) ? (bool) $data['sync_gsc_enabled'] : null,
@@ -50,9 +64,54 @@ class SeoAutomationSchedulerService
             'alert_ranking_drop_threshold' => array_key_exists('alert_ranking_drop_threshold', $data) ? (int) $data['alert_ranking_drop_threshold'] : null,
             'alert_traffic_drop_percentage' => array_key_exists('alert_traffic_drop_percentage', $data) ? (int) $data['alert_traffic_drop_percentage'] : null,
             'email_notifications_enabled' => array_key_exists('email_notifications_enabled', $data) ? (bool) $data['email_notifications_enabled'] : null,
+            'autopilot_mode' => array_key_exists('autopilot_mode', $data) ? (string) $data['autopilot_mode'] : null,
+            'publish_schedule_hours' => array_key_exists('publish_schedule_hours', $data) ? (array) $data['publish_schedule_hours'] : null,
+            'publish_days_of_week' => array_key_exists('publish_days_of_week', $data) ? array_map('intval', (array) $data['publish_days_of_week']) : null,
+            'articles_per_day_limit' => array_key_exists('articles_per_day_limit', $data) ? (int) $data['articles_per_day_limit'] : null,
+            'min_qa_score_for_auto_publish' => array_key_exists('min_qa_score_for_auto_publish', $data) ? (int) $data['min_qa_score_for_auto_publish'] : null,
+            'auto_ping_index_enabled' => array_key_exists('auto_ping_index_enabled', $data) ? (bool) $data['auto_ping_index_enabled'] : null,
+            'auto_refresh_enabled' => array_key_exists('auto_refresh_enabled', $data) ? (bool) $data['auto_refresh_enabled'] : null,
+            'weekly_digest_enabled' => array_key_exists('weekly_digest_enabled', $data) ? (bool) $data['weekly_digest_enabled'] : null,
+            'timezone' => array_key_exists('timezone', $data) ? (string) $data['timezone'] : null,
         ], fn ($val) => ! is_null($val)));
 
         return $rule->fresh();
+    }
+
+    /**
+     * Calculate the next available publish slot based on the website's setup hours & timezone.
+     */
+    public function calculateNextPublishSlot(WebsiteAutomationRule $rule): \Carbon\Carbon
+    {
+        $tz = $rule->timezone ?: 'Asia/Ho_Chi_Minh';
+        $now = \Carbon\Carbon::now($tz);
+        $hours = is_array($rule->publish_schedule_hours) && ! empty($rule->publish_schedule_hours)
+            ? $rule->publish_schedule_hours
+            : ['08:30', '14:00', '20:00'];
+        sort($hours);
+
+        $days = is_array($rule->publish_days_of_week) && ! empty($rule->publish_days_of_week)
+            ? array_map('intval', $rule->publish_days_of_week)
+            : [1, 2, 3, 4, 5, 6, 7];
+
+        for ($dayOffset = 0; $dayOffset <= 7; $dayOffset++) {
+            $candidateDay = $now->copy()->addDays($dayOffset);
+            if (! in_array($candidateDay->dayOfWeekIso, $days, true)) {
+                continue;
+            }
+            foreach ($hours as $hhmm) {
+                if (! is_string($hhmm) || ! preg_match('/^\d{1,2}:\d{2}$/', $hhmm)) {
+                    continue;
+                }
+                [$h, $m] = array_map('intval', explode(':', $hhmm));
+                $slot = $candidateDay->copy()->setTime($h, $m, 0);
+                if ($slot->greaterThan($now->copy()->addMinutes(5))) {
+                    return $slot->utc();
+                }
+            }
+        }
+
+        return $now->copy()->addDay()->setTime(8, 30, 0)->utc();
     }
 
     /**

@@ -5,11 +5,7 @@ import {
   Search,
   TrendingUp,
   PenTool,
-  CheckCircle2,
-  Layers,
   Link as LinkIcon,
-  Sparkles,
-  Camera,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -23,60 +19,31 @@ export interface QuickPromptItem {
 
 const DEFAULT_PROMPTS: QuickPromptItem[] = [
   {
-    id: 'keyword_research',
-    title: 'Nghiên cứu từ khóa',
-    prompt: 'Nghiên cứu 15 từ khóa tiềm năng có search intent cao về chủ đề: ',
-    icon: Search,
-    badge: 'Phase 1',
-  },
-  {
-    id: 'competitor_analysis',
-    title: 'Phân tích đối thủ',
-    prompt: 'Phân tích Top 3 đối thủ trên Google SERP (lấy đối thủ #1 làm chuẩn) cho từ khóa: ',
-    icon: TrendingUp,
-    badge: 'Top 3 SERP',
-  },
-  {
     id: 'seo_writing',
     title: 'Viết bài SEO',
-    prompt: 'Viết một bài viết chuẩn SEO chuyên sâu 2.000 từ theo tiêu chuẩn EEAT về từ khóa: ',
+    prompt: 'Viết bài chuẩn SEO về: ',
     icon: PenTool,
-    badge: 'Full Article',
+    badge: 'Sonnet',
   },
   {
-    id: 'seo_score',
-    title: 'Chấm điểm bài',
-    prompt: 'Chấm điểm SEO 100 điểm, đánh giá mật độ từ khóa và cấu trúc heading bài viết này: ',
-    icon: CheckCircle2,
-    badge: 'Audit 100đ',
-  },
-  {
-    id: 'topic_cluster',
-    title: 'Lập Topic Cluster',
-    prompt: 'Lập sơ đồ Topic Cluster hoàn chỉnh gồm bài viết trụ cột (Pillar) và các bài cụm phụ (Cluster posts) cho chủ đề: ',
-    icon: Layers,
-    badge: 'Pillar',
+    id: 'gsc_ga4_analysis',
+    title: 'Phân tích GSC / GA4',
+    prompt: 'Phân tích dữ liệu GSC & GA4 tuần này, bài nào đang tăng/tụt và nên làm gì tiếp?',
+    icon: TrendingUp,
+    badge: 'Data',
   },
   {
     id: 'internal_linking',
-    title: 'Gợi ý Internal Links',
-    prompt: 'Quét và đề xuất liên kết nội bộ (Internal Links) tự nhiên theo ngữ cảnh bài viết cho website của tôi.',
+    title: 'Tối ưu bài & Link',
+    prompt: 'Xem các đề xuất tối ưu bài viết và đẩy Internal Links của Aura',
     icon: LinkIcon,
-    badge: 'SILO Graph',
+    badge: 'Aura',
   },
   {
-    id: 'image_vision',
-    title: 'Ghim ảnh Vision vào bài',
-    prompt: 'Đọc hiểu hình ảnh đính kèm và tự động gợi ý vị trí heading H2/H3 phù hợp nhất để chèn vào bài viết kèm thẻ ALT chuẩn SEO.',
-    icon: Camera,
-    badge: 'Vision AI',
-  },
-  {
-    id: 'rewrite_section',
-    title: 'Viết lại cuốn hút hơn',
-    prompt: 'Viết lại đoạn văn này bằng giọng văn chuyên gia, hấp dẫn và giữ trọn vẹn thông điệp thương hiệu: ',
-    icon: Sparkles,
-    badge: 'Copilot',
+    id: 'keyword_research',
+    title: 'Nghiên cứu từ khóa',
+    prompt: 'Nghiên cứu từ khóa tiềm năng về chủ đề: ',
+    icon: Search,
   },
 ];
 

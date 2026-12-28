@@ -69,8 +69,33 @@ class WebsiteBrandScannerService
             }
         }
 
-        // 2. Discover internal link URLs from sitemap.xml (fallback to homepage links)
+        // 2. Discover internal link URLs from sitemap.xml (fallback to homepage links) & external links + content inventory
         $sitemapUrls = $this->discoverSitemapUrls($baseOrigin, $homepage['links'] ?? []);
+        $baseHost = strtolower((string) ($parsed['host'] ?? ''));
+        $externalUrls = [];
+        $contentInventory = [];
+        foreach ($pages as $p) {
+            $contentInventory[] = [
+                'url' => $p['url'],
+                'title' => $p['title'],
+                'word_count' => $p['word_count'],
+                'headings' => array_slice($p['headings'] ?? [], 0, 8),
+            ];
+            foreach ($p['links'] ?? [] as $lnk) {
+                $href = (string) ($lnk['href'] ?? '');
+                if (preg_match('#^https?://#i', $href)) {
+                    $linkHost = strtolower((string) (parse_url($href, PHP_URL_HOST) ?? ''));
+                    if ($linkHost !== '' && $linkHost !== $baseHost && ! str_ends_with($linkHost, '.'.$baseHost)) {
+                        $externalUrls[$href] = [
+                            'url' => $href,
+                            'domain' => $linkHost,
+                            'anchor' => $lnk['text'] ?? '',
+                        ];
+                    }
+                }
+            }
+        }
+        $externalLinksList = array_values(array_slice($externalUrls, 0, 40));
 
         // 3. Extract deterministic signals (phone, email, headings, text)
         $combinedText = $this->buildCombinedText($pages);
@@ -84,6 +109,9 @@ class WebsiteBrandScannerService
             'pages_scanned' => count($pages),
             'internal_urls_discovered' => count($sitemapUrls),
             'internal_urls' => array_slice($sitemapUrls, 0, 30),
+            'external_urls_discovered' => count($externalLinksList),
+            'external_urls' => $externalLinksList,
+            'content_inventory_count' => count($contentInventory),
             'scanned_at' => now()->toIso8601String(),
         ];
 
@@ -108,6 +136,8 @@ class WebsiteBrandScannerService
                 'business_profile' => array_merge($profileDraft['business_profile'] ?? [], [
                     'scanned_website_url' => $url,
                     'internal_urls' => array_slice($sitemapUrls, 0, 30),
+                    'external_urls' => $externalLinksList,
+                    'content_inventory' => $contentInventory,
                 ]),
                 'eeat_credentials' => $profileDraft['eeat_credentials'] ?? [],
                 'brand_orientation' => $profileDraft['brand_orientation'] ?? [],

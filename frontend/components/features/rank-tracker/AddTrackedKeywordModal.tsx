@@ -146,7 +146,15 @@ export default function AddTrackedKeywordModal({
                 disabled={addMutation.isPending}
               >
                 <SelectTrigger className="w-full rounded-[9px] border-[#E8EDF3]">
-                  <SelectValue placeholder="Chọn quốc gia" />
+                  <SelectValue placeholder="Chọn quốc gia">
+                    {country === 'vn'
+                      ? 'Việt Nam (vn)'
+                      : country === 'us'
+                        ? 'Hoa Kỳ (us)'
+                        : country === 'uk'
+                          ? 'Vương Quốc Anh (uk)'
+                          : 'Chọn quốc gia'}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="vn">
@@ -183,7 +191,9 @@ export default function AddTrackedKeywordModal({
                 disabled={addMutation.isPending}
               >
                 <SelectTrigger className="w-full rounded-[9px] border-[#E8EDF3]">
-                  <SelectValue placeholder="Chọn thiết bị" />
+                  <SelectValue placeholder="Chọn thiết bị">
+                    {device === 'mobile' ? 'Điện thoại (Mobile)' : 'Máy tính (Desktop)'}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="desktop">
@@ -215,7 +225,11 @@ export default function AddTrackedKeywordModal({
               disabled={addMutation.isPending}
             >
               <SelectTrigger className="w-full rounded-[9px] border-[#E8EDF3]">
-                <SelectValue placeholder="Tần suất kiểm tra" />
+                <SelectValue placeholder="Tần suất kiểm tra">
+                  {trackingFrequency === 'weekly'
+                    ? 'Hàng tuần (Weekly)'
+                    : 'Hàng ngày (Daily - Khuyến nghị)'}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="daily">Hàng ngày (Daily - Khuyến nghị)</SelectItem>

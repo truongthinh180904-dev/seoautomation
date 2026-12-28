@@ -15,6 +15,7 @@ use App\Models\Keyword;
 use App\Models\Website;
 use App\Models\Workspace;
 use App\Services\Chatbot\AiOrchestratorService;
+use App\Services\Chatbot\AuraAgentBrain;
 use App\Services\Chatbot\ConversationService;
 use App\Services\Chatbot\IntentParserService;
 use App\Services\Chatbot\SmartCopilotService;
@@ -540,6 +541,47 @@ class ConversationController extends Controller
         if (! empty($extractedKeyword)) {
             $extractedKeyword = preg_replace('/^(?:từ khóa|từ khoá|về từ khóa|cho từ khóa|chủ đề)\s*[:\-]?\s*/iu', '', $extractedKeyword);
             $extractedKeyword = trim($extractedKeyword, " \t\n\r\0\x0B\"':;,-");
+            // Bỏ tiểu từ đuôi câu ("nha", "nhé", "đi"...) để từ khóa không bị dính lời nói thường ngày
+            $extractedKeyword = AuraAgentBrain::normalizeKeyword($extractedKeyword);
+        }
+
+        // Bộ não LLM: hiểu ý định thật (viết bài / phân tích GSC-GA4 / đề xuất Aura / hỏi lại / tư vấn)
+        $brain = app(AuraAgentBrain::class);
+        $decision = AuraAgentBrain::isGreeting($content) ? null : $brain->decide($content, $historyContextText, $workspace, $website, $lastKeyword);
+        $brainResult = null;
+        $forceWrite = false;
+        $brainUnderstanding = null;
+        if ($decision) {
+            switch ($decision['action']) {
+                case AuraAgentBrain::ACTION_WRITE_ARTICLE:
+                    $extractedKeyword = (string) $decision['keyword'];
+                    $forceWrite = true;
+                    $brainUnderstanding = trim(($decision['understanding'] ?? '').(! empty($decision['angle']) ? " Góc tiếp cận: {$decision['angle']}" : ''));
+                    if (! empty($decision['angle'])) {
+                        $historyContextText .= "\nGóc tiếp cận gợi ý cho bài (search intent: ".($decision['search_intent'] ?? 'auto')."): {$decision['angle']}";
+                    }
+                    break;
+                case AuraAgentBrain::ACTION_SMALLTALK:
+                    if (! empty($decision['reply'])) {
+                        $brainResult = ['reply' => $decision['reply'], 'tool_calls' => [], 'metadata' => ['actionType' => 'smalltalk']];
+                    }
+                    break;
+                case AuraAgentBrain::ACTION_ANALYZE:
+                    $brainResult = $brain->analyzePerformance($workspace, $website);
+                    break;
+                case AuraAgentBrain::ACTION_PROPOSALS:
+                    $brainResult = $brain->pendingProposals($workspace, $website);
+                    break;
+                case AuraAgentBrain::ACTION_CLARIFY:
+                    if (! empty($decision['clarify_question'])) {
+                        $brainResult = [
+                            'reply' => (string) $decision['clarify_question'],
+                            'tool_calls' => [],
+                            'metadata' => ['actionType' => 'clarification', 'missing' => $decision['missing']],
+                        ];
+                    }
+                    break;
+            }
         }
 
         $extractedTone = $intent->getParameter('tone');
@@ -559,7 +601,11 @@ class ConversationController extends Controller
         $toolCalls = [];
         $metadata = [];
 
-        $shouldWriteArticle = (
+        if ($brainResult === null && AuraAgentBrain::isGreeting($content)) {
+            $brainResult = AuraAgentBrain::greetingReply($website);
+        }
+
+        $shouldWriteArticle = $forceWrite || $brainResult === null && (
             $intent->intent === UserIntentDTO::INTENT_ARTICLE_WRITE
             || $isConfirmation
             || $isWriteModeDirectTopic
@@ -628,6 +674,13 @@ class ConversationController extends Controller
                 ."> - **Điểm Chất lượng & SEO On-Page:** **{$createdArticle->seo_score}/100 điểm** (Đầy đủ cấu trúc H2-H3, thẻ ALT/Caption chuẩn SEO, bảng dữ liệu & FAQ Schema)\n"
                 ."> - **Mã lưu trữ Database:** Bài viết đã được lưu chính xác với **ID #{$createdArticle->id}**.\n\n"
                 .'👉 Bạn có thể bấm nút **Mở trong Content Studio** bên dưới để mở đúng bài viết **#'.$createdArticle->id.'** trong trình soạn thảo, hoặc gõ **"Đăng bài lên WordPress"** để xuất bản!';
+            if ($brainUnderstanding) {
+                $replyContent = "🧠 **Mình hiểu yêu cầu của bạn:** {$brainUnderstanding}\n\n".$replyContent;
+            }
+        } elseif ($brainResult !== null) {
+            $replyContent = $brainResult['reply'];
+            $toolCalls = $brainResult['tool_calls'];
+            $metadata = array_merge($metadata, $brainResult['metadata']);
         } elseif ($intent->intent === UserIntentDTO::INTENT_ARTICLE_WRITE && empty($extractedKeyword)) {
             $replyContent = 'Bạn muốn mình tạo bài viết chuẩn SEO cho **từ khóa chính** nào? Hãy nhập trực tiếp từ khóa (ví dụ: *"viết bài về nha khoa smile uy tín"* hoặc *"tạo bài viết bọc răng sứ giá bao nhiêu"*), mình sẽ lập tức phân tích Top 3 SERP và khởi tạo bài viết hoàn chỉnh ngay cho bạn!';
         } else {
@@ -1013,8 +1066,10 @@ QUY TẮC VIẾT BÀI & CHỐNG HALLUCINATION BẮT BUỘC:
 }
 PROMPT;
 
+        // Ưu tiên Claude Sonnet (model viết bài chính của hệ thống) kèm Google SEO policy; lỗi mới rơi sang Gemini
+        $rawResponse = $this->callClaudeWriter($prompt, $keyword, $lengthSpec, $website?->workspace_id);
         $apiKey = config('ai.providers.gemini.api_key');
-        if (! $apiKey) {
+        if (! $rawResponse && ! $apiKey) {
             return [
                 'title' => mb_convert_case($keyword, MB_CASE_TITLE, 'UTF-8').": Phân Tích Chi Tiết, Tiêu Chí Đánh Giá & Giải Pháp Tối Ưu {$year}",
                 'content' => "<h2>Tổng quan về {$keyword}</h2><p>Bài viết phân tích chuyên sâu...</p>",
@@ -1026,9 +1081,11 @@ PROMPT;
         $contentModel = config('ai.providers.gemini.content_model', 'gemini-3.1-pro-preview');
         $fallbackModel = 'gemini-2.5-flash';
 
-        $rawResponse = $this->callGeminiApi($contentModel, $prompt, $apiKey, asJson: true, timeout: 60);
-        if (! $rawResponse) {
-            $rawResponse = $this->callGeminiApi($fallbackModel, $prompt, $apiKey, asJson: true, timeout: 50);
+        if (! $rawResponse && $apiKey) {
+            $rawResponse = $this->callGeminiApi($contentModel, $prompt, $apiKey, asJson: true, timeout: 60);
+            if (! $rawResponse) {
+                $rawResponse = $this->callGeminiApi($fallbackModel, $prompt, $apiKey, asJson: true, timeout: 50);
+            }
         }
 
         if ($rawResponse) {
@@ -1164,6 +1221,42 @@ HTML;
             'title' => $cleanTitle,
             'content' => $fullTemplateContent,
         ];
+    }
+
+    /**
+     * Viết bài bằng Claude Sonnet qua AIProviderService (log/cost/credit tập trung). Trả về null nếu không khả dụng.
+     *
+     * @param  array<string, mixed>  $lengthSpec
+     */
+    protected function callClaudeWriter(string $prompt, string $keyword, array $lengthSpec, ?int $workspaceId = null): ?string
+    {
+        if (app()->runningUnitTests() || empty(config('ai.providers.anthropic.api_key'))) {
+            return null;
+        }
+
+        try {
+            $policy = app(\App\Services\SEO\GoogleSeoPolicyService::class)->writingPolicyBlock(
+                (int) (($lengthSpec['min'] ?? 1500) + ($lengthSpec['max'] ?? 2200)) / 2,
+                (int) ($lengthSpec['min'] ?? 1500),
+                (int) ($lengthSpec['max'] ?? 2200)
+            );
+            $response = app(\App\Services\AI\AIProviderService::class)->complete(new \App\DTOs\AIRequestDTO(
+                systemPrompt: "Bạn là biên tập viên SEO tiếng Việt cấp cao. Tuân thủ nghiêm chính sách sau:\n".$policy."\nChỉ trả JSON thuần {\"title\":..., \"content\":...}.",
+                userPrompt: $prompt,
+                model: (string) config('ai.providers.anthropic.writing_model', config('ai.providers.anthropic.default_model', 'claude-sonnet-4-6')),
+                agentType: \App\Enums\AgentType::WRITING,
+                maxTokens: 8000,
+                temperature: 0.6,
+                workspaceId: $workspaceId,
+            ));
+            $text = trim((string) $response->content);
+
+            return $text !== '' ? $text : null;
+        } catch (Throwable $e) {
+            Log::warning('Chat Claude writer failed, falling back to Gemini: '.$e->getMessage(), ['keyword' => $keyword]);
+
+            return null;
+        }
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Models\InternalLinkSuggestion;
 use App\Models\Website;
 use App\Models\Workspace;
 use App\Services\Media\AiImageService;
+use App\Services\SEO\ExternalLinkAuditService;
 use App\Services\SEO\InternalLinkingEngine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,10 @@ class InternalLinkController extends Controller
     public function __construct(
         protected InternalLinkingEngine $linkEngine,
         protected AiImageService $aiImageService,
-    ) {}
+        protected ?ExternalLinkAuditService $externalLinkAudit = null,
+    ) {
+        $this->externalLinkAudit = $externalLinkAudit ?? app(ExternalLinkAuditService::class);
+    }
 
     /**
      * GET /api/v1/internal-links
@@ -235,11 +239,63 @@ class InternalLinkController extends Controller
             ->findOrFail((int) $request->website_id);
 
         $graph = $this->linkEngine->getLinkGraph($website->id);
+        $extGraph = $this->externalLinkAudit->getGraphExtension($website->id);
 
         return response()->json([
             'success' => true,
             'message' => 'Lấy dữ liệu đồ thị liên kết thành công.',
-            'data' => $graph,
+            'data' => array_merge($graph, $extGraph),
+        ]);
+    }
+
+    /**
+     * GET /api/v1/internal-links/external
+     * Danh sách và thống kê External Links theo Website.
+     */
+    public function externalLinks(Request $request): JsonResponse
+    {
+        $workspace = $this->resolveWorkspace($request);
+        $websiteId = (int) $request->query('website_id');
+        if ($websiteId <= 0) {
+            return response()->json(['success' => false, 'message' => 'website_id là bắt buộc.'], 422);
+        }
+
+        $website = Website::query()
+            ->where('workspace_id', $workspace->id)
+            ->findOrFail($websiteId);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Lấy thống kê External Links thành công.',
+            'data' => $this->externalLinkAudit->getSummary($website->id),
+        ]);
+    }
+
+    /**
+     * POST /api/v1/internal-links/external/scan
+     * Quét trích xuất External Links từ toàn bộ bài viết & tùy chọn kiểm tra mã lỗi HTTP (404).
+     */
+    public function scanExternalLinks(Request $request): JsonResponse
+    {
+        $workspace = $this->resolveWorkspace($request);
+        $validated = $request->validate([
+            'website_id' => 'required|integer',
+            'check_health' => 'sometimes|boolean',
+        ]);
+
+        $website = Website::query()
+            ->where('workspace_id', $workspace->id)
+            ->findOrFail((int) $validated['website_id']);
+
+        $result = $this->externalLinkAudit->scanWebsite(
+            website: $website,
+            checkHealth: (bool) ($validated['check_health'] ?? true)
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Đã quét và kiểm tra External Links thành công.',
+            'data' => $result,
         ]);
     }
 

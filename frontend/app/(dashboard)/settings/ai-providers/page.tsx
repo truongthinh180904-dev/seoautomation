@@ -220,6 +220,7 @@ export default function AIProvidersSettingsPage() {
             </div>
             <Input
               type="password"
+              autoComplete="new-password"
               placeholder="sk-ant-... (Nhập để dùng Claude Sonnet viết bài tự nhiên như người thật)"
               value={anthropicKey}
               onChange={(e) => setAnthropicKey(e.target.value)}
@@ -244,6 +245,7 @@ export default function AIProvidersSettingsPage() {
             </div>
             <Input
               type="password"
+              autoComplete="new-password"
               placeholder="sk-proj-... (Để trống nếu giữ nguyên key hiện tại)"
               value={openAiKey}
               onChange={(e) => setOpenAiKey(e.target.value)}
@@ -268,6 +270,7 @@ export default function AIProvidersSettingsPage() {
             </div>
             <Input
               type="password"
+              autoComplete="new-password"
               placeholder="AIzaSy... (Để trống nếu giữ nguyên key hiện tại)"
               value={geminiKey}
               onChange={(e) => setGeminiKey(e.target.value)}
@@ -382,7 +385,7 @@ export default function AIProvidersSettingsPage() {
                 <Badge className="bg-[#EAF3FF] text-[#2583E9] hover:bg-[#EAF3FF]">~150–200đ / bài</Badge>
               </div>
               <p className="text-xs text-[#667085] mt-1.5">
-                Dùng <strong className="text-[#172B4D]">{openAiWritingModel}</strong> viết bài + <strong className="text-[#172B4D]">{geminiUtilityModel}</strong> xử lý nghiên cứu &amp; Fact Sheet. Tối ưu nhất cho sản xuất hàng loạt SaaS.
+                Dùng <strong className="text-[#172B4D]">{openAiWritingModel}</strong> viết bài + <strong className="text-[#172B4D]">{geminiUtilityModel}</strong>{' '}xử lý nghiên cứu &amp; Fact Sheet. Tối ưu nhất cho sản xuất hàng loạt SaaS.
               </p>
             </button>
 

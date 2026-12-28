@@ -38,7 +38,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useAuthStore } from '@/stores/authStore';
+import { useNotifications, useNotificationActions } from '@/hooks/useNotifications';
 
 interface HeaderProps {
   isSidebarCollapsed?: boolean;
@@ -58,8 +60,9 @@ const ROUTE_TITLES: Record<string, string> = {
   '/keywords/research': 'Khám phá từ khóa',
   '/keywords/clusters': 'Cụm chủ đề',
   '/competitor/serp': 'Đối thủ Top 3 SERP',
+  '/competitor/content-gap': 'Khoảng trống Nội dung (Content Gap)',
   '/campaigns': 'Chiến dịch SEO',
-  '/internal-links': 'Liên kết nội bộ',
+  '/internal-links': 'Mạng lưới Link (Internal & External)',
   '/rank-tracker': 'Theo dõi thứ hạng',
   '/queue': 'Hàng đợi tác vụ',
   '/websites': 'Quản lý Websites',
@@ -91,8 +94,17 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
   const user = useAuthStore((state) => state.user);
   const router = useRouter();
   const pathname = usePathname();
+  const [mounted, setMounted] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
+  const { data: notificationsData } = useNotifications(false);
+  const notificationActions = useNotificationActions();
+  const notifications = notificationsData?.data ?? [];
+  const unreadCount = notifications.filter((n) => !n.read_at).length;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -229,20 +241,71 @@ export function Header({ isSidebarCollapsed = false, onToggleSidebar }: HeaderPr
             <span>AI Keys</span>
           </Link>
 
-          <Link
-            href="/notifications"
-            className="relative flex h-8 w-8 items-center justify-center rounded-[9px] text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D] transition-colors"
-            title="Thông báo"
-          >
-            <Bell className="h-[18px] w-[18px]" />
-          </Link>
+          <Popover>
+            <PopoverTrigger
+              className="relative flex h-8 w-8 items-center justify-center rounded-[9px] text-[#667085] hover:bg-[#F8FAFC] hover:text-[#172B4D] transition-colors cursor-pointer outline-hidden"
+              title="Thông báo"
+            >
+              <Bell className="h-[18px] w-[18px]" />
+              {mounted && unreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E35D5B] px-1 text-[10px] font-bold text-white">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80 p-0 rounded-[14px] border-[#E8EDF3] bg-white shadow-lg">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-[#E8EDF3]">
+                <span className="text-xs font-semibold text-[#172B4D]">
+                  Thông báo hệ thống {unreadCount > 0 ? `(${unreadCount} mới)` : ''}
+                </span>
+                <Link
+                  href="/notifications"
+                  className="text-[11px] font-medium text-[#2583E9] hover:underline"
+                >
+                  Xem tất cả
+                </Link>
+              </div>
+              <div className="max-h-72 overflow-y-auto divide-y divide-[#E8EDF3]">
+                {notifications.length === 0 ? (
+                  <div className="px-4 py-8 text-center text-xs text-[#98A2B3]">
+                    Chưa có thông báo nào.
+                  </div>
+                ) : (
+                  notifications.slice(0, 6).map((item) => (
+                    <div
+                      key={item.id}
+                      className={`px-4 py-3 transition-colors ${!item.read_at ? 'bg-[#EAF3FF]/40' : 'bg-white'}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs font-semibold text-[#172B4D] line-clamp-1">
+                          {item.subject || item.type}
+                        </p>
+                        {!item.read_at && (
+                          <button
+                            type="button"
+                            onClick={() => notificationActions.markRead.mutate(item.id)}
+                            className="text-[10px] font-medium text-[#2583E9] hover:underline shrink-0 cursor-pointer"
+                          >
+                            Đã đọc
+                          </button>
+                        )}
+                      </div>
+                      {item.message && (
+                        <p className="mt-1 text-[11px] text-[#667085] line-clamp-2">{item.message}</p>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
 
           <DropdownMenu>
             <DropdownMenuTrigger className="ml-0.5 outline-hidden cursor-pointer group">
               <Avatar className="h-8 w-8 rounded-full ring-1 ring-[#E8EDF3] group-hover:ring-[#2583E9] transition-all">
-                <AvatarImage src={user?.avatar_url || ''} alt={user?.name || 'User'} />
+                <AvatarImage src={mounted ? (user?.avatar_url || '') : ''} alt={mounted ? (user?.name || 'User') : 'User'} />
                 <AvatarFallback className="rounded-full bg-[#EAF3FF] text-[#2583E9] text-xs font-semibold">
-                  {user?.name ? getInitials(user.name) : 'U'}
+                  {mounted && user?.name ? getInitials(user.name) : 'U'}
                 </AvatarFallback>
               </Avatar>
             </DropdownMenuTrigger>

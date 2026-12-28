@@ -16,5 +16,7 @@ class QuotaCheckResultDTO extends Data
         public ?float $costLimitUsd,
         public float $costUsedUsd,
         public ?string $message = null,
+        public ?int $creditsLimit = null,
+        public ?int $creditsUsed = null,
     ) {}
 }

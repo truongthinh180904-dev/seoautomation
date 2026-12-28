@@ -21,4 +21,5 @@ enum NotificationType: string
     case ARTICLE_QA_PASSED = 'article_qa_passed';
     case WORDPRESS_CONNECTION_FAILED = 'wordpress_connection_failed';
     case SERPER_QUOTA_WARNING = 'serper_quota_warning';
+    case WEEKLY_SEO_DIGEST = 'weekly_seo_digest';
 }

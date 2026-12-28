@@ -130,8 +130,14 @@ export default function RankKeywordList({
               if (val) onDeviceFilterChange(val);
             }}
           >
-            <SelectTrigger className="w-[150px] h-9 text-xs rounded-[9px] border-[#E8EDF3]">
-              <SelectValue placeholder="Thiết bị" />
+            <SelectTrigger className="w-[170px] h-9 text-xs rounded-[9px] border-[#E8EDF3]">
+              <SelectValue placeholder="Thiết bị">
+                {deviceFilter === 'desktop'
+                  ? 'Máy tính (Desktop)'
+                  : deviceFilter === 'mobile'
+                    ? 'Điện thoại (Mobile)'
+                    : 'Tất cả thiết bị'}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tất cả thiết bị</SelectItem>

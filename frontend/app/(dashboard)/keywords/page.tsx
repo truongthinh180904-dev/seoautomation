@@ -4,6 +4,7 @@ import { Suspense, useState, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import KeywordTable from '@/components/features/keywords/KeywordTable';
 import KeywordBulkActions from '@/components/features/keywords/KeywordBulkActions';
+import { KeywordSectionTabs } from '@/components/features/keywords/KeywordSectionTabs';
 import { useKeywords, useKeywordActions, useKeywordStats } from '@/hooks/useKeywords';
 import { useCampaigns } from '@/hooks/useCampaigns';
 import { useTopicClusters } from '@/hooks/useTopicClusters';
@@ -227,6 +228,7 @@ function KeywordsPageContent() {
 
   return (
     <div className="space-y-6">
+      <KeywordSectionTabs />
       {/* Workspace Header */}
       <PageHeader
         title="Quản lý Từ khóa & Cụm Silo"

@@ -112,7 +112,13 @@ export default function RankTrackerPage() {
                 disabled={isLoadingWebsites || websites.length === 0}
               >
                 <SelectTrigger className="h-9 text-xs sm:text-sm bg-white border-[#E8EDF3] rounded-[9px]">
-                  <SelectValue placeholder={isLoadingWebsites ? 'Đang tải...' : 'Chọn website'} />
+                  <SelectValue placeholder={isLoadingWebsites ? 'Đang tải...' : 'Chọn website'}>
+                    {activeWebsite
+                      ? `${activeWebsite.name} (${activeWebsite.domain})`
+                      : isLoadingWebsites
+                        ? 'Đang tải...'
+                        : 'Chọn website'}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {websites.map((w) => (
