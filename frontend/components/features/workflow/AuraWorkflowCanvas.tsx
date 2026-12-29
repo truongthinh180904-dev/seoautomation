@@ -310,10 +310,10 @@ export function AuraWorkflowCanvas({
         type: 'subTool',
         position: { x: 364, y: 185 },
         data: {
-          label: 'Top 3 SERP',
+          label: 'Top 10 SERP',
           icon: 'serp',
           configHref: '/competitor/serp',
-          detailText: 'Phân tích Top 3 đối thủ Google (cache 14 ngày) tạo Grounded Fact Sheet chống bịa.',
+          detailText: 'Phân tích Top 10 đối thủ Google & tìm thêm nguồn độc lập tạo Grounded Fact Sheet chống bịa.',
         },
       },
       {

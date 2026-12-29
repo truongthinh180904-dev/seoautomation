@@ -250,7 +250,7 @@ PROMPT;
             ."👉 **Bạn có thể ra lệnh trực tiếp ngay tại đây:**\n"
             ."- `bật tự động hóa hàng ngày` — Tự động tạo lịch đồng bộ & theo dõi SEO\n"
             ."- `chuyển sang ảnh stock 0đ` — Tối ưu chi phí ảnh về 0đ\n"
-            .'- `viết bài về [từ khóa]` — Khởi tạo bài viết chuẩn Top 3 SERP';
+            .'- `viết bài về [từ khóa]` — Khởi tạo bài viết chuẩn Top 10 SERP';
 
         return [
             'reply' => $fallback,

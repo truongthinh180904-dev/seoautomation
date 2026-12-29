@@ -226,9 +226,8 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
                 model: 'serper_search'
             );
 
-            // Collect competitor crawling jobs: lấy tối đa 10 nguồn cho bài top/listicle hoặc khi cần bổ sung nguồn, mặc định 3 nguồn
-            $isListicleQuery = (bool) preg_match('/\b(top\s*\d*|danh sách|tổng hợp\s+\d+)\b/iu', (string) $this->keyword->keyword);
-            $crawlLimit = $isListicleQuery ? 10 : 5;
+            // Mọi bài viết đều lấy Top 10 SERP để đối chiếu dữ kiện thực tế
+            $crawlLimit = 10;
 
             $serpResults = SerpResult::where('keyword_id', $this->keyword->id)
                 ->orderBy('position')

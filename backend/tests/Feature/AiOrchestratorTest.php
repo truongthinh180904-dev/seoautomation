@@ -160,7 +160,7 @@ class AiOrchestratorTest extends TestCase
         // Định vị vai trò & Nguyên tắc
         $this->assertStringContainsString('Aura SEO Assistant', $prompt);
         $this->assertStringContainsString('Senior SEO Specialist', $prompt);
-        $this->assertStringContainsString('Top 3 đối thủ Google SERP', $prompt);
+        $this->assertStringContainsString('Top 10 đối thủ Google SERP', $prompt);
         $this->assertStringContainsString('Anchor Benchmark', $prompt);
         $this->assertStringContainsString('Xử lý ảnh 3 tầng', $prompt);
         $this->assertStringContainsString('Gemini Vision', $prompt);

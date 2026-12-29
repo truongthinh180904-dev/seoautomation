@@ -726,7 +726,7 @@ class ConversationController extends Controller
             $toolCalls = $brainResult['tool_calls'];
             $metadata = array_merge($metadata, $brainResult['metadata']);
         } elseif ($intent->intent === UserIntentDTO::INTENT_ARTICLE_WRITE && empty($extractedKeyword)) {
-            $replyContent = 'Bạn muốn mình tạo bài viết chuẩn SEO cho **từ khóa chính** nào? Hãy nhập trực tiếp từ khóa (ví dụ: *"viết bài về nha khoa smile uy tín"* hoặc *"tạo bài viết bọc răng sứ giá bao nhiêu"*), mình sẽ lập tức phân tích Top 3 SERP và khởi tạo bài viết hoàn chỉnh ngay cho bạn!';
+            $replyContent = 'Bạn muốn mình tạo bài viết chuẩn SEO cho **từ khóa chính** nào? Hãy nhập trực tiếp từ khóa (ví dụ: *"viết bài về nha khoa smile uy tín"* hoặc *"tạo bài viết bọc răng sứ giá bao nhiêu"*), mình sẽ lập tức phân tích Top 10 SERP và khởi tạo bài viết hoàn chỉnh ngay cho bạn!';
         } else {
             // Luồng thông minh riêng: 1) Điều khiển hệ thống/tự động hóa ngay trong chat -> 2) Suy luận tư vấn & phân tích GSC/GA4 thật
             $cmdResult = $smartCopilot->tryExecuteSystemCommand($content, $workspace, $website);

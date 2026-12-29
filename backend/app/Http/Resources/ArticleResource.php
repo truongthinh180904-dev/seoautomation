@@ -67,6 +67,24 @@ class ArticleResource extends JsonResource
             'medical_approved_at' => $this->medical_approved_at,
             'has_valid_approval' => $this->resource->hasValidMedicalApproval(),
             'risk_policy' => app(\App\Services\Quality\IndustryRiskPolicyService::class)->resolveForArticle($this->resource),
+            'fact_grounding_check' => data_get($this->pipeline_status, 'fact_grounding_check'),
+            'missing_data_notices' => data_get($this->pipeline_status, 'missing_data_notices', []),
+            'facts' => $this->whenLoaded('facts', fn () => $this->facts
+                ->sortByDesc(fn ($f) => $f->verification_status === 'verified' ? 1 : 0)
+                ->values()
+                ->map(fn ($fact) => [
+                    'id' => $fact->id,
+                    'claim_text' => $fact->claim_text,
+                    'quote_text' => $fact->quote_text,
+                    'source_url' => $fact->source_url,
+                    'source_domain' => $fact->source_domain,
+                    'source_title' => $fact->source_title,
+                    'source_origin' => $fact->source_origin,
+                    'verification_status' => $fact->verification_status,
+                    'rejection_reason' => $fact->rejection_reason,
+                    'verified_at' => $fact->verified_at,
+                ])
+                ->all()),
             'reviewer' => $this->whenLoaded('reviewer', fn () => $this->reviewer ? [
                 'id' => $this->reviewer->id,
                 'name' => $this->reviewer->name,

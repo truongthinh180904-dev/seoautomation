@@ -157,6 +157,11 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
 
             $factSheet = $factSheetService->buildFactSheet($keyword->keyword, $competitorAnalyses, $brandModel);
             $factSheetBlock = $factSheetService->buildPromptBlock($factSheet);
+            $verifiedFactsBlock = app(\App\Services\Quality\ArticleFactVerificationService::class)
+                ->buildVerifiedFactsPromptBlock($article, $brandModel);
+            if ($verifiedFactsBlock !== '') {
+                $factSheetBlock .= "\n\n".$verifiedFactsBlock;
+            }
 
             $styleBlueprintBlock = '';
             $styleBlueprint = $brandModel?->getStyleBlueprint();
@@ -287,6 +292,23 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
                 }
             } catch (Throwable $factErr) {
                 Log::warning("Post-writing fact verification error for Article #{$article->id}: ".$factErr->getMessage());
+            }
+
+            // Đối chiếu hậu kiểm với article_facts + dữ liệu doanh nghiệp đã xác minh (không có căn cứ -> chặn đăng)
+            try {
+                $groundingCheck = app(\App\Services\Quality\ArticleFactVerificationService::class)
+                    ->verifyArticleGroundedAgainstFacts(
+                        $article->fresh(['website', 'brandKnowledge', 'keyword']),
+                        $brandModel
+                    );
+                if (! ($groundingCheck['passed'] ?? true)) {
+                    $article->forceFill(['status' => ArticleStatus::REVIEW])->save();
+                    Log::warning("Post-writing article_facts grounding blocked Article #{$article->id}", [
+                        'ungrounded_claims' => $groundingCheck['ungrounded_claims'] ?? [],
+                    ]);
+                }
+            } catch (Throwable $groundErr) {
+                Log::warning("Post-writing article_facts grounding error for Article #{$article->id}: ".$groundErr->getMessage());
             }
 
             $pipeline->complete($article->fresh(), 'writing', 'Đã viết nội dung bài và hậu kiểm tính chính xác.');

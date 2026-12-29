@@ -99,9 +99,24 @@ class GenerateOutlineJob implements ShouldBeUnique, ShouldQueue
             $brandKnowledgeService = app(BrandKnowledgeService::class);
             $strategyService = app(ContentStrategyService::class);
 
+            $brandModel = ($website && $article->workspace)
+                ? $brandKnowledgeService->getForWebsite($article->workspace, $website->id, $brandKnowledgeId)
+                : null;
+
             $brandContext = $website
                 ? $brandKnowledgeService->buildPromptContext($website, $brandKnowledgeId)
                 : '';
+
+            // Thu thập & kiểm chứng article_facts từ Top 10 SERP + tối đa 10 nguồn độc lập Gemini (ngoài testing offline)
+            $factVerifier = app(\App\Services\Quality\ArticleFactVerificationService::class);
+            if (
+                (! app()->environment('testing') || (bool) config('quality.enable_live_fact_fetch_in_tests', false))
+                && empty(data_get($article->pipeline_status, 'fact_verification'))
+            ) {
+                $factVerifier->collectAndVerifyForArticle($article, $brandModel);
+                $article->refresh();
+            }
+            $verifiedFactsBlock = $factVerifier->buildVerifiedFactsPromptBlock($article, $brandModel);
 
             $brief['article_id'] = $article->id;
 
@@ -157,6 +172,7 @@ class GenerateOutlineJob implements ShouldBeUnique, ShouldQueue
                 'competitor_data' => $competitorAnalyses->toArray(),
                 'brand_context' => $brandContext,
                 'strategy_block' => $strategyBlock,
+                'verified_facts_block' => $verifiedFactsBlock,
                 'strategy_analysis' => $strategyAnalysis,
                 'keyword_id' => $this->keywordId,
                 'tenant_id' => $article->tenant_id,

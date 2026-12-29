@@ -10,7 +10,7 @@ const PRICING_LABELS: Record<string, { label: string; desc: string }> = {
   standard_article: { label: 'Viết bài chuẩn SEO 10/10 (1 bài)', desc: 'Full 4 bước: Outline + Claude Sonnet + SEO Meta/FAQ + QA' },
   bulk_article_unit: { label: 'Sản xuất hàng loạt (từ 10 bài trở lên)', desc: 'Ưu đãi giảm 10% đơn giá credit mỗi bài' },
   keyword_research: { label: 'Khám phá từ khóa AI (50 từ khóa)', desc: 'Phân tích Search Intent & gợi ý cụm chủ đề' },
-  serp_analysis: { label: 'Phân tích đối thủ Top 3 SERP', desc: 'Cào cấu trúc đối thủ & bảng benchmark' },
+  serp_analysis: { label: 'Phân tích đối thủ Top 10 SERP', desc: 'Cào cấu trúc đối thủ & bảng benchmark' },
   content_gap: { label: 'Phân tích Khoảng trống Nội dung', desc: 'Tìm từ khóa đối thủ có nhưng bạn chưa có' },
   content_optimization_plan: { label: 'AI Content Refresh (Làm mới bài)', desc: 'Cập nhật nội dung tụt hạng theo dữ liệu GA4/GSC' },
   claude_seo_analysis: { label: 'Phân tích GA4 & GSC (Claude API)', desc: 'Nhận định chiến lược & sinh đề xuất Aura 1-Click' },

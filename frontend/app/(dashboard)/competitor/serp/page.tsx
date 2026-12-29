@@ -140,8 +140,8 @@ function CompetitorSerpContent() {
       <KeywordSectionTabs />
       {/* Header & Page Title */}
       <PageHeader
-        title="Phân tích SERP & Đối thủ Top 3 Google"
-        description="Bóc tách cấu trúc bài viết Top 3 & Top 10 Google: Word count, Heading H1–H4, Schema Markup và công thức vượt Top."
+        title="Phân tích SERP & Đối thủ Top 10 Google"
+        description="Bóc tách cấu trúc bài viết Top 10 Google: Word count, Heading H1–H4, Schema Markup và công thức vượt Top."
         actions={
           <Badge variant="outline" className="bg-[#FEF6E7] text-[#E9A23B] border-[#FDE68A] text-xs px-3 py-1 font-medium">
             <Coins className="w-3.5 h-3.5 mr-1.5" />
@@ -190,7 +190,7 @@ function CompetitorSerpContent() {
               ) : (
                 <>
                   <Sparkles className="w-3.5 h-3.5 mr-1.5" />
-                  Phân tích SERP Top 3
+                  Phân tích SERP Top 10
                 </>
               )}
             </Button>

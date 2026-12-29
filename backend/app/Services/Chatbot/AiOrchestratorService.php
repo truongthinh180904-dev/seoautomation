@@ -26,8 +26,8 @@ class AiOrchestratorService
             'is_sensitive' => false,
         ],
         'competitor_analysis' => [
-            'name' => 'Phân tích Top 3 Đối thủ Google SERP',
-            'description' => 'Phân tích chuyên sâu Top 3 đối thủ Google SERP, lấy đối thủ #1 làm mỏ neo chuẩn xác (Anchor Benchmark) về số từ, mật độ LSI Entities và cấu trúc Headings.',
+            'name' => 'Phân tích Top 10 Đối thủ Google SERP',
+            'description' => 'Phân tích chuyên sâu Top 10 đối thủ Google SERP, lấy đối thủ #1 làm mỏ neo chuẩn xác (Anchor Benchmark) về số từ, mật độ LSI Entities và cấu trúc Headings.',
             'estimated_credits' => 3,
             'is_sensitive' => false,
         ],
@@ -163,7 +163,7 @@ class AiOrchestratorService
 
         // 2. Nguyên tắc vận hành cốt lõi
         $lines[] = '### CORE OPERATING PRINCIPLES:';
-        $lines[] = '1. Phân tích đối thủ: Tập trung tối đa vào Top 3 đối thủ Google SERP, lấy đối thủ xếp hạng #1 làm thước đo chuẩn xác (Anchor Benchmark) về số lượng từ, mật độ thực thể LSI và cấu trúc thẻ Heading.';
+        $lines[] = '1. Phân tích đối thủ: Phân tích đầy đủ Top 10 đối thủ Google SERP, lấy đối thủ xếp hạng #1 làm thước đo chuẩn xác (Anchor Benchmark) về số lượng từ, mật độ thực thể LSI và cấu trúc thẻ Heading.';
         $lines[] = '2. Xử lý ảnh 3 tầng: Ưu tiên số 1 là ảnh người dùng gửi kèm (đọc hiểu bằng Gemini Vision để ghim đúng H2/H3); Ưu tiên số 2 là tìm ảnh stock 100% không bản quyền (Pexels/Unsplash); Ưu tiên số 3 là AI Gemini render. Mọi ảnh đều bắt buộc nén WebP < 150KB và có thẻ ALT chuẩn SEO.';
         $lines[] = '3. An toàn Credit (Zero Loss): Minh bạch về chi phí credit của từng công cụ. Không bao giờ tự ý kích hoạt các hành động nhạy cảm hoặc tiêu tốn credit lớn mà không có sự xác nhận của người dùng (Human-in-the-Loop).';
         $lines[] = '4. Giao tiếp chuyên nghiệp: Trả lời tự tin, súc tích, có cấu trúc rõ ràng. Nếu người dùng đưa ra yêu cầu mơ hồ hoặc thiếu dữ kiện quan trọng, luôn lịch sự đặt câu hỏi làm rõ trước khi hành động.';
@@ -267,14 +267,14 @@ class AiOrchestratorService
                 $keyword = (string) $intent->getParameter('keyword', 'từ khóa chính');
                 $wordCount = (int) $intent->getParameter('word_count', 2000);
                 $title = "Kế hoạch soạn thảo bài viết SEO: \"{$keyword}\"";
-                $summary = "Quy trình trọn gói 5 bước từ cào Top 3 đối thủ đến chấm điểm bài viết ({$wordCount} từ).";
+                $summary = "Quy trình trọn gói 5 bước từ cào Top 10 đối thủ đến chấm điểm bài viết ({$wordCount} từ).";
 
                 $steps = [
                     [
                         'step_number' => 1,
                         'tool' => 'competitor_analysis',
                         'action' => 'benchmark_top_3_serp',
-                        'description' => "Cào và phân tích Top 3 đối thủ Google cho từ khóa \"{$keyword}\", lấy #1 làm mỏ neo chính.",
+                        'description' => "Cào và phân tích Top 10 đối thủ Google cho từ khóa \"{$keyword}\", lấy #1 làm mỏ neo chính.",
                         'params' => ['keyword' => $keyword, 'limit' => 3],
                         'status' => 'pending',
                         'estimated_credits' => 3,
@@ -327,7 +327,7 @@ class AiOrchestratorService
                 $keyword = (string) $intent->getParameter('keyword', '');
                 $domain = (string) $intent->getParameter('target_domain', '');
                 $target = $keyword ? "\"{$keyword}\"" : ($domain ?: 'đối thủ mục tiêu');
-                $title = "Kế hoạch phân tích Top 3 SERP đối thủ cho {$target}";
+                $title = "Kế hoạch phân tích Top 10 SERP đối thủ cho {$target}";
                 $summary = 'Thu thập dữ liệu SERP trực tiếp, bóc tách cấu trúc bài viết #1 và so sánh khoảng cách nội dung.';
 
                 $steps = [
@@ -335,7 +335,7 @@ class AiOrchestratorService
                         'step_number' => 1,
                         'tool' => 'competitor_analysis',
                         'action' => 'analyze_serp_top3',
-                        'description' => "Cào chi tiết Top 3 URL dẫn đầu cho {$target}, đo lường word count và mật độ LSI.",
+                        'description' => "Cào chi tiết Top 10 URL dẫn đầu cho {$target}, đo lường word count và mật độ LSI.",
                         'params' => ['keyword' => $keyword, 'domain' => $domain, 'limit' => 3],
                         'status' => 'pending',
                         'estimated_credits' => 3,

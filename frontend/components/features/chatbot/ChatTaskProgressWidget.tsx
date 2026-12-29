@@ -82,7 +82,7 @@ export interface ChatTaskProgressWidgetProps {
 
 const DEFAULT_STEPS = [
   { minProgress: 0, label: 'Khởi tạo tác vụ & nạp dữ liệu' },
-  { minProgress: 20, label: 'Nghiên cứu SERP Top 3 & Lập dàn ý' },
+  { minProgress: 20, label: 'Nghiên cứu SERP Top 10 & Lập dàn ý' },
   { minProgress: 45, label: 'AI viết nội dung chuẩn Brand Voice' },
   { minProgress: 75, label: 'Xử lý hình ảnh 3 tầng & nén WebP' },
   { minProgress: 90, label: 'Chấm điểm SEO 100 điểm & hoàn tất' },

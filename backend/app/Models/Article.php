@@ -281,6 +281,16 @@ class Article extends Model
         return hash_equals((string) $this->approved_content_hash, $this->computeContentApprovalHash());
     }
 
+    public function facts(): HasMany
+    {
+        return $this->hasMany(ArticleFact::class);
+    }
+
+    public function verifiedFacts(): HasMany
+    {
+        return $this->hasMany(ArticleFact::class)->where('verification_status', ArticleFact::STATUS_VERIFIED);
+    }
+
     public function tasks(): HasMany
     {
         return $this->hasMany(Task::class);

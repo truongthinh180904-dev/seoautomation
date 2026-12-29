@@ -46,6 +46,8 @@ class SerpResearchAgent extends BaseAgent
                     'position' => $dto->position,
                 ],
                 [
+                    'tenant_id' => $tenantId,
+                    'workspace_id' => $workspaceId,
                     'url' => $dto->url,
                     'title' => $dto->title,
                     'description' => $dto->description,

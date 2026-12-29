@@ -125,18 +125,18 @@ class FactSheetExtractorService
         $lines = [
             '=== BẢNG SỰ THẬT ĐÃ XÁC MINH (GROUNDED FACT SHEET — CHỐNG BỊA ĐẶT) ===',
             'NGUYÊN TẮC BẮT BUỘC: Chỉ sử dụng dữ liệu, thông số, sản phẩm và thông tin doanh nghiệp dưới đây hoặc kiến thức phổ quát đã được công nhận. TUYỆT ĐỐI KHÔNG tự bịa số liệu thống kê (%), bảng giá, địa chỉ, số điện thoại, năm thành lập hay chứng chỉ nếu không xuất hiện trong bảng này.',
-            'QUY TẮC CẤM LIÊN KẾT ĐỐI THỦ (HARD RULE): TUYỆT ĐỐI KHÔNG chèn bất kỳ thẻ <a> hay đường dẫn (hyperlink/URL) nào trỏ ra tên miền của đối thủ Top 3 SERP bên dưới. Nguồn đối thủ chỉ dùng để đối chiếu kiến thức. Chỉ được phép gắn Internal Link trỏ về website chính của doanh nghiệp.',
+            'QUY TẮC CẤM LIÊN KẾT ĐỐI THỦ (HARD RULE): TUYỆT ĐỐI KHÔNG chèn bất kỳ thẻ <a> hay đường dẫn (hyperlink/URL) nào trỏ ra tên miền của đối thủ Top 10 SERP bên dưới. Nguồn đối thủ chỉ dùng để đối chiếu kiến thức. Chỉ được phép gắn Internal Link trỏ về website chính của doanh nghiệp.',
         ];
 
         if (! empty($factSheet['top_serp_sources'])) {
-            $lines[] = "\n[Nguồn đối chiếu Top 3 SERP]:";
+            $lines[] = "\n[Nguồn đối chiếu Top 10 SERP]:";
             foreach ($factSheet['top_serp_sources'] as $src) {
                 $lines[] = "- Top {$src['rank']}: {$src['title']} ({$src['url']})";
             }
         }
 
         if (! empty($factSheet['verified_topics'])) {
-            $lines[] = "\n[Các khía cạnh / chủ đề chính có trên Top 3 SERP]:";
+            $lines[] = "\n[Các khía cạnh / chủ đề chính có trên Top 10 SERP]:";
             $lines[] = '- '.implode(' | ', array_slice($factSheet['verified_topics'], 0, 15));
         }
 
@@ -146,7 +146,7 @@ class FactSheetExtractorService
         }
 
         if (! empty($factSheet['verified_numeric_facts'])) {
-            $lines[] = "\n[Số liệu xuất hiện trong nguồn Top 3]:";
+            $lines[] = "\n[Số liệu xuất hiện trong nguồn Top 10]:";
             $lines[] = implode(', ', $factSheet['verified_numeric_facts']);
         }
 

@@ -120,10 +120,10 @@ export function ChatMessageList({
                   <div className="p-1.5 rounded-[8px] bg-[#EAF3FF] text-[#2583E9]">
                     <Search className="h-3.5 w-3.5" />
                   </div>
-                  Nghiên cứu & Đối thủ Top 3
+                  Nghiên cứu & Đối thủ Top 10
                 </div>
                 <p className="text-xs text-[#667085]">
-                  Phân tích Top 3 SERP đối thủ, lấy #1 làm chuẩn mật độ LSI và cấu trúc heading.
+                  Phân tích Top 10 SERP đối thủ, lấy #1 làm chuẩn mật độ LSI và cấu trúc heading.
                 </p>
               </div>
 

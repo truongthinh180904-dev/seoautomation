@@ -117,7 +117,7 @@ const INITIAL_CONVERSATIONS: ConversationItem[] = [
   {
     id: 'conv-1',
     uuid: '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d',
-    title: 'Nghiên cứu từ khóa & Phân tích Top 3 SERP',
+    title: 'Nghiên cứu từ khóa & Phân tích Top 10 SERP',
     workspaceId: 1,
     websiteId: 1,
     websiteName: 'Nha Khoa Thẩm Mỹ Smile Luxury',
@@ -162,16 +162,16 @@ const INITIAL_MESSAGES: Record<string, ChatMessage[]> = {
       uuid: 'msg-1',
       role: 'user',
       content:
-        'Phân tích Top 3 đối thủ trên Google SERP cho từ khóa "giá bọc răng sứ thẩm mỹ" và đề xuất chiến lược vượt trội đối thủ #1.',
+        'Phân tích Top 10 đối thủ trên Google SERP cho từ khóa "giá bọc răng sứ thẩm mỹ" và đề xuất chiến lược vượt trội đối thủ #1.',
       createdAt: '10:14',
     },
     {
       id: 'm-2',
       uuid: 'msg-2',
       role: 'assistant',
-      content: `Dựa trên dữ liệu SERP thời gian thực được thu thập từ Google, tôi đã phân tích chuyên sâu **Top 3 đối thủ đứng đầu** và lấy **Đối thủ #1 (Anchor Benchmark)** làm thước đo chuẩn xác:
+      content: `Dựa trên dữ liệu SERP thời gian thực được thu thập từ Google, tôi đã phân tích chuyên sâu **Top 10 đối thủ đứng đầu** và lấy **Đối thủ #1 (Anchor Benchmark)** làm thước đo chuẩn xác:
 
-### 1. Bảng Đối Soát Top 3 Đối Thủ Google SERP
+### 1. Bảng Đối Soát Top 10 Đối Thủ Google SERP
 
 | Vị Trí | Tiêu Đề URL Đối Thủ | Số Từ | Điểm SEO | Thẻ H2/H3 | Mật Độ Thực Thể LSI |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -187,7 +187,7 @@ const INITIAL_MESSAGES: Record<string, ChatMessage[]> = {
       toolCalls: [
         {
           id: 'tc-1',
-          tool: 'competitor_analysis (Top 3 Benchmark)',
+          tool: 'competitor_analysis (Top 10 Benchmark)',
           status: 'completed',
         },
         {
@@ -382,7 +382,7 @@ export default function ChatbotPage() {
   const [activeTasks, setActiveTasks] = useState<TaskWidgetInfo[]>([
     {
       id: 'task-1',
-      name: 'Phân tích Top 3 SERP đối thủ',
+      name: 'Phân tích Top 10 SERP đối thủ',
       progress: 100,
       status: 'completed',
       step: 'Đã hoàn thành phân tích benchmark',
@@ -1206,8 +1206,8 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
       desc: 'Chuyển góc nhìn & phong cách ngành',
     },
     {
-      label: 'Phân tích Top 3 SERP',
-      prompt: 'Phân tích Top 3 đối thủ cho từ khóa bọc răng sứ thẩm mỹ',
+      label: 'Phân tích Top 10 SERP',
+      prompt: 'Phân tích Top 10 đối thủ cho từ khóa bọc răng sứ thẩm mỹ',
       icon: Search,
       desc: 'Bóc tách đối thủ #1 làm mỏ neo',
     },
@@ -1611,7 +1611,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                           [
                             ['general', 'Toàn diện (Tự động nhận diện ý định)', Sparkles],
                             ['writing', 'Viết bài SEO chuyên sâu & Ghim ảnh Vision', FileText],
-                            ['research', 'Nghiên cứu từ khóa & Phân tích Top 3 SERP', Search],
+                            ['research', 'Nghiên cứu từ khóa & Phân tích Top 10 SERP', Search],
                             ['audit', 'Chấm điểm SEO 100 điểm & Tối ưu On-page', CheckCircle2],
                             ['bulk', 'Sản xuất bài viết SEO hàng loạt', Layers],
                           ] as const

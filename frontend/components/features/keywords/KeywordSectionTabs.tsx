@@ -10,7 +10,7 @@ const TABS = [
   { href: '/keywords', label: 'Danh sách Từ khóa', icon: Key, exact: true },
   { href: '/keywords/research', label: 'Khám phá AI', icon: Search, exact: false },
   { href: '/keywords/clusters', label: 'Cụm Silo (Clusters)', icon: Network, exact: false },
-  { href: '/competitor/serp', label: 'Đối thủ Top 3 SERP', icon: Swords, exact: false },
+  { href: '/competitor/serp', label: 'Đối thủ Top 10 SERP', icon: Swords, exact: false },
   { href: '/competitor/content-gap', label: 'Khoảng trống Nội dung', icon: GitCompare, exact: false },
 ];
 

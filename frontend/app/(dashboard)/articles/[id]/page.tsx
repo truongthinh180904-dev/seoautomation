@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ArticlePreview from '@/components/features/articles/ArticlePreview';
+import { ArticleFactSourcesPanel } from '@/components/features/articles/ArticleFactSourcesPanel';
 import ArticleEditor from '@/components/features/articles/ArticleEditor';
 import SEOScorePanel from '@/components/features/articles/ArticleEditor/SEOScorePanel';
 import ArticleImportSettings from '@/components/features/articles/ArticleImportSettings';
@@ -356,6 +357,13 @@ export default function ArticleDetailPage() {
           </Button>
         </div>
       </div>
+
+      {/* Verified Fact Sources & Missing Data Notices */}
+      <ArticleFactSourcesPanel
+        facts={article.facts || []}
+        missingDataNotices={article.missing_data_notices || []}
+        factGroundingCheck={article.fact_grounding_check || null}
+      />
 
       {/* Unified Body */}
       {mode === 'preview' ? (

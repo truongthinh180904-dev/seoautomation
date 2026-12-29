@@ -97,8 +97,29 @@ class SEOAutoFixService
             $article->update($updates);
         }
 
-        $this->qualityReportService->generate($article->fresh(['keyword', 'wordpressSite']));
+        $fresh = $article->fresh(['keyword', 'wordpressSite', 'website', 'brandKnowledge', 'user']);
 
-        return $article->fresh(['keyword', 'wordpressSite', 'user']);
+        // Auto-Fix cũng bắt buộc qua bước đối chiếu lại với article_facts và dữ liệu doanh nghiệp đã xác minh
+        try {
+            $brandModel = $fresh->brandKnowledge;
+            if (! $brandModel && $fresh->website_id) {
+                $brandModel = \App\Models\BrandKnowledgeBase::query()
+                    ->where('website_id', $fresh->website_id)
+                    ->orderByDesc('is_default')
+                    ->first();
+            }
+            $groundingCheck = app(\App\Services\Quality\ArticleFactVerificationService::class)
+                ->verifyArticleGroundedAgainstFacts($fresh, $brandModel);
+
+            if (! ($groundingCheck['passed'] ?? true) && $fresh->status === \App\Enums\ArticleStatus::APPROVED) {
+                $fresh->forceFill(['status' => \App\Enums\ArticleStatus::REVIEW])->save();
+            }
+        } catch (\Throwable) {
+            // Không làm sập Auto-Fix nếu kiểm tra phụ trợ lỗi bất thường
+        }
+
+        $this->qualityReportService->generate($fresh->fresh(['keyword', 'wordpressSite']));
+
+        return $fresh->fresh(['keyword', 'wordpressSite', 'user']);
     }
 }

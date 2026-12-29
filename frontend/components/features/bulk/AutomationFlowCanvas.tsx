@@ -116,7 +116,7 @@ const INITIAL_NODES: FlowNode[] = [
   {
     id: 'serp_crawler',
     stepNumber: 3,
-    name: 'SERP Top 3 Crawler',
+    name: 'SERP Top 10 Crawler',
     subtitle: 'Google Search • Đối thủ',
     badge: 'Thu thập',
     icon: Globe,
@@ -125,7 +125,7 @@ const INITIAL_NODES: FlowNode[] = [
     x: 612,
     y: 44,
     status: 'idle',
-    details: 'Cào dữ liệu Top 3 đối thủ trên Google Search, phân tích thẻ Heading, Entity và PAA.',
+    details: 'Cào dữ liệu Top 10 đối thủ trên Google Search, phân tích thẻ Heading, Entity và PAA.',
     inputs: 'Từ khóa chính, Vị trí địa lý (Local SEO)',
     outputs: 'Benchmark đối thủ, Search Intent, danh sách câu hỏi FAQ',
     techDetails: 'Google Custom Search API • Cheerio DOM Parser',
@@ -430,7 +430,7 @@ export function AutomationFlowCanvas({
           'serp_crawler',
           'SERP Crawler',
           'info',
-          `[Mô phỏng • Bài #${currentArticleIndex}] Quét Google SERP top 3 đối thủ. Trích xuất mật độ từ khóa và câu hỏi PAA...`
+          `[Mô phỏng • Bài #${currentArticleIndex}] Quét Google SERP top 10 đối thủ. Trích xuất mật độ từ khóa và câu hỏi PAA...`
         );
         break;
       case 'outline_architect':
@@ -565,7 +565,7 @@ export function AutomationFlowCanvas({
           <Info className="h-4 w-4" />
         </div>
         <p className="leading-relaxed">
-          <strong className="text-[#172B4D] font-semibold">Hệ thống giám sát tự động hóa 8 công đoạn:</strong> Sản xuất nội dung tự động theo kiến trúc <strong>Silo Pillar-Cluster</strong>, nghiên cứu Top 3 SERP đối thủ, dệt Internal Links ngữ cảnh và tự động xuất bản hoặc hẹn giờ lên <strong>WordPress REST API</strong>.
+          <strong className="text-[#172B4D] font-semibold">Hệ thống giám sát tự động hóa 8 công đoạn:</strong> Sản xuất nội dung tự động theo kiến trúc <strong>Silo Pillar-Cluster</strong>, nghiên cứu Top 10 SERP đối thủ, dệt Internal Links ngữ cảnh và tự động xuất bản hoặc hẹn giờ lên <strong>WordPress REST API</strong>.
         </p>
       </div>
 

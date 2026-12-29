@@ -244,7 +244,7 @@ export function OnboardingAndHealthBanner({
     {
       id: 'article',
       title: 'Viết bài AI Aura',
-      subtitle: 'Chuẩn Top 3 SERP chống bịa',
+      subtitle: 'Chuẩn Top 10 SERP chống bịa',
       href: '/chatbot',
       done: hasArticle,
       icon: BotMessageSquare,
@@ -545,7 +545,7 @@ export function OnboardingAndHealthBanner({
               Bước 04 · Tạo bài viết SEO với Trợ lý AI Aura
             </DialogTitle>
             <DialogDescription className="text-xs text-[#667085]">
-              Nhập từ khóa chính muốn lên Top Google — Trợ lý AI Aura sẽ phân tích Top 3 SERP, áp dụng Hồ sơ thương hiệu và soạn bài hoàn chỉnh.
+              Nhập từ khóa chính muốn lên Top Google — Trợ lý AI Aura sẽ phân tích Top 10 SERP, áp dụng Hồ sơ thương hiệu và soạn bài hoàn chỉnh.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleQuickWriteRedirect} className="space-y-4 py-2">

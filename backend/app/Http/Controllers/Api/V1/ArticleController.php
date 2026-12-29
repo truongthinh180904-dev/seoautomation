@@ -61,6 +61,8 @@ class ArticleController extends Controller
             abort(404);
         }
 
+        $article->loadMissing(['facts', 'reviewer']);
+
         return new ArticleResource($article);
     }
 

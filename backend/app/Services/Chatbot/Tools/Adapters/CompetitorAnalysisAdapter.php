@@ -21,12 +21,12 @@ class CompetitorAnalysisAdapter implements ChatToolInterface
 
     public function getTitle(): string
     {
-        return 'Phân tích Top 3 Đối thủ Google SERP';
+        return 'Phân tích Top 10 Đối thủ Google SERP';
     }
 
     public function getDescription(): string
     {
-        return 'Phân tích chuyên sâu Top 3 đối thủ Google SERP, lấy đối thủ #1 làm mỏ neo chuẩn xác (Anchor Benchmark) về số từ, mật độ LSI Entities và cấu trúc Headings để vượt trội.';
+        return 'Phân tích chuyên sâu Top 10 đối thủ Google SERP, lấy đối thủ #1 làm mỏ neo chuẩn xác (Anchor Benchmark) về số từ, mật độ LSI Entities và cấu trúc Headings để vượt trội.';
     }
 
     public function getEstimatedCredits(array $params = []): int
@@ -47,7 +47,7 @@ class CompetitorAnalysisAdapter implements ChatToolInterface
             'properties' => [
                 'keyword' => [
                     'type' => 'string',
-                    'description' => 'Từ khóa SEO chính cần phân tích Top 3 đối thủ trên Google SERP.',
+                    'description' => 'Từ khóa SEO chính cần phân tích Top 10 đối thủ trên Google SERP.',
                 ],
                 'domain' => [
                     'type' => 'string',
@@ -74,9 +74,9 @@ class CompetitorAnalysisAdapter implements ChatToolInterface
             throw new InvalidArgumentException('Từ khóa phân tích đối thủ không được để trống.');
         }
 
-        // Bắt buộc cấu hình chỉ lấy đúng Top 3 đối thủ Google SERP
+        // Luôn lấy Top 10 đối thủ Google SERP
         $options = array_merge($params, [
-            'limit' => 3,
+            'limit' => 10,
             'force_refresh' => (bool) ($params['force_refresh'] ?? false),
         ]);
 
@@ -88,10 +88,10 @@ class CompetitorAnalysisAdapter implements ChatToolInterface
         );
 
         $competitors = $analysis['competitors'] ?? [];
-        $top3 = array_slice($competitors, 0, 3);
+        $top10 = array_slice($competitors, 0, 10);
 
         // Lấy đối thủ #1 làm Mỏ Neo Chuẩn Xác (Anchor Benchmark)
-        $anchor = ! empty($top3) ? $top3[0] : null;
+        $anchor = ! empty($top10) ? $top10[0] : null;
 
         $anchorWordCount = (int) ($anchor['word_count'] ?? 1800);
         $anchorHeadings = $anchor['headings_count'] ?? ['h1' => 1, 'h2' => 5, 'h3' => 3, 'h4' => 0, 'total' => 9];
@@ -119,10 +119,11 @@ class CompetitorAnalysisAdapter implements ChatToolInterface
             'tool' => $this->getName(),
             'keyword' => $keyword,
             'language' => $analysis['language'] ?? 'vi',
-            'total_analyzed' => count($top3),
+            'total_analyzed' => count($top10),
             'anchor_competitor' => $anchor,
             'outrank_recommendations' => $outrankRecommendations,
-            'top_3_competitors' => $top3,
+            'top_10_competitors' => $top10,
+            'top_3_competitors' => array_slice($top10, 0, 3),
             'benchmark' => $analysis['benchmark'] ?? [],
             'related_searches' => array_slice($analysis['related_searches'] ?? [], 0, 8),
             'people_also_ask' => array_slice($analysis['people_also_ask'] ?? [], 0, 5),

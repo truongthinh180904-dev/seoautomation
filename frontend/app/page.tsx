@@ -131,7 +131,7 @@ export default function HomePage() {
 
           {/* Subtitle */}
           <p className="text-base sm:text-lg md:text-xl text-slate-600 max-w-3xl mx-auto font-medium leading-relaxed">
-            AuraSEO phân tích đối thủ Top 3 SERP, tự động sinh dàn ý chuyên sâu, viết bài chuẩn y khoa 2.000+ từ, chấm điểm SEO On-Page 100 tiêu chí và xuất bản 1-click lên hệ thống WordPress.
+            AuraSEO phân tích đối thủ Top 10 SERP, tự động sinh dàn ý chuyên sâu, viết bài chuẩn xác 2.000+ từ, chấm điểm SEO On-Page 100 tiêu chí và xuất bản 1-click lên hệ thống WordPress.
           </p>
 
           {/* Buttons CTA */}
@@ -280,9 +280,9 @@ export default function HomePage() {
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 shadow-2xs">
                 <Search className="w-6 h-6" />
               </div>
-              <h3 className="text-xl font-bold text-slate-900">Phân tích Top 3 SERP</h3>
+              <h3 className="text-xl font-bold text-slate-900">Phân tích Top 10 SERP</h3>
               <p className="text-sm text-slate-600 leading-relaxed font-medium">
-                Cào và bóc tách cấu trúc nội dung của top 3 đối thủ đang dẫn đầu Google để tìm ra khoảng trống nội dung (Content Gap) và các từ khóa LSI bắt buộc.
+                Cào và bóc tách cấu trúc nội dung của top 10 đối thủ đang dẫn đầu Google để tìm ra khoảng trống nội dung (Content Gap) và các từ khóa LSI bắt buộc.
               </p>
             </div>
 
@@ -442,7 +442,7 @@ export default function HomePage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                    <span>Phân tích Top 3 SERP đối thủ</span>
+                    <span>Phân tích Top 10 SERP đối thủ</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500" />

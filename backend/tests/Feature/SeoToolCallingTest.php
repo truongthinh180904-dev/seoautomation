@@ -243,8 +243,10 @@ class SeoToolCallingTest extends TestCase
         $this->assertSame('competitor_analysis', $result['tool']);
         $this->assertSame('bọc răng sứ thẩm mỹ', $result['keyword']);
 
-        // Xác nhận nghiêm ngặt: Tổng số đối thủ được cào & phân tích tối đa là 3
-        $this->assertLessThanOrEqual(3, $result['total_analyzed']);
+        // Xác nhận phân tích đầy đủ Top 10 đối thủ SERP (vẫn giữ top_3_competitors cho tương thích ngược)
+        $this->assertLessThanOrEqual(10, $result['total_analyzed']);
+        $this->assertGreaterThanOrEqual(1, $result['total_analyzed']);
+        $this->assertLessThanOrEqual(10, count($result['top_10_competitors']));
         $this->assertLessThanOrEqual(3, count($result['top_3_competitors']));
 
         // Xác nhận có đối thủ xếp hạng #1 làm Anchor Benchmark

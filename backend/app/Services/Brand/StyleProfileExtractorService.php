@@ -106,7 +106,7 @@ class StyleProfileExtractorService
 
         $lines = [
             '=== KHUÔN VĂN PHONG & CÁCH TRÌNH BÀY MẪU (STYLE BLUEPRINT — COPY VĂN PHONG, KHÔNG COPY NỘI DUNG) ===',
-            'QUY TẮC TUYỆT ĐỐI: Nội dung & sự thật lấy 100% từ Top 3 SERP và Bảng Sự Thật (Fact Sheet). CHỈ học theo văn phong, nhịp điệu câu, cách xưng hô và cấu trúc trình bày dưới đây:',
+            'QUY TẮC TUYỆT ĐỐI: Nội dung & sự thật lấy 100% từ Top 10 SERP, nguồn kiểm chứng (article_facts) và Bảng Sự Thật (Fact Sheet). CHỈ học theo văn phong, nhịp điệu câu, cách xưng hô và cấu trúc trình bày dưới đây:',
         ];
 
         if (! empty($blueprint['style_name'])) {

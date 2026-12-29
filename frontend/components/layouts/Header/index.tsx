@@ -59,7 +59,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/keywords': 'Từ khóa mục tiêu',
   '/keywords/research': 'Khám phá từ khóa',
   '/keywords/clusters': 'Cụm chủ đề',
-  '/competitor/serp': 'Đối thủ Top 3 SERP',
+  '/competitor/serp': 'Đối thủ Top 10 SERP',
   '/competitor/content-gap': 'Khoảng trống Nội dung (Content Gap)',
   '/campaigns': 'Chiến dịch SEO',
   '/internal-links': 'Mạng lưới Link (Internal & External)',

@@ -93,7 +93,7 @@ export function StyleCloningModal({
             Copy Văn Phong từ Link Bài Viết Mẫu (Style Cloning)
           </DialogTitle>
           <DialogDescription className="text-xs text-[#667085]">
-            Dán 1–3 link bài viết có cách trình bày &amp; giọng văn bạn thích. Hệ thống sẽ học <strong>khuôn văn phong</strong> và lưu lại để tái sử dụng ($0 phí phân tích lại), trong khi <strong>nội dung &amp; dữ liệu vẫn lấy từ Top 3 SERP</strong>.
+            Dán 1–3 link bài viết có cách trình bày &amp; giọng văn bạn thích. Hệ thống sẽ học <strong>khuôn văn phong</strong> và lưu lại để tái sử dụng ($0 phí phân tích lại), trong khi <strong>nội dung &amp; dữ liệu vẫn lấy từ Top 10 SERP và nguồn đã xác minh</strong>.
           </DialogDescription>
         </DialogHeader>
 

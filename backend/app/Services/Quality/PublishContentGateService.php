@@ -46,6 +46,7 @@ class PublishContentGateService
             $this->checkUnverifiedClaims($article, $brand),
             $this->checkMedicalReviewer($article, $website, $brand, $requireSystemApproval),
             $this->checkPostWritingFactCheck($article),
+            $this->checkArticleFactsGrounding($article, $brand),
         ];
 
         $blockingErrors = [];
@@ -832,6 +833,58 @@ class PublishContentGateService
         $clean = (string) preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $lower);
 
         return trim((string) preg_replace('/\s+/u', ' ', $clean));
+    }
+
+    /**
+     * Gate 6: Đối chiếu số liệu/khẳng định trong bài viết với article_facts và dữ liệu doanh nghiệp đã xác minh.
+     * Nếu sau khi viết hoặc sau Auto-Fix có câu/số liệu không có căn cứ -> CHẶN ĐĂNG.
+     */
+    protected function checkArticleFactsGrounding(Article $article, ?BrandKnowledgeBase $brand): array
+    {
+        $existingCheck = data_get($article->pipeline_status, 'fact_grounding_check');
+        $hasFactsPipeline = ! empty(data_get($article->pipeline_status, 'fact_verification'))
+            || \App\Models\ArticleFact::where('article_id', $article->id)->exists();
+
+        if ($hasFactsPipeline) {
+            $freshCheck = app(ArticleFactVerificationService::class)->verifyArticleGroundedAgainstFacts($article, $brand);
+            if (! ($freshCheck['passed'] ?? true)) {
+                $ungrounded = (array) ($freshCheck['ungrounded_claims'] ?? []);
+
+                return [
+                    'key' => 'article_facts_grounded',
+                    'passed' => false,
+                    'status' => 'failed',
+                    'message' => 'Chặn đăng: Phát hiện '.count($ungrounded).' số liệu/khẳng định chưa có căn cứ trong article_facts hoặc dữ liệu doanh nghiệp đã xác minh.',
+                    'details' => $ungrounded,
+                ];
+            }
+
+            return [
+                'key' => 'article_facts_grounded',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Tất cả số liệu/khẳng định trong bài đều khớp article_facts hoặc dữ liệu doanh nghiệp đã xác minh',
+            ];
+        }
+
+        if (is_array($existingCheck) && ($existingCheck['passed'] ?? true) === false) {
+            $ungrounded = (array) ($existingCheck['ungrounded_claims'] ?? []);
+
+            return [
+                'key' => 'article_facts_grounded',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Hậu kiểm đối chiếu dữ kiện (article_facts) chưa đạt — còn '.count($ungrounded).' câu thiếu căn cứ.',
+                'details' => $ungrounded,
+            ];
+        }
+
+        return [
+            'key' => 'article_facts_grounded',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Chưa phát hiện sai lệch dữ kiện đối chiếu',
+        ];
     }
 
     protected function resolveBrand(Article $article): ?BrandKnowledgeBase
