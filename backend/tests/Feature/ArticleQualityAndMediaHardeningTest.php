@@ -1191,4 +1191,69 @@ class ArticleQualityAndMediaHardeningTest extends TestCase
         $this->assertStringContainsString('/storage/media/brand/anninhanthienlong/bao-ve-khu-cong-nghiep-pccc.webp', (string) $article->content);
         $this->assertStringContainsString('/storage/media/brand/anninhanthienlong/huan-luyen-nghiep-vu-bao-ve.webp', (string) $article->content);
     }
+
+    public function test_brand_media_library_api_upload_list_update_and_delete_with_webp_compression(): void
+    {
+        if (! function_exists('imagecreatetruecolor') || ! function_exists('imagewebp')) {
+            $this->markTestSkipped('GD with WebP support is required.');
+        }
+
+        Storage::fake('public');
+
+        $gd = imagecreatetruecolor(800, 600);
+        $blue = imagecolorallocate($gd, 25, 110, 210);
+        imagefilledrectangle($gd, 0, 0, 800, 600, $blue);
+        $tmpFile = tempnam(sys_get_temp_dir(), 'brand_upload_').'.png';
+        imagepng($gd, $tmpFile, 0);
+        imagedestroy($gd);
+
+        $uploadedFile = new \Illuminate\Http\UploadedFile($tmpFile, 'bao-ve-toa-nha.png', 'image/png', null, true);
+
+        // 1. POST upload ảnh -> tự nén WebP <= 100KB và lưu vào brand_media_library
+        $uploadRes = $this->actingAs($this->user)
+            ->withHeader('X-Workspace-Id', (string) $this->workspace->id)
+            ->post('/api/v1/brand-knowledge/'.$this->brand->id.'/media', [
+                'images' => [$uploadedFile],
+                'alt' => 'Đội ngũ bảo vệ tòa nhà An Thiên Long',
+                'caption' => 'Trực chốt an ninh 24/7',
+            ], ['Accept' => 'application/json']);
+
+        @unlink($tmpFile);
+
+        $uploadRes->assertCreated()->assertJsonPath('success', true);
+        $uploadedItem = $uploadRes->json('data.uploaded.0');
+        $this->assertNotNull($uploadedItem);
+        $this->assertStringEndsWith('.webp', $uploadedItem['local_path']);
+        $this->assertSame('image/webp', $uploadedItem['mime_type']);
+        $this->assertLessThanOrEqual(100 * 1024, (int) $uploadedItem['size_bytes']);
+        Storage::disk('public')->assertExists($uploadedItem['local_path']);
+
+        // 2. GET danh sách kho ảnh
+        $listRes = $this->actingAs($this->user)
+            ->withHeader('X-Workspace-Id', (string) $this->workspace->id)
+            ->getJson('/api/v1/brand-knowledge/'.$this->brand->id.'/media');
+
+        $listRes->assertOk()->assertJsonCount(1, 'data');
+
+        // 3. PATCH cập nhật ALT & Caption
+        $patchRes = $this->actingAs($this->user)
+            ->withHeader('X-Workspace-Id', (string) $this->workspace->id)
+            ->patchJson('/api/v1/brand-knowledge/'.$this->brand->id.'/media', [
+                'local_path' => $uploadedItem['local_path'],
+                'alt' => 'ALT mới chuẩn SEO bảo vệ',
+                'caption' => 'Chú thích mới',
+            ]);
+
+        $patchRes->assertOk()
+            ->assertJsonPath('data.0.alt', 'ALT mới chuẩn SEO bảo vệ')
+            ->assertJsonPath('data.0.caption', 'Chú thích mới');
+
+        // 4. DELETE xóa ảnh khỏi kho và xóa file trên public disk
+        $delRes = $this->actingAs($this->user)
+            ->withHeader('X-Workspace-Id', (string) $this->workspace->id)
+            ->deleteJson('/api/v1/brand-knowledge/'.$this->brand->id.'/media?local_path='.urlencode($uploadedItem['local_path']));
+
+        $delRes->assertOk()->assertJsonCount(0, 'data');
+        Storage::disk('public')->assertMissing($uploadedItem['local_path']);
+    }
 }

@@ -25,6 +25,7 @@ import {
   Briefcase,
   Target,
   PenTool,
+  ImageIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,6 +60,7 @@ import {
 } from '@/hooks/useBrandKnowledge';
 import { QuickOnboardingScannerModal } from '@/components/features/brand/QuickOnboardingScannerModal';
 import { StyleCloningModal } from '@/components/features/brand/StyleCloningModal';
+import { BrandMediaLibraryTab } from '@/components/features/brand/BrandMediaLibraryTab';
 
 interface WebsiteOption {
   id: number;
@@ -89,7 +91,8 @@ export default function BrandKnowledgePage() {
   const [selectedWebsiteId, setSelectedWebsiteId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [toneFilter, setToneFilter] = useState<string>('all');
-  const [activeTab, setActiveTab] = useState<'profiles' | 'tester'>('profiles');
+  const [activeTab, setActiveTab] = useState<'profiles' | 'media' | 'tester'>('profiles');
+  const [mediaProfileId, setMediaProfileId] = useState<number | null>(null);
   const [dialogTab, setDialogTab] = useState<'basic' | 'operations' | 'eeat' | 'brand'>('basic');
 
   // Dialog & Modal States
@@ -742,14 +745,26 @@ export default function BrandKnowledgePage() {
       </div>
 
       {/* Main Tabs */}
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'profiles' | 'tester')}>
-        <TabsList className="bg-[#F8FAFC] border border-[#E8EDF3] p-1 rounded-[10px] w-fit flex gap-1">
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'profiles' | 'media' | 'tester')}>
+        <TabsList className="bg-[#F8FAFC] border border-[#E8EDF3] p-1 rounded-[10px] w-fit flex flex-wrap gap-1">
           <TabsTrigger
             value="profiles"
             className="gap-1.5 rounded-[8px] px-3.5 text-xs font-semibold text-[#667085] data-[state=active]:bg-[#2583E9] data-[state=active]:text-white"
           >
             <BookOpen className="h-3.5 w-3.5" />
             Hồ sơ Doanh nghiệp ({brandProfiles.length})
+          </TabsTrigger>
+          <TabsTrigger
+            value="media"
+            className="gap-1.5 rounded-[8px] px-3.5 text-xs font-semibold text-[#667085] data-[state=active]:bg-[#2583E9] data-[state=active]:text-white"
+          >
+            <ImageIcon className="h-3.5 w-3.5" />
+            Kho hình ảnh (
+            {brandProfiles.reduce(
+              (acc, p) => acc + (p.business_profile?.brand_media_library?.length || 0),
+              0
+            )}
+            )
           </TabsTrigger>
           <TabsTrigger
             value="tester"
@@ -853,6 +868,18 @@ export default function BrandKnowledgePage() {
                         </div>
 
                         <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              setMediaProfileId(profile.id);
+                              setActiveTab('media');
+                            }}
+                            title={`Kho hình ảnh (${profile.business_profile?.brand_media_library?.length || 0})`}
+                            className="rounded-[9px] text-[#667085] hover:text-[#2583E9] hover:bg-[#EAF3FF]"
+                          >
+                            <ImageIcon className="h-4 w-4" />
+                          </Button>
                           <Button
                             variant="ghost"
                             size="icon"
@@ -1010,7 +1037,12 @@ export default function BrandKnowledgePage() {
           )}
         </TabsContent>
 
-        {/* Tab 2: Thử nghiệm Context & Kiểm tra từ cấm */}
+        {/* Tab 2: Kho hình ảnh thực tế của dự án / doanh nghiệp */}
+        <TabsContent value="media" className="mt-6">
+          <BrandMediaLibraryTab profiles={brandProfiles} initialProfileId={mediaProfileId} />
+        </TabsContent>
+
+        {/* Tab 3: Thử nghiệm Context & Kiểm tra từ cấm */}
         <TabsContent value="tester" className="mt-6 space-y-6">
           <div className="grid gap-6 md:grid-cols-2">
             {/* Context Injector Simulator */}

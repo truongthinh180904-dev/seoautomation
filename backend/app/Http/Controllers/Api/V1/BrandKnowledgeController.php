@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BrandKnowledgeRequest;
+use App\Http\Requests\BrandMediaUploadRequest;
 use App\Models\Workspace;
 use App\Services\Brand\BrandKnowledgeService;
+use App\Services\Brand\BrandMediaLibraryService;
 use App\Services\Brand\IndustryProfileRegistry;
 use App\Services\Brand\StyleProfileExtractorService;
 use App\Services\Brand\WebsiteBrandScannerService;
@@ -442,6 +444,124 @@ class BrandKnowledgeController extends Controller
                 'success' => false,
                 'message' => 'Không thể phân tích bài viết mẫu: '.$e->getMessage(),
             ], 422);
+        }
+    }
+
+    /**
+     * GET /api/v1/brand-knowledge/{id}/media
+     * Danh sách kho hình ảnh thực tế của doanh nghiệp/dự án.
+     */
+    public function listMedia(Request $request, int $id, BrandMediaLibraryService $mediaLibrary): JsonResponse
+    {
+        $workspace = $this->resolveWorkspace($request);
+
+        try {
+            $items = $mediaLibrary->list($workspace, $id);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Lấy kho hình ảnh doanh nghiệp thành công.',
+                'data' => $items,
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 404);
+        }
+    }
+
+    /**
+     * POST /api/v1/brand-knowledge/{id}/media
+     * Tải lên 1 hoặc nhiều hình ảnh thực tế của doanh nghiệp (tự động nén WebP <= 100KB).
+     */
+    public function uploadMedia(BrandMediaUploadRequest $request, int $id, BrandMediaLibraryService $mediaLibrary): JsonResponse
+    {
+        $workspace = $this->resolveWorkspace($request);
+
+        try {
+            $files = $request->file('images', []);
+            $result = $mediaLibrary->upload(
+                workspace: $workspace,
+                brandKnowledgeId: $id,
+                files: is_array($files) ? $files : [$files],
+                defaultAlt: $request->input('alt'),
+                defaultCaption: $request->input('caption')
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã tải lên và nén WebP '.count($result['uploaded']).' hình ảnh vào kho dự án.',
+                'data' => $result,
+            ], 201);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (Throwable $e) {
+            Log::error('BrandKnowledge uploadMedia failed: '.$e->getMessage(), ['brand_knowledge_id' => $id]);
+
+            return response()->json(['success' => false, 'message' => 'Không thể tải hình ảnh lên: '.$e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * PATCH /api/v1/brand-knowledge/{id}/media
+     * Cập nhật Alt / Caption cho 1 ảnh trong kho hình ảnh dự án.
+     */
+    public function updateMedia(Request $request, int $id, BrandMediaLibraryService $mediaLibrary): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'local_path' => ['required', 'string', 'max:500'],
+            'alt' => ['nullable', 'string', 'max:255'],
+            'caption' => ['nullable', 'string', 'max:300'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Dữ liệu cập nhật ảnh không hợp lệ.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $workspace = $this->resolveWorkspace($request);
+        $data = $validator->validated();
+
+        try {
+            $library = $mediaLibrary->updateItem($workspace, $id, $data['local_path'], [
+                'alt' => $data['alt'] ?? '',
+                'caption' => $data['caption'] ?? '',
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã cập nhật thông tin hình ảnh.',
+                'data' => $library,
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 404);
+        }
+    }
+
+    /**
+     * DELETE /api/v1/brand-knowledge/{id}/media
+     * Xóa 1 hình ảnh khỏi kho hình ảnh dự án.
+     */
+    public function deleteMedia(Request $request, int $id, BrandMediaLibraryService $mediaLibrary): JsonResponse
+    {
+        $localPath = trim((string) ($request->input('local_path') ?: $request->query('local_path', '')));
+        if ($localPath === '') {
+            return response()->json(['success' => false, 'message' => 'Thiếu đường dẫn hình ảnh cần xóa.'], 422);
+        }
+
+        $workspace = $this->resolveWorkspace($request);
+
+        try {
+            $library = $mediaLibrary->deleteItem($workspace, $id, $localPath);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã xóa hình ảnh khỏi kho dự án.',
+                'data' => $library,
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 404);
         }
     }
 

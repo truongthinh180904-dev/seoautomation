@@ -690,10 +690,13 @@ class BrandKnowledgeService
             $data['product_catalog'] = $cleanedCatalog;
         }
 
-        // Chuẩn hóa Business Profile (3.1 & 3.2)
+        // Chuẩn hóa Business Profile (3.1 & 3.2) — luôn bảo toàn kho ảnh brand_media_library nếu form không gửi lên
         $existingBp = $existing ? $existing->business_profile : [];
         $incomingBp = isset($data['business_profile']) && is_array($data['business_profile']) ? $data['business_profile'] : [];
         $mergedBp = array_merge($existingBp, $incomingBp);
+        if (! array_key_exists('brand_media_library', $incomingBp) && isset($existingBp['brand_media_library'])) {
+            $mergedBp['brand_media_library'] = $existingBp['brand_media_library'];
+        }
 
         $brandName = $data['brand_name'] ?? $existing?->brand_name ?? '';
         $mergedBp['brand_name'] = $mergedBp['brand_name'] ?? $brandName;

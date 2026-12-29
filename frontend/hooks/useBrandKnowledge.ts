@@ -9,6 +9,20 @@ export interface ProductCatalogItem {
   unit?: string | null;
 }
 
+export interface BrandMediaItem {
+  local_path: string;
+  public_url: string;
+  source_url?: string | null;
+  gallery_page_url?: string | null;
+  alt: string;
+  caption?: string | null;
+  mime_type?: string | null;
+  size_bytes?: number | null;
+  width?: number | null;
+  height?: number | null;
+  uploaded_at?: string | null;
+}
+
 export interface BusinessProfileInfo {
   company_name?: string;
   brand_name?: string;
@@ -29,6 +43,7 @@ export interface BusinessProfileInfo {
   contact_info?: string;
   address?: string;
   pricing_info?: string;
+  brand_media_library?: BrandMediaItem[];
 }
 
 export interface VerifiedClaimItem {
@@ -343,4 +358,85 @@ export function useExtractStyleBlueprint() {
       }
     },
   });
+}
+
+export function useBrandMediaLibrary(brandKnowledgeId?: number) {
+  return useQuery({
+    queryKey: ['brand-media-library', brandKnowledgeId],
+    queryFn: async (): Promise<BrandMediaItem[]> => {
+      if (!brandKnowledgeId) return [];
+      const response = await apiClient.get<{ success: boolean; data: BrandMediaItem[] }>(
+        `/brand-knowledge/${brandKnowledgeId}/media`
+      );
+      return response.data.data;
+    },
+    enabled: Boolean(brandKnowledgeId),
+  });
+}
+
+export function useBrandMediaActions(brandKnowledgeId?: number) {
+  const queryClient = useQueryClient();
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['brand-media-library', brandKnowledgeId] });
+    queryClient.invalidateQueries({ queryKey: ['brand-knowledge'] });
+  };
+
+  return {
+    upload: useMutation({
+      mutationFn: async (params: {
+        id: number;
+        files: File[];
+        alt?: string;
+        caption?: string;
+      }): Promise<{ uploaded: BrandMediaItem[]; library: BrandMediaItem[] }> => {
+        const formData = new FormData();
+        params.files.forEach((file) => formData.append('images[]', file));
+        if (params.alt?.trim()) formData.append('alt', params.alt.trim());
+        if (params.caption?.trim()) formData.append('caption', params.caption.trim());
+
+        const response = await apiClient.post<{
+          success: boolean;
+          data: { uploaded: BrandMediaItem[]; library: BrandMediaItem[] };
+        }>(`/brand-knowledge/${params.id}/media`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        return response.data.data;
+      },
+      onSuccess: invalidate,
+    }),
+
+    updateItem: useMutation({
+      mutationFn: async (params: {
+        id: number;
+        local_path: string;
+        alt: string;
+        caption: string;
+      }): Promise<BrandMediaItem[]> => {
+        const response = await apiClient.patch<{ success: boolean; data: BrandMediaItem[] }>(
+          `/brand-knowledge/${params.id}/media`,
+          {
+            local_path: params.local_path,
+            alt: params.alt,
+            caption: params.caption,
+          }
+        );
+        return response.data.data;
+      },
+      onSuccess: invalidate,
+    }),
+
+    removeItem: useMutation({
+      mutationFn: async (params: { id: number; local_path: string }): Promise<BrandMediaItem[]> => {
+        const response = await apiClient.delete<{ success: boolean; data: BrandMediaItem[] }>(
+          `/brand-knowledge/${params.id}/media`,
+          {
+            params: { local_path: params.local_path },
+          }
+        );
+        return response.data.data;
+      },
+      onSuccess: invalidate,
+    }),
+  };
 }

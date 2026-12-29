@@ -283,6 +283,10 @@ Route::prefix('v1')->group(function () {
             Route::put('brand-knowledge/{id}', [BrandKnowledgeController::class, 'update']);
             Route::delete('brand-knowledge/{id}', [BrandKnowledgeController::class, 'destroy']);
             Route::post('brand-knowledge/{id}/set-default', [BrandKnowledgeController::class, 'setDefault']);
+            Route::get('brand-knowledge/{id}/media', [BrandKnowledgeController::class, 'listMedia']);
+            Route::post('brand-knowledge/{id}/media', [BrandKnowledgeController::class, 'uploadMedia']);
+            Route::patch('brand-knowledge/{id}/media', [BrandKnowledgeController::class, 'updateMedia']);
+            Route::delete('brand-knowledge/{id}/media', [BrandKnowledgeController::class, 'deleteMedia']);
 
             // Editor media upload (chèn/thay ảnh trong trình soạn thảo)
             Route::post('editor/images', [EditorMediaController::class, 'store']);
