@@ -81,6 +81,17 @@ class UploadToWordPressMediaJob implements ShouldBeUnique, ShouldQueue
 
             $asset = $mediaService->upload($asset, $site);
 
+            // Thay thế URL local (/storage/...) và source_url trong nội dung bài viết sang wordpress_media_url vừa upload
+            // Giữ nguyên trạng thái duyệt khi chỉ đổi src ảnh (không thay đổi văn bản đã duyệt)
+            if ($asset->article_id && filled($asset->wordpress_media_url)) {
+                app(\App\Services\Article\ArticleMutationService::class)->replaceAssetUrlsWithTarget(
+                    (int) $asset->article_id,
+                    $asset,
+                    (string) $asset->wordpress_media_url,
+                    preserveApprovalForMediaSwap: true
+                );
+            }
+
             if ($asset->article_id && ($asset->metadata['role'] ?? null) === 'featured') {
                 $article = $asset->article;
                 if ($article) {

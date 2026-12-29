@@ -5,6 +5,7 @@ namespace App\Services\Media;
 use App\Services\AI\WorkspaceAIConfigService;
 use App\Services\Article\ArticleMutationService;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class StockImageSearchService
 {
@@ -62,7 +63,16 @@ class StockImageSearchService
             $images = array_merge($images, $this->searchWikimediaCommons($query, $limit - count($images)));
         }
 
-        return array_slice($this->uniqueByUrl($images), 0, $limit);
+        $final = array_slice($this->uniqueByUrl($images), 0, $limit);
+
+        Log::info('[StockImageSearch] Completed', [
+            'query' => $query,
+            'limit' => $limit,
+            'returned_count' => count($final),
+            'providers' => array_values(array_unique(array_column($final, 'provider'))),
+        ]);
+
+        return $final;
     }
 
     /**

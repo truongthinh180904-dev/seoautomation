@@ -780,4 +780,143 @@ class ArticleQualityAndMediaHardeningTest extends TestCase
         $onTopicCtaCheck = collect($onTopicGate['checks'])->firstWhere('key', 'cta_topic_aligned');
         $this->assertTrue($onTopicCtaCheck['passed']);
     }
+
+    // =========================================================================
+    // 7. Đăng WordPress (mock): ảnh WebP local được upload lên WP và đổi toàn bộ
+    //    URL /storage/... trong content & featured_media sang URL của WordPress
+    // =========================================================================
+
+    public function test_wordpress_publish_uploads_webp_images_and_replaces_local_storage_urls_with_wp_urls(): void
+    {
+        Storage::fake('public');
+
+        $localRelPath = 'media/1/4-test-dental.webp';
+        Storage::disk('public')->put($localRelPath, 'RIFFxxxxWEBPVP8 ');
+
+        $site = \App\Models\WordPressSite::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'name' => 'Demo WP Site',
+            'url' => 'https://wp.example.com',
+            'api_url' => 'https://wp.example.com/wp-json',
+            'username' => 'wp_admin',
+            'app_password' => 'app_secret_pass',
+            'is_active' => true,
+        ]);
+
+        $kw = $this->makeKeyword('chăm sóc răng miệng sau khi nhổ răng wp');
+        $article = Article::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'website_id' => $this->website->id,
+            'wordpress_site_id' => $site->id,
+            'keyword_id' => $kw->id,
+            'user_id' => $this->user->id,
+            'title' => 'Hướng dẫn chăm sóc sau nhổ răng',
+            'slug' => 'huong-dan-cham-soc-sau-nho-rang-wp',
+            'focus_keyword' => 'chăm sóc sau nhổ răng',
+            'seo_title' => 'Hướng dẫn chăm sóc sau nhổ răng an toàn chuẩn y khoa',
+            'seo_description' => 'Hướng dẫn chi tiết chăm sóc răng miệng sau khi nhổ răng an toàn, giúp cầm máu ổn định và lành thương đúng tiến độ.',
+            'status' => ArticleStatus::APPROVED,
+            'featured_image_url' => '/storage/'.$localRelPath,
+            'content' => '<h2>Chăm sóc ban đầu</h2>'
+                .'<figure class="wp-block-image size-large" data-media-asset-id="1">'
+                .'<img src="/storage/'.$localRelPath.'" alt="Phòng khám nha khoa" loading="lazy" />'
+                .'<figcaption>Ảnh minh họa — Benyamin Bohlouli (Unsplash)</figcaption>'
+                .'</figure>'
+                .'<p>Giữ nguyên miếng gạc vô trùng và theo dõi theo chỉ định bác sĩ.</p>',
+        ]);
+        $article->forceFill([
+            'reviewed_by' => $this->user->id,
+            'approved_at' => now(),
+        ])->save();
+
+        $asset = MediaAsset::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'article_id' => $article->id,
+            'source_type' => 'external_url',
+            'source_url' => 'https://images.unsplash.com/photo-demo?fit=max&fm=jpg',
+            'local_path' => $localRelPath,
+            'alt_text' => 'Phòng khám nha khoa',
+            'caption' => 'Ảnh minh họa — Benyamin Bohlouli (Unsplash)',
+            'status' => 'downloaded',
+            'metadata' => ['role' => 'inline', 'mime_type' => 'image/webp'],
+        ]);
+
+        $wpMediaUrl = 'https://wp.example.com/wp-content/uploads/2026/12/4-test-dental.webp';
+        $capturedPostPayload = null;
+
+        Http::fake([
+            'https://wp.example.com/wp-json/wp/v2/media' => Http::response([
+                'id' => 901,
+                'source_url' => $wpMediaUrl,
+            ], 201),
+            'https://wp.example.com/wp-json/wp/v2/media/901' => Http::response([
+                'id' => 901,
+                'source_url' => $wpMediaUrl,
+            ], 200),
+            'https://wp.example.com/wp-json/wp/v2/users/me*' => Http::response([
+                'id' => 1,
+                'name' => 'wp_admin',
+            ], 200),
+            'https://wp.example.com/wp-json/wp/v2/posts*' => function (\Illuminate\Http\Client\Request $request) use (&$capturedPostPayload) {
+                if ($request->method() === 'POST') {
+                    $capturedPostPayload = $request->data();
+
+                    return Http::response([
+                        'id' => 555,
+                        'link' => 'https://wp.example.com/huong-dan-cham-soc-sau-nho-rang-wp/',
+                    ], 201);
+                }
+
+                return Http::response([], 200);
+            },
+        ]);
+
+        // Bước 1: Upload ảnh WebP local lên WordPress media library
+        \Illuminate\Support\Facades\Queue::fake([\App\Jobs\Publishing\PublishToWordPressJob::class]);
+        (new \App\Jobs\Media\UploadToWordPressMediaJob($asset->id, $site->id))->handle(
+            app(\App\Services\WordPress\WordPressMediaService::class),
+            app(\App\Services\Article\ArticlePipelineService::class)
+        );
+
+        $asset->refresh();
+        $article->refresh();
+        $this->assertSame('uploaded', $asset->status->value);
+        $this->assertSame(901, $asset->wordpress_media_id);
+        $this->assertSame($wpMediaUrl, $asset->wordpress_media_url);
+        $this->assertStringContainsString($wpMediaUrl, (string) $article->content);
+        $this->assertStringNotContainsString('/storage/media/', (string) $article->content);
+        $this->assertSame($wpMediaUrl, $article->featured_image_url);
+        // Trạng thái APPROVED phải được giữ nguyên sau khi đổi src ảnh sang URL WordPress (không bị tụt về REVIEW)
+        $this->assertSame(ArticleStatus::APPROVED, $article->status);
+        $this->assertNotNull($article->approved_at);
+
+        // Bước 2: Giả lập trường hợp content vẫn còn biến thể http://localhost:8000/storage/... trước khi đẩy WP
+        $article->forceFill([
+            'content' => '<h2>Chăm sóc ban đầu</h2>'
+                .'<figure class="wp-block-image"><img src="http://localhost:8000/storage/'.$localRelPath.'" alt="Phòng khám nha khoa" /></figure>'
+                .'<p>Nội dung hướng dẫn chăm sóc răng miệng sau khi nhổ răng an toàn.</p>',
+            'status' => ArticleStatus::APPROVED,
+            'reviewed_by' => $this->user->id,
+            'approved_at' => now()->addSecond(),
+        ])->save();
+
+        $preflightMock = \Mockery::mock(\App\Services\WordPress\WordPressPreflightCheckService::class);
+        $preflightMock->shouldReceive('runAll')->once()->andReturn(['passed' => true, 'checks' => []]);
+
+        (new \App\Jobs\Publishing\PublishToWordPressJob($article->id, $site->id))->handle(
+            app(\App\Services\WordPress\WordPressPublishService::class),
+            $preflightMock,
+            app(\App\Services\Article\ArticlePipelineService::class)
+        );
+
+        $this->assertNotNull($capturedPostPayload, 'Phải gửi POST tạo bài lên WordPress');
+        $this->assertSame(901, $capturedPostPayload['featured_media'] ?? null);
+        $sentHtml = (string) ($capturedPostPayload['content'] ?? '');
+        $this->assertSame(1, substr_count($sentHtml, $wpMediaUrl), 'Ảnh WordPress xuất hiện đúng 1 lần, không lặp');
+        $this->assertStringNotContainsString('/storage/media/', $sentHtml);
+        $this->assertStringNotContainsString('localhost:8000', $sentHtml);
+    }
 }

@@ -124,7 +124,19 @@ class PublishToWordPressJob implements ShouldBeUnique, ShouldQueue
                 ->where('article_id', $article->id)
                 ->whereIn('metadata->role', ['featured', 'inline'])
                 ->get();
-            $featuredAsset = $mediaAssets->first(fn (MediaAsset $asset) => ($asset->metadata['role'] ?? null) === 'featured');
+            $featuredAsset = $mediaAssets->first(fn (MediaAsset $asset) => ($asset->metadata['role'] ?? null) === 'featured')
+                ?? $mediaAssets->first(function (MediaAsset $asset) use ($article): bool {
+                    if (! $article->featured_image_url) {
+                        return false;
+                    }
+
+                    return in_array(
+                        $article->featured_image_url,
+                        \App\Services\Article\ArticleMutationService::collectAssetUrlVariants($asset),
+                        true
+                    ) || $asset->wordpress_media_url === $article->featured_image_url;
+                })
+                ?? $mediaAssets->first(fn (MediaAsset $asset) => filled($asset->wordpress_media_id));
 
             $pendingAssets = $mediaAssets->filter(fn (MediaAsset $asset) => $asset->status->value === 'pending');
             if ($pendingAssets->isNotEmpty()) {
@@ -263,11 +275,35 @@ class PublishToWordPressJob implements ShouldBeUnique, ShouldQueue
     private function contentWithInlineImages(Article $article): string
     {
         $content = (string) $article->content;
-        $inlineAssets = MediaAsset::query()
+
+        // 1. Thay mọi URL ảnh local (/storage/..., localhost:8000/storage/...) & source_url sang wordpress_media_url đã upload
+        $uploadedAssets = MediaAsset::query()
             ->where('article_id', $article->id)
-            ->where('metadata->role', 'inline')
             ->whereNotNull('wordpress_media_url')
+            ->orderBy('id')
             ->get();
+
+        foreach ($uploadedAssets as $uploadedAsset) {
+            $wpUrl = trim((string) $uploadedAsset->wordpress_media_url);
+            if ($wpUrl === '') {
+                continue;
+            }
+            foreach (\App\Services\Article\ArticleMutationService::collectAssetUrlVariants($uploadedAsset) as $oldUrl) {
+                if ($oldUrl === $wpUrl) {
+                    continue;
+                }
+                $escapedOld = e($oldUrl);
+                if (str_contains($content, $escapedOld) || str_contains($content, $oldUrl)) {
+                    $content = str_replace([$escapedOld, $oldUrl], e($wpUrl), $content);
+                }
+            }
+        }
+
+        // Loại bỏ mọi thẻ <figure> trùng lặp URL nếu có trước khi đẩy lên WordPress
+        $content = \App\Services\Article\ArticleMutationService::deduplicateImagesInHtml($content);
+
+        // 2. Chỉ chèn thêm các ảnh inline đã upload lên WordPress nếu chưa xuất hiện trong nội dung
+        $inlineAssets = $uploadedAssets->filter(fn (MediaAsset $a) => ($a->metadata['role'] ?? null) === 'inline')->values();
 
         $totalInline = $inlineAssets->count();
         preg_match_all('/<\/h2>/i', $content, $h2Matches);
@@ -275,13 +311,16 @@ class PublishToWordPressJob implements ShouldBeUnique, ShouldQueue
         $usableH2 = ($totalH2 > $totalInline && $totalH2 > 3) ? ($totalH2 - 1) : max(1, $totalH2);
 
         foreach ($inlineAssets as $index => $asset) {
-            if (str_contains($content, (string) $asset->wordpress_media_url)) {
+            $wpUrl = (string) $asset->wordpress_media_url;
+            if (str_contains($content, $wpUrl) || str_contains($content, e($wpUrl))) {
                 continue;
             }
 
-            $alt = e($asset->alt_text ?: $article->focus_keyword ?: $article->title);
-            $caption = e($asset->caption ?: $asset->alt_text ?: '');
-            $figure = '<figure class="wp-block-image"><img src="'.e($asset->wordpress_media_url).'" alt="'.$alt.'" />';
+            $cleanAlt = \App\Services\Article\ArticleMutationService::sanitizeMediaText((string) ($asset->alt_text ?? ''));
+            $alt = e($cleanAlt !== '' ? $cleanAlt : ($article->focus_keyword ?: $article->title));
+            $cleanCaption = \App\Services\Article\ArticleMutationService::sanitizeMediaText((string) ($asset->caption ?? ''));
+            $caption = e($cleanCaption);
+            $figure = '<figure class="wp-block-image"><img src="'.e($wpUrl).'" alt="'.$alt.'" />';
 
             if ($caption !== '') {
                 $figure .= '<figcaption>'.$caption.'</figcaption>';

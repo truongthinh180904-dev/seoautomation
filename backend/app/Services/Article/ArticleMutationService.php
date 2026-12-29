@@ -210,6 +210,105 @@ class ArticleMutationService
     }
 
     /**
+     * Thay thế mọi biến thể URL local (/storage/..., APP_URL/storage/...) và source_url của một MediaAsset
+     * trong articles.content & featured_image_url sang URL đích (ví dụ wordpress_media_url sau khi upload lên WP).
+     */
+    public function replaceAssetUrlsWithTarget(
+        int $articleId,
+        MediaAsset $asset,
+        string $targetUrl,
+        bool $preserveApprovalForMediaSwap = false
+    ): ?Article {
+        $targetUrl = trim($targetUrl);
+        if ($targetUrl === '') {
+            return Article::find($articleId);
+        }
+
+        $variants = self::collectAssetUrlVariants($asset);
+        $variants = array_values(array_filter($variants, static fn (string $v) => $v !== '' && $v !== $targetUrl));
+        if (empty($variants)) {
+            return Article::find($articleId);
+        }
+
+        return $this->mutate($articleId, function (Article $locked) use ($variants, $targetUrl, $preserveApprovalForMediaSwap) {
+            $updates = [];
+            $content = (string) $locked->content;
+            $newContent = $content;
+
+            foreach ($variants as $old) {
+                $escapedOld = e($old);
+                if (str_contains($newContent, $escapedOld) || str_contains($newContent, $old)) {
+                    $newContent = str_replace([$escapedOld, $old], e($targetUrl), $newContent);
+                }
+            }
+
+            if ($newContent !== $content) {
+                $updates['content'] = self::deduplicateImagesInHtml($newContent);
+            }
+
+            if ($locked->featured_image_url && in_array($locked->featured_image_url, $variants, true)) {
+                $updates['featured_image_url'] = $targetUrl;
+            }
+
+            if (! empty($updates)) {
+                $canPreserveApproval = $preserveApprovalForMediaSwap
+                    && (filled($locked->approved_at) || filled($locked->medical_approved_at))
+                    && (! isset($updates['content']) || strip_tags((string) $updates['content']) === strip_tags($content));
+
+                $locked->forceFill($updates);
+                if ($canPreserveApproval) {
+                    $locked->approved_content_hash = $locked->computeContentApprovalHash();
+                    $locked->saveQuietly();
+                } else {
+                    $locked->save();
+                }
+            }
+
+            return $locked->fresh();
+        });
+    }
+
+    /**
+     * Liệt kê mọi biến thể URL mà một MediaAsset có thể xuất hiện trong nội dung HTML.
+     *
+     * @return array<int, string>
+     */
+    public static function collectAssetUrlVariants(MediaAsset $asset): array
+    {
+        $variants = [];
+
+        if (! empty($asset->source_url)) {
+            $variants[] = trim((string) $asset->source_url);
+        }
+
+        if (! empty($asset->local_path)) {
+            $local = ltrim((string) $asset->local_path, '/');
+            $relStorage = str_starts_with($local, 'storage/') ? '/'.$local : '/storage/'.$local;
+            $variants[] = $local;
+            $variants[] = $relStorage;
+
+            $appUrl = rtrim((string) config('app.url', ''), '/');
+            if ($appUrl !== '') {
+                $variants[] = $appUrl.$relStorage;
+            }
+            $variants[] = 'http://localhost:8000'.$relStorage;
+            $variants[] = 'http://127.0.0.1:8000'.$relStorage;
+            $variants[] = 'http://localhost:3000'.$relStorage;
+        }
+
+        $publicUrl = trim((string) data_get($asset->metadata, 'public_url', ''));
+        if ($publicUrl !== '') {
+            $variants[] = $publicUrl;
+        }
+
+        $unique = array_values(array_unique(array_filter($variants)));
+        // Sắp xếp dài nhất trước để thay URL đầy đủ (http://localhost:8000/storage/...) trước đường dẫn ngắn (/storage/...)
+        usort($unique, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+
+        return $unique;
+    }
+
+    /**
      * Loại bỏ các thẻ <figure> chứa cùng một URL ảnh bị chèn lặp lại trong HTML.
      */
     public static function deduplicateImagesInHtml(string $html): string

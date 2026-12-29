@@ -147,8 +147,35 @@ export function markdownToHtml(markdown: string): string {
   return out.join('\n');
 }
 
+function getBackendOrigin(): string {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+  return apiUrl.replace(/\/api\/v\d+\/?$/i, '').replace(/\/+$/, '');
+}
+
+/**
+ * Resolve relative Laravel public storage URLs ("/storage/...") against the backend origin
+ * so images load reliably on both Next.js (:3000) and reverse-proxied deployments.
+ */
+export function resolveStorageUrl(url: string | null | undefined): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/storage/')) {
+    return `${getBackendOrigin()}${trimmed}`;
+  }
+  return trimmed;
+}
+
+export function resolveBackendStorageUrls(html: string): string {
+  if (!html || !html.includes('/storage/')) return html;
+  const origin = getBackendOrigin();
+  return html.replace(
+    /(\bsrc\s*=\s*)(["'])(\/storage\/[^"']+)\2/gi,
+    (_match, attr, quote, path) => `${attr}${quote}${origin}${path}${quote}`
+  );
+}
+
 export function ensureRenderableHtml(raw: string): string {
   if (!raw) return '';
   const html = looksLikeMarkdown(raw) ? markdownToHtml(raw) : raw;
-  return sanitizeHtml(html);
+  return resolveBackendStorageUrls(sanitizeHtml(html));
 }
