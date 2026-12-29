@@ -875,6 +875,15 @@ class ConversationController extends Controller
             $brandKnowledge = $this->orchestrator->loadBrandKnowledge($website ?: $workspace->id, $workspace->id);
         }
 
+        // Luôn bảo đảm $website được resolve từ BrandKnowledge hoặc Website mới nhất của workspace
+        // để pipeline Outline/Writing luôn nạp đủ Brand Knowledge & verified_claims
+        if (! $website && $brandKnowledge?->website_id) {
+            $website = Website::where('workspace_id', $workspace->id)->find($brandKnowledge->website_id);
+        }
+        if (! $website) {
+            $website = Website::where('workspace_id', $workspace->id)->latest('id')->first();
+        }
+
         $creditCost = (int) config('ai_costs.credits.standard_article', 20);
 
         // Idempotency: nếu cùng từ khóa đã có bài đang chạy trong vòng 15 phút gần đây -> tái sử dụng, không tạo 2 bài hay trừ tiền 2 lần

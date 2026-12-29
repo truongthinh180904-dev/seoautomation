@@ -1256,4 +1256,117 @@ class ArticleQualityAndMediaHardeningTest extends TestCase
         $delRes->assertOk()->assertJsonCount(0, 'data');
         Storage::disk('public')->assertMissing($uploadedItem['local_path']);
     }
+
+    // =========================================================================
+    // 9. Article #24 Regression Guards:
+    //    - Lọc sạch dữ kiện lạc đề từ trang .gov.vn/VCCI (không liên quan dịch vụ bảo vệ)
+    //    - Giữ dữ kiện đúng chủ đề & luôn nạp brand_verified claims từ Brand KB
+    //    - OutlineAgent tự gỡ "Top công ty hàng đầu" khi từ khóa không phải Top
+    //    - BrandKnowledgeService lưu tenant_id từ workspace & GenerateOutlineJob tự suy website_id
+    // =========================================================================
+
+    public function test_article_fact_verification_filters_offtopic_gov_snippets_and_keeps_security_and_brand_facts(): void
+    {
+        $this->brand->update([
+            'brand_name' => 'Công Ty TNHH Tập Đoàn An Ninh An Thiên Long',
+            'industry_key' => 'other',
+            'eeat_credentials' => [
+                'verified_claims' => [
+                    [
+                        'claim' => 'Giá tham khảo bảo vệ chung cư 1 vị trí trực 24/7 là 16.500.000 đồng/tháng (chưa VAT).',
+                        'evidence' => 'Bảng giá tham khảo 12/2026 do doanh nghiệp cung cấp',
+                        'verified_by' => 'Hồ Thịnh',
+                    ],
+                ],
+            ],
+        ]);
+
+        $kw = $this->makeKeyword('dịch vụ bảo vệ uy tín tại thành phố Hồ Chí Minh');
+        $article = Article::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'website_id' => null, // Cố tình để null giống lỗi Article #24
+            'brand_knowledge_id' => $this->brand->id,
+            'keyword_id' => $kw->id,
+            'user_id' => $this->user->id,
+            'title' => 'Dịch vụ bảo vệ uy tín tại thành phố Hồ Chí Minh',
+            'slug' => 'dich-vu-bao-ve-uy-tin-tphcm-test',
+            'focus_keyword' => 'dịch vụ bảo vệ uy tín tại thành phố Hồ Chí Minh',
+            'status' => ArticleStatus::DRAFT,
+        ]);
+
+        Http::fake([
+            'https://vcci-hcm.org.vn/chu-de*' => Http::response(
+                '<html><head><title>VCCI Tin tức</title></head><body>'
+                .'<p>Thủ tướng Cộng hòa Séc thăm chính thức Việt Nam ngày 20 tháng 4 năm 2023 và dự diễn đàn 120 doanh nghiệp.</p>'
+                .'<p>Triển lãm Asia Fashion Show 2026 tại TP.HCM thu hút hơn 500 doanh nghiệp dệt may tham gia trong 3 ngày.</p>'
+                .'</body></html>',
+                200,
+                ['Content-Type' => 'text/html; charset=UTF-8']
+            ),
+            'https://dichvucong.gov.vn/bao-ve-antt' => Http::response(
+                '<html><head><title>Điều kiện kinh doanh dịch vụ bảo vệ</title></head><body>'
+                .'<p>Nhân viên dịch vụ bảo vệ phải trực ca 12 giờ theo đúng quy trình bàn giao và đủ điều kiện an ninh trật tự theo Nghị định 96/2016/NĐ-CP.</p>'
+                .'</body></html>',
+                200,
+                ['Content-Type' => 'text/html; charset=UTF-8']
+            ),
+        ]);
+
+        $result = app(\App\Services\Quality\ArticleFactVerificationService::class)->collectAndVerifyForArticle(
+            article: $article,
+            brand: $this->brand,
+            explicitSources: [
+                ['url' => 'https://vcci-hcm.org.vn/chu-de', 'title' => 'VCCI Tin tức', 'origin' => 'gemini_discovery'],
+                ['url' => 'https://dichvucong.gov.vn/bao-ve-antt', 'title' => 'Điều kiện kinh doanh dịch vụ bảo vệ', 'origin' => 'serp'],
+            ],
+            useGeminiDiscovery: false
+        );
+
+        $facts = \App\Models\ArticleFact::where('article_id', $article->id)->get();
+        $claimsText = $facts->pluck('claim_text')->implode(' | ');
+
+        // Dữ kiện lạc đề từ VCCI phải bị loại hoàn toàn
+        $this->assertStringNotContainsString('Cộng hòa Séc', $claimsText);
+        $this->assertStringNotContainsString('Asia Fashion Show', $claimsText);
+
+        // Dữ kiện đúng chủ đề bảo vệ + dữ kiện đã xác minh từ Brand KB phải được giữ lại
+        $this->assertStringContainsString('Nghị định 96/2016/NĐ-CP', $claimsText);
+        $this->assertStringContainsString('16.500.000', $claimsText);
+        $this->assertGreaterThanOrEqual(2, $result['verified_count']);
+    }
+
+    public function test_outline_agent_strips_hallucinated_top_listicle_from_h1_for_non_top_keyword(): void
+    {
+        $agent = app(\App\Agents\OutlineAgent::class);
+        $method = new \ReflectionMethod($agent, 'normalizeOutline');
+        $method->setAccessible(true);
+
+        $normalized = $method->invoke(
+            $agent,
+            [
+                'h1' => 'Dịch vụ bảo vệ uy tín tại thành phố Hồ Chí Minh: Tiêu chí và Top công ty hàng đầu',
+                'sections' => [
+                    ['heading' => 'Tiêu chí chọn công ty bảo vệ', 'tag' => 'h2'],
+                ],
+            ],
+            'dịch vụ bảo vệ uy tín tại thành phố Hồ Chí Minh',
+            []
+        );
+
+        $this->assertIsArray($normalized);
+        $this->assertStringNotContainsString('Top', (string) $normalized['h1']);
+        $this->assertStringContainsString('Dịch vụ bảo vệ uy tín tại thành phố Hồ Chí Minh', (string) $normalized['h1']);
+    }
+
+    public function test_writing_agent_detects_explicit_ai_refusal_instead_of_word_count_fallback(): void
+    {
+        $agent = app(\App\Agents\WritingAgent::class);
+        $method = new \ReflectionMethod($agent, 'isAiRefusalResponse');
+        $method->setAccessible(true);
+
+        $this->assertTrue($method->invoke($agent, "I can't write this article as requested. Here's why:\nThe fact sheet provided contains almost no usable data."));
+        $this->assertTrue($method->invoke($agent, 'Tôi không thể viết bài viết này vì thiếu dữ kiện xác minh.'));
+        $this->assertFalse($method->invoke($agent, '{"title":"Dịch vụ bảo vệ uy tín","content":"<h2>Tổng quan</h2><p>Nội dung chuẩn.</p>"}'));
+    }
 }

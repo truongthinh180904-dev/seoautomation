@@ -93,18 +93,34 @@ class GenerateOutlineJob implements ShouldBeUnique, ShouldQueue
                 ?? data_get($article->outline, 'content_brief')
                 ?? []);
 
-            $brandKnowledgeId = isset($brief['brand_knowledge_id']) ? (int) $brief['brand_knowledge_id'] : null;
-            $website = $article->website ?: Website::find($article->website_id);
-
+            $brandKnowledgeId = $article->brand_knowledge_id
+                ?: (isset($brief['brand_knowledge_id']) ? (int) $brief['brand_knowledge_id'] : null);
             $brandKnowledgeService = app(BrandKnowledgeService::class);
             $strategyService = app(ContentStrategyService::class);
 
-            $brandModel = ($website && $article->workspace)
-                ? $brandKnowledgeService->getForWebsite($article->workspace, $website->id, $brandKnowledgeId)
-                : null;
+            $brandModel = null;
+            if ($brandKnowledgeId) {
+                $brandModel = \App\Models\BrandKnowledgeBase::withoutGlobalScopes()
+                    ->where('id', $brandKnowledgeId)
+                    ->where('workspace_id', $article->workspace_id)
+                    ->first();
+            }
+
+            $website = $article->website
+                ?: ($article->website_id ? Website::find($article->website_id) : null)
+                ?: ($brandModel?->website_id ? Website::find($brandModel->website_id) : null)
+                ?: ($article->workspace_id ? Website::where('workspace_id', $article->workspace_id)->latest('id')->first() : null);
+
+            if ($website && ! $article->website_id) {
+                $article->forceFill(['website_id' => $website->id])->save();
+            }
+
+            if (! $brandModel && $website && $article->workspace) {
+                $brandModel = $brandKnowledgeService->getForWebsite($article->workspace, $website->id, $brandKnowledgeId);
+            }
 
             $brandContext = $website
-                ? $brandKnowledgeService->buildPromptContext($website, $brandKnowledgeId, $keyword->keyword)
+                ? $brandKnowledgeService->buildPromptContext($website, $brandModel?->id ?? $brandKnowledgeId, $keyword->keyword)
                 : '';
 
             // Thu thập & kiểm chứng article_facts từ Top 10 SERP + tối đa 10 nguồn độc lập Gemini (ngoài testing offline)

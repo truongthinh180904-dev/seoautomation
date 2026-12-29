@@ -232,8 +232,9 @@ class ArticleFactVerificationService
             $pageText = $fetch['text'];
             $pageTitle = trim((string) ($src['title'] ?? '')) ?: ($fetch['title'] ?: (string) parse_url($url, PHP_URL_HOST));
 
-            // Trích xuất câu dữ kiện nguyên văn từ chính nội dung trang đã tải (không dùng tóm tắt)
-            $candidates = $this->extractCandidateFactsFromPageText($pageText, self::MAX_FACTS_PER_SOURCE);
+            // Trích xuất câu dữ kiện nguyên văn từ chính nội dung trang đã tải (lọc đúng chủ đề bài viết để loại tin lạc đề)
+            $topicKeyword = (string) ($article->focus_keyword ?: $article->keyword?->keyword ?: $article->title);
+            $candidates = $this->extractCandidateFactsFromPageText($pageText, self::MAX_FACTS_PER_SOURCE, $topicKeyword);
 
             foreach ($candidates as $cand) {
                 $fact = $this->verifyAndStoreFact(
@@ -908,14 +909,15 @@ class ArticleFactVerificationService
     }
 
     /**
-     * Trích các câu có số liệu/khẳng định định lượng từ văn bản trang web đã tải.
+     * Trích các câu có số liệu/khẳng định định lượng từ văn bản trang web đã tải (lọc đúng chủ đề nếu có từ khóa).
      *
      * @return array<int, array{claim_text: string, quote_text: string}>
      */
-    protected function extractCandidateFactsFromPageText(string $pageText, int $maxFacts = 4): array
+    protected function extractCandidateFactsFromPageText(string $pageText, int $maxFacts = 4, string $topicKeyword = ''): array
     {
         $sentences = preg_split('/(?<=[\.\!\?])\s+|\n+/u', $pageText) ?: [];
         $candidates = [];
+        $topicTokens = $this->extractCoreTopicTokens($topicKeyword);
 
         foreach ($sentences as $sentence) {
             if (count($candidates) >= $maxFacts) {
@@ -947,6 +949,21 @@ class ArticleFactVerificationService
                 continue;
             }
 
+            // Lọc đúng chủ đề bài viết (tránh nạp tin đấu giá, thời trang, diễn đàn ngoại giao... từ trang danh mục .gov/.org)
+            if (! empty($topicTokens)) {
+                $lowerClean = mb_strtolower($clean, 'UTF-8');
+                $matched = false;
+                foreach ($topicTokens as $tok) {
+                    if (str_contains($lowerClean, $tok)) {
+                        $matched = true;
+                        break;
+                    }
+                }
+                if (! $matched) {
+                    continue;
+                }
+            }
+
             $candidates[] = [
                 'claim_text' => $clean,
                 'quote_text' => $clean,
@@ -954,6 +971,34 @@ class ArticleFactVerificationService
         }
 
         return $candidates;
+    }
+
+    /**
+     * Trích từ khóa cốt lõi về chủ đề (loại bỏ từ địa danh & từ chức năng chung) để kiểm tra câu fact có đúng chủ đề không.
+     *
+     * @return array<int, string>
+     */
+    protected function extractCoreTopicTokens(string $topicKeyword): array
+    {
+        $cleaned = preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower(trim($topicKeyword), 'UTF-8'));
+        $words = preg_split('/\s+/u', trim((string) $cleaned), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        $generic = array_merge(self::STOPWORDS, [
+            'dịch', 'vụ', 'công', 'ty', 'đơn', 'vị', 'uy', 'tín', 'tốt', 'nhất', 'chuyên', 'nghiệp',
+            'tại', 'thành', 'phố', 'hồ', 'chí', 'minh', 'tphcm', 'hcm', 'hà', 'nội', 'đà', 'nẵng', 'việt', 'nam',
+            'quận', 'huyện', 'giá', 'bảng', 'bao', 'nhiêu', 'cách', 'hướng', 'dẫn', 'sau', 'trước', 'top', 'review',
+            'chi', 'phí', 'chất', 'lượng', 'hàng', 'đầu', 'năm', 'mới', 'hiện', 'nay',
+        ]);
+
+        $tokens = [];
+        foreach ($words as $w) {
+            if (mb_strlen($w, 'UTF-8') < 2 || is_numeric($w) || in_array($w, $generic, true)) {
+                continue;
+            }
+            $tokens[] = $w;
+        }
+
+        return array_values(array_unique($tokens));
     }
 
     /**

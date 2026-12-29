@@ -111,6 +111,20 @@ class WritingAgent extends BaseAgent
         $parsed = $parser->parse($response->content);
 
         if (! $parsed) {
+            if ($this->isAiRefusalResponse($response->content)) {
+                Log::warning('WritingAgent received explicit AI refusal instead of article JSON', [
+                    'keyword_id' => $context['keyword_id'] ?? null,
+                    'article_id' => $context['article_id'] ?? null,
+                    'model' => $response->model,
+                    'response_preview' => $parser->preview($response->content),
+                ]);
+
+                return AgentResultDTO::failure(
+                    $this->getType(),
+                    'Article validation failed: AI refused to write article due to missing/mismatched context or facts'
+                );
+            }
+
             Log::warning('WritingAgent JSON parse failed, falling back to raw content', [
                 'keyword_id' => $context['keyword_id'] ?? null,
                 'article_id' => $context['article_id'] ?? null,
@@ -215,6 +229,16 @@ class WritingAgent extends BaseAgent
             'content' => $htmlContent,
             'excerpt' => $excerpt,
         ];
+    }
+
+    protected function isAiRefusalResponse(string $rawContent): bool
+    {
+        $head = mb_substr(trim($rawContent), 0, 450, 'UTF-8');
+
+        return (bool) preg_match(
+            '/^\s*(?:I\s+(?:can\'t|cannot|am\s+unable\s+to)\s+write\s+this\s+article|Tôi\s+không\s+thể\s+viết\s+bài|Sorry,\s+I\s+cannot\s+write)/iu',
+            $head
+        );
     }
 
     protected function extractTitle(string $html): ?string

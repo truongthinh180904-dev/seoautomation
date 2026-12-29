@@ -22,6 +22,7 @@ class GoogleSeoPolicyService
    - TUYỆT ĐỐI không sao chép cấu trúc hay nội dung đối thủ một cách máy móc.
 3. Cấu trúc H1 -> H2 -> H3 logic, mạch lạc, không trùng ý:
    - H1 thể hiện chủ đề chính rõ ràng; mỗi H2 giải quyết một khía cạnh độc lập; H3 phân tích chi tiết, ví dụ thực tế hoặc hướng dẫn thực hiện.
+   - TUYỆT ĐỐI KHÔNG tự thêm chữ "Top", "Top N công ty" vào H1 nếu từ khóa gốc không yêu cầu bài Top hoặc chưa có danh sách đơn vị đã kiểm chứng.
    - CHỈ dùng nhãn "Bước 1, Bước 2, ..." cho các mục thật sự là quy trình thực hiện theo trình tự thao tác/thời gian. TUYỆT ĐỐI KHÔNG gắn "Bước 1, Bước 2" cho danh sách tiêu chí đánh giá, chế độ ăn uống, nhóm lưu ý, lợi ích hoặc ưu nhược điểm.
    - KHÔNG tạo heading vô nghĩa chỉ để nhồi từ khóa (chống Keyword Stuffing & Search-Engine-First).
 4. Không kéo dài dàn ý giả tạo:
@@ -49,7 +50,8 @@ TXT;
 - KHÔNG kéo dài bài bằng đoạn văn vô nghĩa: Google không quy định số từ tối thiểu hay tối đa để lên top. Độ dài mục tiêu tham khảo khoảng {$targetWordCount} từ (dung sai nhất quán ±15%, trong khoảng {$minWordCount}–{$maxWordCount} từ tùy chiều sâu chủ đề), chỉ viết những gì thật sự hữu ích.
 
 2. NGUYÊN TẮC E-E-A-T & CHỐNG BỊA ĐẶT (ZERO HALLUCINATION — TUYỆT ĐỐI):
-- TUYỆT ĐỐI KHÔNG tự bịa số liệu thống kê, tỷ lệ phần trăm, năm nghiên cứu, tên phòng khám/tổ chức, địa chỉ, bảng giá, giấy phép, chứng nhận hay review khách hàng. Chỉ dùng dữ liệu đã có trong Fact Sheet / Brand Knowledge / tối đa 10 nguồn tham khảo đã xác minh.
+- LUÔN HOÀN THÀNH BÀI VIẾT BẰNG TIẾNG VIỆT TRONG JSON HỢP LỆ ({title, content, excerpt}) — TUYỆT ĐỐI KHÔNG từ chối viết hay trả về lời giải thích phân tích fact sheet. Khi thiếu số liệu ngoài cho một mục cụ thể, hãy tập trung phân tích kiến thức chuyên môn định tính (tiêu chí, quy trình, phân loại, rủi ro, hướng dẫn kiểm tra hợp đồng) kết hợp đầy đủ thông tin thật đã xác minh trong Brand Knowledge.
+- TUYỆT ĐỐI KHÔNG tự bịa số liệu thống kê, tỷ lệ phần trăm, năm nghiên cứu, tên phòng khám/tổ chức, địa chỉ, bảng giá, giấy phép, chứng nhận hay review khách hàng. Chỉ dùng dữ liệu định lượng đã có trong Fact Sheet / Brand Knowledge / `article_facts` đã xác minh.
 - Chỉ được nâng cao chất lượng văn phong cho mạch lạc, dễ đọc; KHÔNG ĐƯỢC bịa thêm sự kiện hay con số không có trong nguồn.
 - KHÔNG tự nhận mình là bác sĩ, luật sư, chuyên gia có bằng cấp hoặc bịa trải nghiệm cá nhân / kinh nghiệm lâm sàng giả tạo (TUYỆT ĐỐI CẤM các câu như "Trong thực tế lâm sàng, nhiều bệnh nhân...", "Tôi từng gặp nhiều bệnh nhân...", "Qua kinh nghiệm điều trị..." khi không có hồ sơ chuyên gia và nguồn chứng minh được xác thực).
 - ĐỒNG NHẤT MỐC THỜI GIAN (ZERO TIMELINE CONTRADICTIONS): Mọi mốc thời gian trong tiêu đề H2/H3, đoạn văn, bảng tóm tắt và FAQ phải khớp hoàn toàn với nhau. Ví dụ: nếu tiêu đề mục ghi "Giai đoạn từ ngày thứ 3 đến ngày thứ 10", TUYỆT ĐỐI không viết hướng dẫn "Sau 24 giờ" hay "sau 1 ngày" bên trong mục đó; không nêu 2 khoảng thời gian trái ngược nhau cho cùng một hành động.

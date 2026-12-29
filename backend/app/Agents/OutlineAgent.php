@@ -164,7 +164,15 @@ class OutlineAgent extends BaseAgent
             }, $sections));
         }
 
-        $outline['h1'] = $outline['h1'] ?? $outline['title'] ?? $keyword;
+        $h1 = trim((string) ($outline['h1'] ?? $outline['title'] ?? $keyword));
+        // Nếu từ khóa gốc không phải dạng "Top" và không có danh sách verified_listicle_entities -> tuyệt đối không để H1 hứa hẹn "Top công ty/đơn vị"
+        $isTopKeyword = (bool) preg_match('/\btop\s*\d*/iu', $keyword);
+        $verifiedEntities = (array) data_get($strategyAnalysis, 'step_4_content_strategy.verified_listicle_entities', []);
+        if (! $isTopKeyword && empty($verifiedEntities) && preg_match('/\btop\b/iu', $h1)) {
+            $cleanedH1 = trim((string) preg_replace('/\s*(?:và|&|,|:|\-|–)?\s*top\s+\d*\s*[^:|–\-]*$/iu', '', $h1), " \t\n\r\0\x0B:-–,");
+            $h1 = mb_strlen($cleanedH1, 'UTF-8') >= 12 ? $cleanedH1 : ($keyword.': Tiêu chí đánh giá và hướng dẫn lựa chọn');
+        }
+        $outline['h1'] = $h1;
         $outline['faqs'] = is_array($outline['faqs'] ?? null) ? $outline['faqs'] : [];
 
         if (! empty($strategyAnalysis)) {
