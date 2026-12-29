@@ -346,7 +346,7 @@ class BrandKnowledgeService
     /**
      * Xây dựng đoạn prompt nén chứa Brand Knowledge, E-E-A-T & Industry Profile để inject vào AI writing agents.
      */
-    public function buildPromptContext(int|Website $website, ?int $brandKnowledgeId = null): string
+    public function buildPromptContext(int|Website $website, ?int $brandKnowledgeId = null, ?string $topicKeyword = null): string
     {
         $kb = $this->resolveKnowledgeBase($website, $brandKnowledgeId);
         if (! $kb) {
@@ -428,6 +428,7 @@ class BrandKnowledgeService
 
         if (! empty($kb->product_catalog) && is_array($kb->product_catalog)) {
             $products = [];
+            $cleanTopic = trim((string) $topicKeyword);
             foreach ($kb->product_catalog as $prod) {
                 if (is_array($prod) && ! empty($prod['name'])) {
                     $itemStr = $prod['name'];
@@ -440,13 +441,21 @@ class BrandKnowledgeService
                     if (! empty($prod['url'])) {
                         $itemStr .= ' ['.$prod['url'].']';
                     }
-                    $products[] = $itemStr;
                 } elseif (is_string($prod) && trim($prod) !== '') {
-                    $products[] = trim($prod);
+                    $itemStr = trim($prod);
+                } else {
+                    continue;
                 }
+
+                // Nếu có từ khóa chủ đề bài viết: chỉ đưa dịch vụ liên quan cùng chủ đề, tránh AI chèn CTA quảng cáo dịch vụ lạc chủ đề
+                if ($cleanTopic !== '' && ! \App\Services\Article\ContentStrategyService::isTopicallyRelevantInternalLink($cleanTopic, $itemStr)) {
+                    continue;
+                }
+
+                $products[] = $itemStr;
             }
             if (! empty($products)) {
-                $lines[] = '- Products & Services to Reference: '.implode(', ', $products);
+                $lines[] = '- Products & Services to Reference (ONLY when directly relevant to the article topic): '.implode(', ', $products);
             }
         }
 

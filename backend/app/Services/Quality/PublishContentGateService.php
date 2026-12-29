@@ -47,6 +47,9 @@ class PublishContentGateService
             $this->checkMedicalReviewer($article, $website, $brand, $requireSystemApproval),
             $this->checkPostWritingFactCheck($article),
             $this->checkArticleFactsGrounding($article, $brand),
+            $this->checkTimelineConsistency($article),
+            $this->checkNoDuplicateImages($article),
+            $this->checkCtaTopicAlignment($article),
         ];
 
         $blockingErrors = [];
@@ -232,6 +235,13 @@ class PublishContentGateService
                 continue;
             }
 
+            // 2b. Kinh nghiệm lâm sàng / trải nghiệm thực tế điều trị bịa đặt (chưa có verified_claim & tác giả xác minh)
+            if ($category === 'clinical_experience') {
+                $violations[] = 'Kinh nghiệm lâm sàng/trải nghiệm điều trị chưa có bằng chứng & nguồn xác minh: "'.$claimText.'"';
+
+                continue;
+            }
+
             // 3. USP không mặc nhiên là đã xác minh — bắt buộc phải có trong verified_claims có bằng chứng & người xác nhận
             if ($category === 'usp') {
                 $violations[] = 'USP chưa có bằng chứng & người xác nhận trong verified_claims: "'.$claimText.'"';
@@ -395,6 +405,177 @@ class PublishContentGateService
             'passed' => true,
             'status' => 'passed',
             'message' => 'Hậu kiểm tính chính xác sau khi viết đạt yêu cầu',
+        ];
+    }
+
+    /**
+     * Gate 7: Kiểm tra mâu thuẫn mốc thời gian trong cùng bài viết (tiêu đề giai đoạn vs nội dung bên trong, hoặc 2 câu trái ngược cho cùng hành động).
+     */
+    protected function checkTimelineConsistency(Article $article): array
+    {
+        $result = app(TimelineConsistencyService::class)->analyze((string) $article->content);
+        if (! $result['passed']) {
+            return [
+                'key' => 'timeline_consistency_checked',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Phát hiện mốc thời gian mâu thuẫn trong bài viết — '.implode(' | ', $result['conflicts']),
+                'details' => $result['conflicts'],
+            ];
+        }
+
+        return [
+            'key' => 'timeline_consistency_checked',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Các mốc thời gian trong bài viết nhất quán',
+        ];
+    }
+
+    /**
+     * Gate 8: Không cho phép lặp cùng một URL hình ảnh nhiều lần trong bài viết.
+     */
+    protected function checkNoDuplicateImages(Article $article): array
+    {
+        $html = (string) $article->content;
+        if ($html === '' || ! preg_match_all('/<img\b[^>]*\bsrc\s*=\s*(["\'])(.*?)\1/iu', $html, $matches)) {
+            return [
+                'key' => 'no_duplicate_images',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Không phát hiện ảnh bị chèn lặp lại trong bài viết',
+            ];
+        }
+
+        $counts = [];
+        foreach ($matches[2] as $rawSrc) {
+            $norm = trim(html_entity_decode($rawSrc, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if ($norm === '') {
+                continue;
+            }
+            $counts[$norm] = ($counts[$norm] ?? 0) + 1;
+        }
+
+        $duplicates = array_keys(array_filter($counts, static fn (int $c) => $c > 1));
+        if (! empty($duplicates)) {
+            return [
+                'key' => 'no_duplicate_images',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Phát hiện '.count($duplicates).' ảnh bị chèn lặp lại nhiều lần trong nội dung bài viết.',
+                'details' => $duplicates,
+            ];
+        }
+
+        return [
+            'key' => 'no_duplicate_images',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Không phát hiện ảnh bị chèn lặp lại trong bài viết',
+        ];
+    }
+
+    /**
+     * Gate 9: CTA / phần Kết luận phải bám sát đúng chủ đề bài viết, không quảng cáo dịch vụ lạc chủ đề.
+     */
+    protected function checkCtaTopicAlignment(Article $article): array
+    {
+        $html = (string) $article->content;
+        if ($html === '') {
+            return [
+                'key' => 'cta_topic_aligned',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'CTA phù hợp với chủ đề bài viết',
+            ];
+        }
+
+        $topicText = mb_strtolower(trim((string) ($article->focus_keyword.' '.$article->title)), 'UTF-8');
+
+        // Trích phần Kết luận (từ <h2>Kết luận</h2> trở đi) hoặc 2 đoạn <p> cuối cùng
+        $ctaSectionHtml = '';
+        if (preg_match('/<h2[^>]*>[^<]*(?:kết\s+luận|tổng\s+kết|liên\s+hệ|đặt\s+lịch)[^<]*<\/h2>([\s\S]*)$/iu', $html, $m)) {
+            $ctaSectionHtml = $m[1];
+        } elseif (preg_match_all('/<p\b[^>]*>[\s\S]*?<\/p>/iu', $html, $pm) && ! empty($pm[0])) {
+            $ctaSectionHtml = implode(' ', array_slice($pm[0], -2));
+        }
+
+        $ctaText = mb_strtolower(trim(html_entity_decode(strip_tags($ctaSectionHtml), ENT_QUOTES | ENT_HTML5, 'UTF-8')), 'UTF-8');
+        if ($ctaText === '') {
+            return [
+                'key' => 'cta_topic_aligned',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'CTA phù hợp với chủ đề bài viết',
+            ];
+        }
+
+        // Chỉ kiểm tra chéo khi bài viết tập trung vào một dịch vụ/chủ đề chuyên biệt cụ thể
+        $specializedServiceClusters = [
+            'tooth_extraction' => [
+                'label' => 'nhổ răng / chăm sóc sau nhổ răng',
+                'pattern' => '/nhổ\s+răng|răng\s+khôn|sau\s+(?:khi\s+)?nhổ/u',
+            ],
+            'orthodontics' => [
+                'label' => 'niềng răng / chỉnh nha',
+                'pattern' => '/niềng\s+răng|chỉnh\s+nha|mắc\s+cài|hàm\s+duy\s+trì|invisalign/u',
+            ],
+            'porcelain' => [
+                'label' => 'bọc răng sứ / dán sứ Veneer',
+                'pattern' => '/bọc\s+răng\s+sứ|dán\s+sứ|veneer|răng\s+sứ\s+emax/u',
+            ],
+            'implant' => [
+                'label' => 'cấy ghép Implant',
+                'pattern' => '/cấy\s+ghép\s+implant|trồng\s+răng\s+implant/u',
+            ],
+            'whitening' => [
+                'label' => 'tẩy trắng răng',
+                'pattern' => '/tẩy\s+trắng\s+răng/u',
+            ],
+        ];
+
+        $topicClusters = [];
+        foreach ($specializedServiceClusters as $key => $cfg) {
+            if (preg_match($cfg['pattern'], $topicText)) {
+                $topicClusters[] = $key;
+            }
+        }
+
+        // Nếu bài là tổng quan chung (vd "nha khoa uy tín quận 1") không khóa 1 dịch vụ cụ thể -> không chặn chéo
+        if (empty($topicClusters)) {
+            return [
+                'key' => 'cta_topic_aligned',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'CTA phù hợp với chủ đề bài viết',
+            ];
+        }
+
+        $offTopicPromotions = [];
+        foreach ($specializedServiceClusters as $key => $cfg) {
+            if (in_array($key, $topicClusters, true)) {
+                continue;
+            }
+            if (preg_match($cfg['pattern'], $ctaText)) {
+                $offTopicPromotions[] = $cfg['label'];
+            }
+        }
+
+        if (! empty($offTopicPromotions)) {
+            return [
+                'key' => 'cta_topic_aligned',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Phần Kết luận/CTA đang quảng cáo dịch vụ lạc chủ đề bài viết ('.implode(', ', $offTopicPromotions).'). CTA phải bám sát đúng chủ đề bài viết.',
+                'details' => $offTopicPromotions,
+            ];
+        }
+
+        return [
+            'key' => 'cta_topic_aligned',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'CTA phù hợp với chủ đề bài viết',
         ];
     }
 

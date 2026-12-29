@@ -460,13 +460,18 @@ class ContentStrategyService
         // Lấy cơ hội Internal Linking thực tế từ DB + URL do user nhập trong form
         $internalLinkOpportunities = $this->resolveInternalLinkOpportunities($website, $keyword, $brief);
 
-        // Xác định CTA phù hợp
+        // Xác định CTA bám sát đúng chủ đề bài viết (không kéo dịch vụ lạc chủ đề vào CTA)
         $appropriateCtas = $businessContext['industry_profile']['appropriate_ctas'] ?? ['Liên hệ tư vấn chi tiết'];
+        $defaultTopicCta = $this->buildTopicAlignedCta(
+            $keywordAnalysis['primary_keyword'],
+            (string) ($businessContext['brand_name'] ?? ''),
+            $appropriateCtas[0] ?? 'Liên hệ tư vấn chi tiết'
+        );
         $selectedCta = ! empty($brief['desired_cta'])
             ? trim((string) $brief['desired_cta'])
             : (! empty($businessContext['usable_verified_information']['priority_cta'])
                 ? $businessContext['usable_verified_information']['priority_cta']
-                : ($appropriateCtas[0] ?? 'Liên hệ với '.$businessContext['brand_name'].' để được tư vấn chi tiết'));
+                : $defaultTopicCta);
 
         // Kiểm chứng nguồn cho bài listicle ("top ...")
         $listicleVerification = $contentTypeKey === 'listicle'
@@ -833,6 +838,7 @@ class ContentStrategyService
 
         // Chặn chéo các cụm dịch vụ chuyên biệt khác hẳn nhau (chỉ áp dụng khi mỗi bên thuộc cụm chuyên biệt riêng)
         $exclusiveClusters = [
+            'tooth_extraction' => '/nhổ\s+răng|răng\s+khôn|sau\s+(?:khi\s+)?nhổ/u',
             'orthodontics' => '/niềng\s+răng|chỉnh\s+nha|mắc\s+cài|hàm\s+duy\s+trì|invisalign/u',
             'porcelain' => '/bọc\s+răng\s+sứ|dán\s+sứ|veneer|mão\s+sứ/u',
             'implant' => '/cấy\s+ghép\s+implant|trồng\s+răng\s+implant/u',
@@ -893,6 +899,30 @@ class ContentStrategyService
 
         // Nếu chỉ trùng các từ rộng (vd "nha" + "khoa" trong bài tổng quan "nha khoa uy tín"), yêu cầu trùng >= 2 từ
         return count($shared) >= 2;
+    }
+
+    /**
+     * Sinh gợi ý CTA bám sát đúng chủ đề bài viết thay vì quảng cáo dịch vụ lạc chủ đề.
+     */
+    protected function buildTopicAlignedCta(string $primaryKeyword, string $brandName, string $fallbackCta): string
+    {
+        $kw = trim($primaryKeyword);
+        $brandSuffix = trim($brandName) !== '' ? ' tại '.trim($brandName) : '';
+        $lower = mb_strtolower($kw, 'UTF-8');
+
+        if (preg_match('/nhổ\s+răng|răng\s+khôn/u', $lower)) {
+            return 'Đặt lịch thăm khám và tư vấn chăm sóc sau nhổ răng cùng bác sĩ chuyên khoa'.$brandSuffix.' (CHỈ kêu gọi tái khám/tư vấn chăm sóc sau nhổ răng, KHÔNG quảng cáo dịch vụ thẩm mỹ khác).';
+        }
+
+        if (preg_match('/niềng\s+răng|chỉnh\s+nha|hàm\s+duy\s+trì/u', $lower)) {
+            return 'Đặt lịch tái khám và tư vấn chỉnh nha/chăm sóc sau niềng răng cùng bác sĩ chuyên khoa'.$brandSuffix.'.';
+        }
+
+        if ($kw !== '') {
+            return rtrim($fallbackCta, '.').' về chủ đề "'.$kw.'"'.$brandSuffix.' (chỉ tập trung đúng chủ đề bài viết, không quảng cáo dịch vụ không liên quan).';
+        }
+
+        return $fallbackCta;
     }
 
     /**

@@ -71,6 +71,7 @@ class ArticleFactVerificationService
         'day' => 'ngay',
         'days' => 'ngay',
         'giờ' => 'gio',
+        'h' => 'gio',
         'hour' => 'gio',
         'hours' => 'gio',
         'phút' => 'phut',
@@ -189,6 +190,9 @@ class ArticleFactVerificationService
         $verifiedCount = 0;
         $rejectedCount = 0;
         $blockedUrls = [];
+        $urlsAttempted = 0;
+        $urlsFetched = 0;
+        $failedUrls = [];
 
         foreach ($sources as $src) {
             $url = trim((string) ($src['url'] ?? ''));
@@ -196,14 +200,22 @@ class ArticleFactVerificationService
                 continue;
             }
 
+            $urlsAttempted++;
             $fetch = $this->fetchSafePageText($url);
             if (! $fetch['ok']) {
+                $failedUrls[] = [
+                    'url' => $url,
+                    'origin' => (string) ($src['origin'] ?? ArticleFact::ORIGIN_SERP),
+                    'error' => (string) ($fetch['error'] ?? 'fetch_failed'),
+                ];
                 if (($fetch['error'] ?? '') === 'ssrf_blocked_internal_url') {
                     $blockedUrls[] = $url;
                 }
 
                 continue;
             }
+
+            $urlsFetched++;
 
             $pageText = $fetch['text'];
             $pageTitle = trim((string) ($src['title'] ?? '')) ?: ($fetch['title'] ?: (string) parse_url($url, PHP_URL_HOST));
@@ -298,6 +310,10 @@ class ArticleFactVerificationService
             $status['fact_verification'] = [
                 'verified_count' => $verifiedCount,
                 'rejected_count' => $rejectedCount,
+                'urls_attempted' => $urlsAttempted,
+                'urls_fetched' => $urlsFetched,
+                'urls_failed' => count($failedUrls),
+                'failed_urls' => array_slice($failedUrls, 0, 20),
                 'blocked_urls' => $blockedUrls,
                 'checked_at' => now()->toIso8601String(),
             ];
@@ -308,6 +324,10 @@ class ArticleFactVerificationService
         return [
             'verified_count' => $verifiedCount,
             'rejected_count' => $rejectedCount,
+            'urls_attempted' => $urlsAttempted,
+            'urls_fetched' => $urlsFetched,
+            'urls_failed' => count($failedUrls),
+            'failed_urls' => $failedUrls,
             'blocked_urls' => $blockedUrls,
             'missing_data_notices' => $missingNotices,
         ];
@@ -807,6 +827,16 @@ class ArticleFactVerificationService
 
             // Lọc bỏ các câu popup/thông báo đặt lịch rác, số điện thoại che (xxx), cookie/bản quyền
             if (preg_match('/(đã\s+đăng\s+k[ýí]|vừa\s+đăng\s+k[ýí]|vừa\s+đặt\s+lịch|cách\s+đây\s+\d+\s*(?:phút|giây|giờ)|xxx\d*|\b0\d{2,3}x{2,}|cookie|bản\s+quyền|copyright|all\s+rights\s+reserved|hotline\s*:)/iu', $clean)) {
+                continue;
+            }
+
+            // Lọc bỏ mảnh JSON/Unicode escape rác (ví dụ từ HTML Facebook/SPA: H\u1ed3 Ch\u00ed Minh","short_name":...)
+            if (preg_match('/\\\\u[0-9a-f]{4}|"[a-z_]{2,}"\s*:/i', $clean)) {
+                continue;
+            }
+
+            // Lọc bỏ câu kể kinh nghiệm lâm sàng ngôi thứ nhất từ đối thủ để tránh AI chép thành kinh nghiệm lâm sàng bịa
+            if (preg_match('/(?:trong|qua|từ|theo)\s+thực\s+tế\s+(?:lâm\s+sàng|điều\s+trị)|(?:tôi|chúng\s+tôi)\s+(?:từng|đã)\s+(?:gặp|tiếp\s+nhận|điều\s+trị)|kinh\s+nghiệm\s+(?:của\s+tôi|lâm\s+sàng)/iu', $clean)) {
                 continue;
             }
 

@@ -154,7 +154,7 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
                 : null;
 
             $brandContext = $website
-                ? $brandKnowledgeService->buildPromptContext($website, $brandKnowledgeId)
+                ? $brandKnowledgeService->buildPromptContext($website, $brandKnowledgeId, $keyword->keyword)
                 : '';
 
             $factSheet = $factSheetService->buildFactSheet($keyword->keyword, $competitorAnalyses, $brandModel);

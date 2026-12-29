@@ -80,6 +80,8 @@ class ArticleMutationService
             $content = (string) $locked->content;
             $contentChanged = false;
 
+            $decodedContent = html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
             foreach ($assets as $asset) {
                 $imageUrl = trim((string) ($asset->wordpress_media_url ?: $asset->local_path ?: $asset->source_url ?: ''));
                 if ($imageUrl === '') {
@@ -94,8 +96,9 @@ class ArticleMutationService
                 // Nếu trong bài đã từng gắn source_url ngoài nhưng nay đã có ảnh local đã nén -> thay sang local URL
                 $sourceUrl = trim((string) ($asset->source_url ?? ''));
                 if ($sourceUrl !== '' && $sourceUrl !== $imageUrl) {
-                    if ($content !== '' && str_contains($content, $sourceUrl)) {
-                        $content = str_replace([$sourceUrl, e($sourceUrl)], $imageUrl, $content);
+                    if ($content !== '' && (str_contains($content, $sourceUrl) || str_contains($content, e($sourceUrl)))) {
+                        $content = str_replace([e($sourceUrl), $sourceUrl], e($imageUrl), $content);
+                        $decodedContent = html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
                         $contentChanged = true;
                     }
                     if ($locked->featured_image_url === $sourceUrl) {
@@ -112,7 +115,16 @@ class ArticleMutationService
                     $updates['featured_image_url'] = $imageUrl;
                 }
 
-                if ($content !== '' && ! str_contains($content, $imageUrl)) {
+                // Kiểm tra chống lặp ảnh theo cả URL gốc, URL đã escape (&amp;), source_url và data-media-asset-id
+                $alreadyEmbedded = $content !== '' && (
+                    str_contains($content, $imageUrl)
+                    || str_contains($content, e($imageUrl))
+                    || str_contains($decodedContent, $imageUrl)
+                    || ($sourceUrl !== '' && (str_contains($content, $sourceUrl) || str_contains($content, e($sourceUrl)) || str_contains($decodedContent, $sourceUrl)))
+                    || str_contains($content, 'data-media-asset-id="'.$asset->id.'"')
+                );
+
+                if ($content !== '' && ! $alreadyEmbedded) {
                     $safeUrl = e($imageUrl);
                     $cleanAlt = self::sanitizeMediaText((string) ($asset->alt_text ?? ''));
                     if ($cleanAlt === '') {
@@ -122,7 +134,7 @@ class ArticleMutationService
 
                     $safeAlt = e($cleanAlt);
                     $safeCaption = e($cleanCaption);
-                    $figure = "\n<figure class=\"wp-block-image size-large\"><img src=\"{$safeUrl}\" alt=\"{$safeAlt}\" loading=\"lazy\" />";
+                    $figure = "\n<figure class=\"wp-block-image size-large\" data-media-asset-id=\"{$asset->id}\"><img src=\"{$safeUrl}\" alt=\"{$safeAlt}\" loading=\"lazy\" />";
                     if ($safeCaption !== '') {
                         $figure .= "<figcaption>{$safeCaption}</figcaption>";
                     }
@@ -139,6 +151,15 @@ class ArticleMutationService
                     } else {
                         $content = $figure.$content;
                     }
+                    $decodedContent = html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    $contentChanged = true;
+                }
+            }
+
+            if ($content !== '') {
+                $deduped = self::deduplicateImagesInHtml($content);
+                if ($deduped !== $content) {
+                    $content = $deduped;
                     $contentChanged = true;
                 }
             }
@@ -172,7 +193,8 @@ class ArticleMutationService
             $escapedOld = e($oldUrl);
 
             if ($content !== '' && (str_contains($content, $oldUrl) || str_contains($content, $escapedOld))) {
-                $updates['content'] = str_replace([$escapedOld, $oldUrl], e($newUrl), $content);
+                $replaced = str_replace([$escapedOld, $oldUrl], e($newUrl), $content);
+                $updates['content'] = self::deduplicateImagesInHtml($replaced);
             }
 
             if ($locked->featured_image_url === $oldUrl) {
@@ -185,6 +207,35 @@ class ArticleMutationService
 
             return $locked->fresh();
         });
+    }
+
+    /**
+     * Loại bỏ các thẻ <figure> chứa cùng một URL ảnh bị chèn lặp lại trong HTML.
+     */
+    public static function deduplicateImagesInHtml(string $html): string
+    {
+        if ($html === '' || ! str_contains($html, '<img')) {
+            return $html;
+        }
+
+        $seenSrcs = [];
+
+        return (string) preg_replace_callback(
+            '/\s*<figure\b[^>]*>[\s\S]*?<img\b[^>]*\bsrc\s*=\s*(["\'])(.*?)\1[^>]*>[\s\S]*?<\/figure>\s*/iu',
+            static function (array $m) use (&$seenSrcs): string {
+                $src = trim(html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                if ($src === '') {
+                    return $m[0];
+                }
+                if (isset($seenSrcs[$src])) {
+                    return "\n";
+                }
+                $seenSrcs[$src] = true;
+
+                return $m[0];
+            },
+            $html
+        );
     }
 
     /**
@@ -201,7 +252,9 @@ class ArticleMutationService
         $clean = (string) preg_replace('/\b[\w\-.\/]+\.(?:jpe?g|png|webp|gif|bmp|tiff?|svg|heic|raw)\b/iu', '', $clean);
         $clean = (string) preg_replace('/\b(?:IMG|DSC|DSCN|PXL|MVIMG|DCIM|Screenshot|Screen\s*Shot|Photo)[_\-\s]?\d[\w\-]*\b/iu', '', $clean);
         $clean = (string) preg_replace('/\b\d{6,}[a-z0-9_\-]*\b/iu', '', $clean);
-        $clean = trim((string) preg_replace('/\s+/u', ' ', $clean), " \t\n\r\0\x0B-_|:;,.()");
+        $clean = trim((string) preg_replace('/\s+/u', ' ', $clean), " \t\n\r\0\x0B-_|:;,.");
+        // Chỉ bỏ cặp ngoặc rỗng "()" còn sót lại, giữ nguyên ngoặc đóng hợp lệ như "(Unsplash)"
+        $clean = trim((string) preg_replace('/\(\s*\)/u', '', $clean));
 
         // Nếu chỉ còn vài ký tự vô nghĩa hoặc không có chữ cái
         if ($clean === '' || mb_strlen($clean, 'UTF-8') < 3 || ! preg_match('/\p{L}/u', $clean)) {

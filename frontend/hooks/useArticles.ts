@@ -30,10 +30,29 @@ export function useArticle(id: number) {
     },
     enabled: !!id,
     refetchInterval: (query) => {
-      const status = query.state.data?.data?.status;
+      const article = query.state.data?.data;
+      const status = article?.status;
+      const pipeline = article?.pipeline_status;
+      const pipelineCurrent = pipeline?.current;
+      const doneStatus = pipeline?.steps?.done?.status;
+
       if (status === 'processing' || status === 'publishing' || status === 'queued') {
         return 5000;
       }
+
+      // Bài viết vừa khởi tạo giữ status='draft' trong suốt các bước AI pipeline (SERP -> Outline -> Writing -> SEO -> QA)
+      // Tiếp tục poll cho đến khi bước 'done' hoàn tất để SEO Score và nội dung tự cập nhật thay vì kẹt ở N/A.
+      if (
+        status === 'draft' &&
+        pipelineCurrent &&
+        pipelineCurrent !== 'cancelled' &&
+        pipelineCurrent !== 'awaiting_title_selection' &&
+        doneStatus !== 'completed' &&
+        doneStatus !== 'failed'
+      ) {
+        return 5000;
+      }
+
       return false;
     },
   });

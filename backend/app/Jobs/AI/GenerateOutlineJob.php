@@ -104,7 +104,7 @@ class GenerateOutlineJob implements ShouldBeUnique, ShouldQueue
                 : null;
 
             $brandContext = $website
-                ? $brandKnowledgeService->buildPromptContext($website, $brandKnowledgeId)
+                ? $brandKnowledgeService->buildPromptContext($website, $brandKnowledgeId, $keyword->keyword)
                 : '';
 
             // Thu thập & kiểm chứng article_facts từ Top 10 SERP + tối đa 10 nguồn độc lập Gemini (ngoài testing offline)

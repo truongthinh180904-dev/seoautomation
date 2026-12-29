@@ -51,13 +51,13 @@ class DownloadImageJob implements ShouldBeUnique, ShouldQueue
             }
 
             if ($asset->article) {
-                $pipeline->start($asset->article, 'media_download', 'Đang tải ảnh từ URL trong Excel.');
+                $pipeline->start($asset->article, 'media_download', 'Đang tải và nén ảnh chuẩn SEO (WebP).');
             }
             $downloader->download($asset);
             $asset->refresh();
             if ($asset->article) {
                 $article = $asset->article;
-                $pipeline->complete($article, 'media_download', 'Đã tải ảnh từ URL trong Excel.');
+                $pipeline->complete($article, 'media_download', 'Đã tải và nén ảnh chuẩn SEO (WebP).');
 
                 if ($article->wordpress_site_id && $article->status === ArticleStatus::APPROVED) {
                     $site = $article->wordpressSite ?: WordPressSite::find($article->wordpress_site_id);

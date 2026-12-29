@@ -93,11 +93,25 @@ class FactSheetExtractorService
                 }
             }
 
+            // Chỉ đưa các sản phẩm/dịch vụ liên quan đúng chủ đề từ khóa để tránh CTA quảng cáo dịch vụ lạc chủ đề
+            $relevantProducts = [];
+            foreach ((array) ($brand->product_catalog ?? []) as $prod) {
+                $prodText = is_array($prod)
+                    ? trim((string) (($prod['name'] ?? '').' '.($prod['description'] ?? '')))
+                    : trim((string) $prod);
+                if ($prodText === '') {
+                    continue;
+                }
+                if (\App\Services\Article\ContentStrategyService::isTopicallyRelevantInternalLink($keyword, $prodText)) {
+                    $relevantProducts[] = $prod;
+                }
+            }
+
             $brandFacts = array_filter([
                 'brand_name' => $brand->brand_name,
                 'tagline' => $brand->tagline,
                 'verified_claims' => $verifiedClaims,
-                'products_services' => array_values(array_filter((array) ($brand->product_catalog ?? []))),
+                'products_services' => $relevantProducts,
                 'contact_info' => array_filter([
                     'hotline' => $bp['hotline'] ?? $bp['phone'] ?? null,
                     'address' => $bp['address'] ?? null,

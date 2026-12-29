@@ -134,6 +134,7 @@ class ClaimExtractionService
 
         $patterns = [
             'medical_absolute' => '/cấy\s+ghép\s+implant\s+không\s+đau|không\s+đau\s+100%|cam\s+kết\s+(?:chữa\s+)?khỏi\s+100%|chữa\s+khỏi\s+(?:hoàn\s+toàn|vĩnh\s+viễn)\s+100%|an\s+toàn\s+tuyệt\s+đối\s+100%/iu',
+            'clinical_experience' => '/(?:trong|qua|từ|theo)\s+thực\s+tế\s+(?:lâm\s+sàng|điều\s+trị|thăm\s+khám)[^.;\n]{0,140}|(?:tôi|chúng\s+tôi|đội\s+ngũ\s+bác\s+sĩ)\s+(?:từng|đã)\s+(?:gặp|tiếp\s+nhận|điều\s+trị)\s+(?:nhiều|rất\s+nhiều|hàng\s+\w+)\s+(?:bệnh\s+nhân|khách\s+hàng|ca)[^.;\n]{0,100}|(?:qua|từ|dựa\s+trên)\s+kinh\s+nghiệm\s+(?:lâm\s+sàng|điều\s+trị|hành\s+nghề)[^.;\n]{0,120}/iu',
             'warranty' => '/bảo\s+hành[^.,;\n]{0,50}(?:\d+\s*năm|trọn\s+đời)/iu',
             'qualification' => '/tu\s+nghiệp[^.;\n]{0,60}(?:đức|thụy\s+sĩ|mỹ|nhật|châu\s+âu|pháp|hàn\s+quốc|anh|úc|singapore|nước\s+ngoài)|hơn\s+\d+\s+năm\s+kinh\s+nghiệm/iu',
             'license' => '/giấy\s+phép[^.,;\n]{0,35}số\s*[:#]?\s*[A-Z0-9\/\-]{3,}/iu',

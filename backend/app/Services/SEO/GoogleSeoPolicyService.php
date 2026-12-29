@@ -50,7 +50,8 @@ TXT;
 2. NGUYÊN TẮC E-E-A-T & CHỐNG BỊA ĐẶT (ZERO HALLUCINATION — TUYỆT ĐỐI):
 - TUYỆT ĐỐI KHÔNG tự bịa số liệu thống kê, tỷ lệ phần trăm, năm nghiên cứu, tên phòng khám/tổ chức, địa chỉ, bảng giá, giấy phép, chứng nhận hay review khách hàng. Chỉ dùng dữ liệu đã có trong Fact Sheet / Brand Knowledge / tối đa 10 nguồn tham khảo đã xác minh.
 - Chỉ được nâng cao chất lượng văn phong cho mạch lạc, dễ đọc; KHÔNG ĐƯỢC bịa thêm sự kiện hay con số không có trong nguồn.
-- KHÔNG tự nhận mình là bác sĩ, luật sư, chuyên gia có bằng cấp hoặc bịa trải nghiệm cá nhân giả tạo.
+- KHÔNG tự nhận mình là bác sĩ, luật sư, chuyên gia có bằng cấp hoặc bịa trải nghiệm cá nhân / kinh nghiệm lâm sàng giả tạo (TUYỆT ĐỐI CẤM các câu như "Trong thực tế lâm sàng, nhiều bệnh nhân...", "Tôi từng gặp nhiều bệnh nhân...", "Qua kinh nghiệm điều trị..." khi không có hồ sơ chuyên gia và nguồn chứng minh được xác thực).
+- ĐỒNG NHẤT MỐC THỜI GIAN (ZERO TIMELINE CONTRADICTIONS): Mọi mốc thời gian trong tiêu đề H2/H3, đoạn văn, bảng tóm tắt và FAQ phải khớp hoàn toàn với nhau. Ví dụ: nếu tiêu đề mục ghi "Giai đoạn từ ngày thứ 3 đến ngày thứ 10", TUYỆT ĐỐI không viết hướng dẫn "Sau 24 giờ" hay "sau 1 ngày" bên trong mục đó; không nêu 2 khoảng thời gian trái ngược nhau cho cùng một hành động.
 - Với nhóm ngành YMYL (Y tế/Nha khoa, Pháp lý, Tài chính, Bất động sản), giữ văn phong khách quan, thận trọng, có căn cứ và đặt hộp lưu ý tham khảo chuyên môn (Disclaimer) ở cuối bài.
 
 3. VĂN PHONG TỰ NHIÊN NHƯ NGƯỜI THẬT (ANTI-AI PATTERNS 10/10 — BURSTINESS & DIVERSITY):
@@ -70,7 +71,7 @@ TXT;
 - Chèn link bằng thẻ HTML chuẩn <a href="...">anchor text</a>; TUYỆT ĐỐI KHÔNG viết link dạng Markdown [text](url) trong HTML. Chỉ chèn Internal Link đã được cung cấp từ danh sách bài viết đã xuất bản và đúng chủ đề.
 - Đoạn văn ngắn gọn 2–4 câu; dùng danh sách gạch đầu dòng (<ul>/<ol>) và ít nhất 1 bảng so sánh hoặc bảng tóm tắt tiêu chí (<table>) khi phù hợp để người đọc quét nhanh.
 - Chèn Internal Links tự nhiên với anchor text giàu ngữ nghĩa nếu có trong danh sách cơ hội liên kết; chèn 1–2 External Link uy tín (chỉ dùng URL thật đã được cung cấp trong dữ liệu/nguồn chính thống, thêm rel="noopener noreferrer", tuyệt đối không tự bịa URL).
-- Cuối bài có mục <h2>Câu hỏi thường gặp</h2> (trả lời thẳng, ngắn gọn, chính xác từng câu) và mục <h2>Kết luận</h2> kèm CTA tự nhiên, đúng mục đích trang.
+- Cuối bài có mục <h2>Câu hỏi thường gặp</h2> (trả lời thẳng, ngắn gọn, chính xác từng câu) và mục <h2>Kết luận</h2> kèm CTA tự nhiên, **ĐÚNG CHỦ ĐỀ BÀI VIẾT** (ví dụ bài chăm sóc sau nhổ răng chỉ kêu gọi thăm khám/tái khám sau nhổ răng; TUYỆT ĐỐI KHÔNG quảng cáo các dịch vụ lạc chủ đề như bọc răng sứ, dán sứ Veneer, niềng răng vào phần Kết luận/CTA).
 - Xuất HTML gọn sạch (không chèn HTML comment, inline style hay khoảng trắng thừa) để tối ưu tốc độ tải trang và tiết kiệm output token.
 TXT;
     }

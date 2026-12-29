@@ -112,6 +112,10 @@ class ArticlePipelineService
             }
         }
 
+        if (($steps['done']['status'] ?? null) === 'completed' && ! in_array($step, ['publishing', 'media_upload'], true)) {
+            return 'done';
+        }
+
         if ($step === 'done' || $status === 'completed') {
             return $step;
         }

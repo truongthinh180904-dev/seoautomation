@@ -556,5 +556,228 @@ class ArticleQualityAndMediaHardeningTest extends TestCase
         $this->assertStringContainsString('CHỈ dùng nhãn "Bước 1, Bước 2', $outlineBlock);
         $this->assertStringContainsString('CHỈ dùng đánh số "Bước 1", "Bước 2"', $writingBlock);
         $this->assertStringContainsString('TUYỆT ĐỐI KHÔNG viết link dạng Markdown', $writingBlock);
+        $this->assertStringContainsString('Trong thực tế lâm sàng, nhiều bệnh nhân', $writingBlock);
+        $this->assertStringContainsString('ĐỒNG NHẤT MỐC THỜI GIAN', $writingBlock);
+        $this->assertStringContainsString('ĐÚNG CHỦ ĐỀ BÀI VIẾT', $writingBlock);
+    }
+
+    // =========================================================================
+    // 6. Tái hiện đúng Bài #23: kinh nghiệm lâm sàng bịa, mốc thời gian mâu thuẫn,
+    //    lặp ảnh do &amp; URL, CTA lạc chủ đề & lọc nguồn fact rác/ngôi thứ nhất
+    // =========================================================================
+
+    public function test_fabricated_clinical_experience_from_article_23_is_blocked_and_not_imported_into_facts(): void
+    {
+        $kw = $this->makeKeyword('cách chăm sóc răng miệng sau khi nhổ răng');
+        $article23 = Article::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'website_id' => $this->website->id,
+            'keyword_id' => $kw->id,
+            'user_id' => $this->user->id,
+            'title' => 'Cách Chăm Sóc Răng Miệng Sau Khi Nhổ Răng An Toàn Và Chuẩn Y Khoa',
+            'slug' => 'cham-soc-rang-mieng-sau-khi-nho-rang-23',
+            'focus_keyword' => 'cách chăm sóc răng miệng sau khi nhổ răng',
+            'status' => ArticleStatus::REVIEW,
+            'content' => '<h2>Vệ sinh sau nhổ răng</h2>'
+                .'<p>Trong thực tế lâm sàng, nhiều bệnh nhân vì "sợ đụng vào" mà không dám súc miệng suốt 3 ngày, kết quả là thức ăn ứ đọng và phải điều trị viêm ổ răng.</p>',
+        ]);
+
+        $gate = app(PublishContentGateService::class)->evaluate($article23, requireSystemApproval: false);
+        $claimCheck = collect($gate['checks'])->firstWhere('key', 'unverified_claims_blocked');
+
+        $this->assertFalse($gate['passed']);
+        $this->assertNotNull($claimCheck);
+        $this->assertFalse($claimCheck['passed']);
+        $this->assertStringContainsString('Kinh nghiệm lâm sàng', $claimCheck['message']);
+
+        // Kiểm tra ArticleFactVerificationService KHÔNG nạp câu kể ngôi thứ nhất hoặc JSON Facebook rác vào article_facts
+        Http::fake([
+            'https://clinic-source.example.com/nho-rang' => Http::response(
+                '<html><head><title>Hướng dẫn nhổ răng</title></head><body>'
+                .'<p>Trong thực tế lâm sàng, tôi từng gặp nhiều bệnh nhân không súc miệng suốt 3 ngày dẫn đến viêm ổ răng.</p>'
+                .'<p>H\u1ed3 Ch\u00ed Minh","short_name":"B\u1ec7nh vi\u1ec7n R\u0103ng H\u00e0m M\u1eb7t 24 giờ.</p>'
+                .'<p>Thời gian cắn gạc cầm máu sau nhổ răng thường kéo dài khoảng 30 phút theo hướng dẫn chuyên môn.</p>'
+                .'</body></html>',
+                200,
+                ['Content-Type' => 'text/html; charset=UTF-8']
+            ),
+        ]);
+
+        $result = app(\App\Services\Quality\ArticleFactVerificationService::class)->collectAndVerifyForArticle(
+            article: $article23,
+            brand: $this->brand,
+            explicitSources: [
+                ['url' => 'https://clinic-source.example.com/nho-rang', 'title' => 'Hướng dẫn nhổ răng', 'origin' => 'serp'],
+            ],
+            useGeminiDiscovery: false
+        );
+
+        $this->assertSame(1, $result['urls_attempted']);
+        $this->assertSame(1, $result['urls_fetched']);
+        $this->assertSame(0, $result['urls_failed']);
+        $this->assertSame(1, $result['verified_count']);
+
+        $facts = \App\Models\ArticleFact::where('article_id', $article23->id)->pluck('claim_text')->all();
+        $this->assertCount(1, $facts);
+        $this->assertStringContainsString('30 phút', $facts[0]);
+        $this->assertStringNotContainsString('thực tế lâm sàng', implode(' ', $facts));
+        $this->assertStringNotContainsString('short_name', implode(' ', $facts));
+    }
+
+    public function test_contradictory_timelines_from_article_23_are_blocked_by_gate(): void
+    {
+        $kw = $this->makeKeyword('chăm sóc sau nhổ răng timeline');
+        $articleWithConflict = Article::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'website_id' => $this->website->id,
+            'keyword_id' => $kw->id,
+            'user_id' => $this->user->id,
+            'title' => 'Chăm sóc răng miệng sau khi nhổ răng',
+            'slug' => 'cham-soc-sau-nho-rang-timeline-conflict',
+            'focus_keyword' => 'chăm sóc răng miệng sau khi nhổ răng',
+            'status' => ArticleStatus::REVIEW,
+            'content' => '<h2>Nguyên tắc vệ sinh</h2>'
+                .'<h3>Giai đoạn từ ngày thứ 3 đến ngày thứ 10: Khôi phục vệ sinh gần như bình thường</h3>'
+                .'<p>Sau 24 giờ kể từ khi nhổ răng, bạn có thể dùng chỉ nha khoa và chải răng bình thường. Về súc miệng, sau 1 ngày phẫu thuật bạn nên súc miệng nhẹ nhàng bằng nước muối loãng.</p>',
+        ]);
+
+        $gate = app(PublishContentGateService::class)->evaluate($articleWithConflict, requireSystemApproval: false);
+        $timelineCheck = collect($gate['checks'])->firstWhere('key', 'timeline_consistency_checked');
+
+        $this->assertFalse($gate['passed']);
+        $this->assertNotNull($timelineCheck);
+        $this->assertFalse($timelineCheck['passed']);
+        $this->assertStringContainsString('Mâu thuẫn mốc thời gian', $timelineCheck['message']);
+
+        // Bài có mốc thời gian nhất quán giữa tiêu đề mục và nội dung -> ĐẠT
+        $kwOk = $this->makeKeyword('chăm sóc sau nhổ răng timeline ok');
+        $consistentArticle = Article::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'website_id' => $this->website->id,
+            'keyword_id' => $kwOk->id,
+            'user_id' => $this->user->id,
+            'title' => 'Chăm sóc răng miệng sau khi nhổ răng nhất quán',
+            'slug' => 'cham-soc-sau-nho-rang-timeline-ok',
+            'focus_keyword' => 'chăm sóc răng miệng sau khi nhổ răng',
+            'status' => ArticleStatus::REVIEW,
+            'content' => '<h2>Nguyên tắc vệ sinh</h2>'
+                .'<h3>Giai đoạn 24–48 giờ đầu</h3>'
+                .'<p>Cắn chặt miếng gạc trong 30 phút và tránh chạm vào huyệt ổ răng trong 24–48 giờ đầu.</p>'
+                .'<h3>Giai đoạn từ ngày thứ 3 đến ngày thứ 7</h3>'
+                .'<p>Từ ngày thứ 3 trở đi, tiếp tục vệ sinh răng miệng nhẹ nhàng và súc miệng nước muối loãng.</p>',
+        ]);
+
+        $consistentGate = app(PublishContentGateService::class)->evaluate($consistentArticle, requireSystemApproval: false);
+        $consistentCheck = collect($consistentGate['checks'])->firstWhere('key', 'timeline_consistency_checked');
+        $this->assertTrue($consistentCheck['passed']);
+    }
+
+    public function test_images_with_ampersand_query_urls_are_never_duplicated_across_repeated_assembly_calls(): void
+    {
+        $kw = $this->makeKeyword('chăm sóc sau nhổ răng không lặp ảnh');
+        $article = Article::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'website_id' => $this->website->id,
+            'keyword_id' => $kw->id,
+            'user_id' => $this->user->id,
+            'title' => 'Chăm sóc sau nhổ răng',
+            'slug' => 'cham-soc-sau-nho-rang-no-dup-img',
+            'focus_keyword' => 'chăm sóc sau nhổ răng',
+            'status' => ArticleStatus::DRAFT,
+            'content' => '<h2>Mục 1</h2><p>Đoạn 1.</p><h2>Mục 2</h2><p>Đoạn 2.</p><h2>Mục 3</h2><p>Đoạn 3.</p><h2>Mục 4</h2><p>Đoạn 4.</p>',
+        ]);
+
+        $urls = [
+            'https://images.unsplash.com/photo-1?fit=max&fm=jpg&q=82&w=1200',
+            'https://images.unsplash.com/photo-2?fit=max&fm=jpg&q=82&w=1200',
+            'https://images.unsplash.com/photo-3?fit=max&fm=jpg&q=82&w=1200',
+        ];
+        foreach ($urls as $idx => $url) {
+            MediaAsset::create([
+                'tenant_id' => $this->tenant->id,
+                'workspace_id' => $this->workspace->id,
+                'article_id' => $article->id,
+                'source_type' => 'external_url',
+                'source_url' => $url,
+                'alt_text' => 'Phòng khám nha khoa '.($idx + 1),
+                'caption' => 'Ảnh minh họa — Author '.($idx + 1).' (Unsplash)',
+                'status' => 'pending',
+                'metadata' => ['role' => 'inline'],
+            ]);
+        }
+
+        $mutation = app(ArticleMutationService::class);
+        // Gọi assemble 2 lần liên tiếp (mô phỏng GenerateArticleImagesJob -> GenerateSeoMetadataJob)
+        $mutation->assemblePendingImagesIntoContent($article->id);
+        $afterSecondCall = $mutation->assemblePendingImagesIntoContent($article->id);
+
+        $this->assertSame(3, substr_count((string) $afterSecondCall->content, '<figure'));
+        $this->assertSame(3, substr_count((string) $afterSecondCall->content, '<img '));
+        // Đảm bảo giữ nguyên dấu ngoặc đóng "(Unsplash)" trong figcaption
+        $this->assertStringContainsString('(Unsplash)</figcaption>', (string) $afterSecondCall->content);
+
+        // Nếu bài cố tình có ảnh lặp lại -> Gate no_duplicate_images PHẢI CHẶN
+        $afterSecondCall->update([
+            'content' => '<figure><img src="/storage/media/1/4.webp" alt="A" /></figure><figure><img src="/storage/media/1/4.webp" alt="A" /></figure>',
+        ]);
+        $dupGate = app(PublishContentGateService::class)->evaluate($afterSecondCall->fresh(), requireSystemApproval: false);
+        $dupCheck = collect($dupGate['checks'])->firstWhere('key', 'no_duplicate_images');
+        $this->assertFalse($dupCheck['passed']);
+    }
+
+    public function test_offtopic_cta_and_catalog_items_are_filtered_and_blocked_for_tooth_extraction_article(): void
+    {
+        $this->brand->update([
+            'product_catalog' => [
+                'Bọc răng sứ Emax / Cercon HT / Lava Plus',
+                'Dán sứ Veneer Thụy Sĩ',
+                'Niềng răng trong suốt Invisalign',
+            ],
+        ]);
+
+        // Prompt cho bài nhổ răng KHÔNG được đưa các dịch vụ thẩm mỹ lạc chủ đề vào
+        $brandContext = app(BrandKnowledgeService::class)->buildPromptContext(
+            $this->website,
+            $this->brand->id,
+            'cách chăm sóc răng miệng sau khi nhổ răng'
+        );
+        $this->assertStringNotContainsString('Bọc răng sứ Emax', $brandContext);
+        $this->assertStringNotContainsString('Dán sứ Veneer Thụy Sĩ', $brandContext);
+        $this->assertStringNotContainsString('Niềng răng trong suốt Invisalign', $brandContext);
+
+        // Bài #23 có CTA kết luận quảng cáo bọc răng sứ / Veneer / Invisalign trong bài nhổ răng -> PHẢI CHẶN
+        $kw = $this->makeKeyword('cách chăm sóc răng miệng sau khi nhổ răng cta');
+        $offTopicCtaArticle = Article::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'website_id' => $this->website->id,
+            'keyword_id' => $kw->id,
+            'user_id' => $this->user->id,
+            'title' => 'Cách Chăm Sóc Răng Miệng Sau Khi Nhổ Răng',
+            'slug' => 'cham-soc-sau-nho-rang-cta-offtopic',
+            'focus_keyword' => 'cách chăm sóc răng miệng sau khi nhổ răng',
+            'status' => ArticleStatus::REVIEW,
+            'content' => '<h2>Kết luận</h2>'
+                .'<p>Nếu bạn đang cân nhắc giải pháp thẩm mỹ, phòng khám có dịch vụ bọc răng sứ Emax, dán sứ Veneer Thụy Sĩ hay niềng răng trong suốt Invisalign.</p>',
+        ]);
+
+        $gate = app(PublishContentGateService::class)->evaluate($offTopicCtaArticle, requireSystemApproval: false);
+        $ctaCheck = collect($gate['checks'])->firstWhere('key', 'cta_topic_aligned');
+        $this->assertFalse($gate['passed']);
+        $this->assertNotNull($ctaCheck);
+        $this->assertFalse($ctaCheck['passed']);
+
+        // CTA đúng chủ đề (tái khám & chăm sóc sau nhổ răng) -> ĐẠT
+        $offTopicCtaArticle->update([
+            'content' => '<h2>Kết luận</h2>'
+                .'<p>Nếu xuất hiện dấu hiệu sưng đau bất thường sau nhổ răng, bạn nên đặt lịch tái khám và tư vấn chăm sóc sau nhổ răng cùng bác sĩ chuyên khoa.</p>',
+        ]);
+        $onTopicGate = app(PublishContentGateService::class)->evaluate($offTopicCtaArticle->fresh(), requireSystemApproval: false);
+        $onTopicCtaCheck = collect($onTopicGate['checks'])->firstWhere('key', 'cta_topic_aligned');
+        $this->assertTrue($onTopicCtaCheck['passed']);
     }
 }
