@@ -190,6 +190,18 @@ class QAValidationJob implements ShouldQueue
                 }
             }
 
+            // Vòng tự sửa theo Publish Gate (tối đa 2 vòng, không nới gate):
+            // viết lại hoặc xóa đúng câu bị gate chặn dựa trên article_facts + gắn mục Nguồn tham khảo + chạy lại toàn bộ gate.
+            try {
+                app(\App\Services\Quality\ArticleGateAutoRepairService::class)->repair(
+                    article: $article->fresh(['keyword', 'website', 'brandKnowledge']),
+                    allowAiRewrite: ! app()->environment('testing')
+                );
+                $article->refresh();
+            } catch (Throwable $repairErr) {
+                Log::warning("ArticleGateAutoRepair skipped for Article {$article->id}: ".$repairErr->getMessage());
+            }
+
             // Tạo báo cáo chất lượng chính thức (1 điểm duy nhất + kiểm tra PublishContentGateService)
             $qualityReportService->generate($article->fresh(['keyword', 'wordpressSite']));
             $article->refresh();

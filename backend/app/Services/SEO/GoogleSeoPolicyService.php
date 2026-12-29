@@ -15,7 +15,8 @@ class GoogleSeoPolicyService
         return <<<'TXT'
 === CHUẨN DÀN Ý GOOGLE PEOPLE-FIRST & SEARCH ESSENTIALS (BẮT BUỘC) ===
 1. Bám sát Search Intent & trả lời trực diện ngay từ đầu:
-   - Mở bài phải đi thẳng vào vấn đề và câu trả lời cốt lõi mà người tìm kiếm đang cần, KHÔNG lan man nhập đề sáo rỗng.
+   - Mở bài chỉ 2–3 câu đi thẳng vào câu trả lời cốt lõi mà người tìm kiếm đang cần; KHÔNG nhập đề sáo rỗng và KHÔNG lặp lại nội dung mở bài ở mục H2 đầu tiên.
+   - Mỗi mục H2/H3 vào thẳng nội dung/thao tác/tiêu chí cụ thể, TUYỆT ĐỐI KHÔNG mở đầu bằng câu đệm chung chung.
 2. Tạo Information Gain (giá trị mới vượt trội đối thủ Top 10):
    - Dựa trên dữ liệu đối thủ (nếu có), tìm khoảng trống thông tin họ còn thiếu (ví dụ thực tế, tiêu chí chọn lựa, bảng so sánh, sai lầm cần tránh, quy trình từng bước) để đưa vào H2/H3.
    - TUYỆT ĐỐI không sao chép cấu trúc hay nội dung đối thủ một cách máy móc.
@@ -59,7 +60,9 @@ TXT;
 - CẤM TUYỆT ĐỐI các câu mở đầu & mẫu chuyển ý kiểu AI: "Trong thời đại công nghệ số hiện nay...", "Trong bối cảnh ngày càng phát triển...", "Trong thế giới hiện đại...", "Như chúng ta đã biết...", "Không thể phủ nhận rằng...", "Tóm lại, có thể thấy rằng...", "Đóng vai trò vô cùng quan trọng...", lạm dụng cấu trúc song song "Không chỉ giúp X, mà còn mang lại Y", lặp liên tiếp "Bên cạnh đó...", "Ngoài ra...", "Hơn nữa...".
 - Tối ưu Burstiness (nhịp điệu câu tự nhiên của người thật): xen kẽ câu ngắn dứt khoát (5–10 từ) với câu phân tích sâu; tránh mở đầu nhiều đoạn liên tiếp bằng cùng một mẫu ngữ pháp; không chia đều độ dài các H2 một cách máy móc — mục trọng tâm phân tích sâu, mục phụ súc tích.
 - Tiêm chất liệu thực tế: ưu tiên đưa các chi tiết thật từ Brand Knowledge / Fact Sheet / ghi chú kinh nghiệm của doanh nghiệp (tên dịch vụ, quy trình thật, bảng giá thật, tình huống thực tế) để tạo Information Gain vượt trội đối thủ Top 10.
-- Mở bài đi thẳng vào câu trả lời nhanh (Direct Answer / Key Takeaway) trong 1–2 đoạn đầu để thỏa mãn ngay Search Intent và tối ưu hiển thị Featured Snippet / AI Overview.
+- GẮN NGUỒN & KHÔNG GHÉP 2 NGUỒN VÀO 1 CÂU: Mỗi số liệu/mốc thời gian quan trọng phải gắn đúng tên bệnh viện/cơ quan nguồn từ `article_facts` (ưu tiên nguồn bệnh viện, cơ quan y tế chính thức; tuyệt đối không trích dẫn Facebook, YouTube). Nếu 2 nguồn nêu số liệu khác nhau, TUYỆT ĐỐI KHÔNG ghép vào chung 1 câu — hãy viết tách câu rõ nguồn hoặc chỉ lấy nguồn bệnh viện/cơ quan chính thức cao hơn. Cuối bài (trước hộp Disclaimer) phải có mục <h2>Nguồn tham khảo</h2> chỉ liệt kê các nguồn thật đã dùng trong `article_facts`.
+- Mở bài trả lời thẳng (Direct Answer, 2–3 câu trực diện), KHÔNG lặp lại ý mở bài trong H2 đầu tiên, KHÔNG nhắc lặp cùng một khuyến nghị qua nhiều mục.
+- KHÔNG MỞ MỤC BẰNG CÂU ĐỆM: Cấm mở đầu các mục H2/H3 bằng các câu dẫn sáo rỗng kiểu "Ngay sau khi..., việc đầu tiên bạn cần làm là...", "Vệ sinh răng miệng không nên dừng hẳn, nhưng cũng không thể...", "Ăn uống đúng cách trong những ngày đầu giúp...", "Phần lớn các trường hợp đều thuận lợi nhưng...". Câu đầu tiên của mỗi mục H2/H3 phải đi thẳng vào hướng dẫn, số liệu hoặc tiêu chí cụ thể.
 - Mỗi mục H2 cần có giá trị thực tế: phân tích nguyên nhân/cơ chế, ví dụ cụ thể, tình huống áp dụng, ưu nhược điểm hoặc bảng so sánh dễ đối chiếu.
 
 4. CẤU TRÚC ON-PAGE SEO & TRẢI NGHIỆM ĐỌC (SCANNABLE HTML):

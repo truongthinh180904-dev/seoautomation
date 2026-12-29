@@ -919,4 +919,218 @@ class ArticleQualityAndMediaHardeningTest extends TestCase
         $this->assertStringNotContainsString('/storage/media/', $sentHtml);
         $this->assertStringNotContainsString('localhost:8000', $sentHtml);
     }
+
+    // =========================================================================
+    // 8. Nâng chất lượng bài viết (Test kịch bản Article #23):
+    //    - Gemini giải mã redirect vertexaisearch -> thu thập được nhiều nguồn bệnh viện
+    //    - Loại Facebook/YouTube, ưu tiên bệnh viện/cơ quan chính thức
+    //    - Gate Auto-Repair tối đa 2 vòng -> qua toàn bộ gate nội dung (không nới gate y khoa)
+    //    - Gắn mục "Nguồn tham khảo" + quy tắc không ghép 2 nguồn / mở bài thẳng / không câu đệm
+    // =========================================================================
+
+    public function test_gemini_source_discovery_resolves_vertex_redirects_prioritizes_hospitals_and_excludes_social(): void
+    {
+        config(['ai.providers.gemini.api_key' => 'test-gemini-key']);
+
+        $kw = $this->makeKeyword('cách chăm sóc răng miệng sau khi nhổ răng gemini');
+        $article = Article::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'website_id' => $this->website->id,
+            'keyword_id' => $kw->id,
+            'user_id' => $this->user->id,
+            'title' => 'Chăm sóc sau nhổ răng',
+            'slug' => 'cham-soc-sau-nho-rang-gemini',
+            'focus_keyword' => 'cách chăm sóc răng miệng sau khi nhổ răng',
+            'status' => ArticleStatus::DRAFT,
+        ]);
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [['text' => 'Danh sách nguồn bệnh viện uy tín.']]],
+                    'groundingMetadata' => [
+                        'groundingChunks' => [
+                            ['web' => ['uri' => 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/AAA1', 'title' => 'facebook.com']],
+                            ['web' => ['uri' => 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/AAA2', 'title' => 'blognhakhoa.vn']],
+                            ['web' => ['uri' => 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/AAA3', 'title' => 'bvdaihoc.com.vn']],
+                            ['web' => ['uri' => 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/AAA4', 'title' => 'vinmec.com']],
+                            ['web' => ['uri' => 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/AAA5', 'title' => 'youtube.com']],
+                        ],
+                    ],
+                ]],
+                'usageMetadata' => ['promptTokenCount' => 100, 'candidatesTokenCount' => 200, 'totalTokenCount' => 300],
+            ], 200),
+            'https://vertexaisearch.cloud.google.com/grounding-api-redirect/AAA1' => Http::response('', 302, ['Location' => 'https://www.facebook.com/bvranghammat.vn/posts/123']),
+            'https://vertexaisearch.cloud.google.com/grounding-api-redirect/AAA2' => Http::response('', 302, ['Location' => 'https://blognhakhoa.vn/cham-soc-sau-nho-rang']),
+            'https://vertexaisearch.cloud.google.com/grounding-api-redirect/AAA3' => Http::response('', 302, ['Location' => 'https://bvdaihoc.com.vn/cham-soc-sau-nho-rang']),
+            'https://vertexaisearch.cloud.google.com/grounding-api-redirect/AAA4' => Http::response('', 302, ['Location' => 'https://www.vinmec.com/vie/bai-viet/cham-soc-sau-nho-rang']),
+            'https://vertexaisearch.cloud.google.com/grounding-api-redirect/AAA5' => Http::response('', 302, ['Location' => 'https://www.youtube.com/watch?v=abc']),
+        ]);
+
+        $sources = app(\App\Services\Quality\GeminiSourceDiscoveryService::class)->discoverIndependentSources(
+            article: $article,
+            keyword: 'cách chăm sóc răng miệng sau khi nhổ răng',
+            existingUrls: [],
+            ownWebsiteDomain: 'nhakhoasmile.vn',
+            maxSources: 10
+        );
+
+        // Phải giải mã được cả 3 nguồn hợp lệ (không bị trùng vertexaisearch.cloud.google.com) và loại Facebook + YouTube
+        $urls = array_column($sources, 'url');
+        $this->assertCount(3, $sources);
+        $this->assertNotContains('https://www.facebook.com/bvranghammat.vn/posts/123', $urls);
+        $this->assertNotContains('https://www.youtube.com/watch?v=abc', $urls);
+        // Nguồn bệnh viện Tier 1 (bvdaihoc.com.vn, vinmec.com) phải xếp trước blog thường (blognhakhoa.vn)
+        $this->assertSame(1, $sources[0]['authority_tier']);
+        $this->assertSame(1, $sources[1]['authority_tier']);
+        $this->assertSame('blognhakhoa.vn', $sources[2]['domain']);
+    }
+
+    public function test_fact_collection_excludes_facebook_youtube_and_prioritizes_hospital_sources(): void
+    {
+        $kw = $this->makeKeyword('chăm sóc sau nhổ răng ưu tiên nguồn');
+        $article = Article::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'website_id' => $this->website->id,
+            'keyword_id' => $kw->id,
+            'user_id' => $this->user->id,
+            'title' => 'Chăm sóc sau nhổ răng',
+            'slug' => 'cham-soc-sau-nho-rang-priority',
+            'focus_keyword' => 'chăm sóc sau nhổ răng',
+            'status' => ArticleStatus::DRAFT,
+        ]);
+
+        Http::fake([
+            'https://tamanhhospital.vn/huong-dan' => Http::response(
+                '<html><head><title>Bệnh viện Đa khoa Tâm Anh</title></head><body><p>Trong 24 giờ đầu sau nhổ răng, cần giữ cục máu đông ổn định và tránh súc miệng mạnh.</p></body></html>',
+                200,
+                ['Content-Type' => 'text/html; charset=UTF-8']
+            ),
+            'https://www.facebook.com/*' => Http::response('<html><body><p>Cắn gạc 30 phút sau nhổ răng.</p></body></html>', 200),
+            'https://www.youtube.com/*' => Http::response('<html><body><p>Cắn gạc 30 phút sau nhổ răng.</p></body></html>', 200),
+        ]);
+
+        $res = app(\App\Services\Quality\ArticleFactVerificationService::class)->collectAndVerifyForArticle(
+            article: $article,
+            brand: $this->brand,
+            explicitSources: [
+                ['url' => 'https://www.facebook.com/bvranghammat.vn/posts/1', 'title' => 'Facebook', 'origin' => 'serp'],
+                ['url' => 'https://www.youtube.com/watch?v=JtCMAKpLJMM', 'title' => 'YouTube', 'origin' => 'serp'],
+                ['url' => 'https://tamanhhospital.vn/huong-dan', 'title' => 'Bệnh viện Đa khoa Tâm Anh', 'origin' => 'serp'],
+            ],
+            useGeminiDiscovery: false
+        );
+
+        $this->assertSame(1, $res['urls_attempted']);
+        $this->assertSame(1, $res['urls_fetched']);
+        $this->assertCount(2, $res['excluded_urls']);
+        $this->assertSame(1, $res['verified_count']);
+
+        $factUrls = \App\Models\ArticleFact::where('article_id', $article->id)->pluck('source_url')->all();
+        $this->assertSame(['https://tamanhhospital.vn/huong-dan'], $factUrls);
+    }
+
+    public function test_gate_auto_repair_fixes_article_23_violations_in_max_2_rounds_without_weakening_human_gate(): void
+    {
+        $kw = $this->makeKeyword('cách chăm sóc răng miệng sau khi nhổ răng');
+        $article23 = Article::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'website_id' => $this->website->id,
+            'keyword_id' => $kw->id,
+            'user_id' => $this->user->id,
+            'title' => 'Cách Chăm Sóc Răng Miệng Sau Khi Nhổ Răng An Toàn Và Chuẩn Y Khoa',
+            'slug' => 'article-23-auto-repair-test',
+            'focus_keyword' => 'cách chăm sóc răng miệng sau khi nhổ răng',
+            'status' => ArticleStatus::REVIEW,
+            'content' => '<h2>Tầm quan trọng của việc vệ sinh răng miệng</h2>'
+                .'<figure class="wp-block-image"><img src="/storage/media/1/4-7a2f942a.webp" alt="Phòng khám" /></figure>'
+                .'<p>Trong 24–48 giờ đầu, cục máu đông hình thành tại huyệt ổ răng bảo vệ xương và thần kinh bên dưới.</p>'
+                .'<p>Trong thực tế lâm sàng, nhiều bệnh nhân vì sợ đụng vào mà không dám súc miệng suốt 3 ngày dẫn đến viêm ổ răng.</p>'
+                .'<h2>Hướng dẫn cầm máu và chườm lạnh</h2>'
+                .'<figure class="wp-block-image"><img src="/storage/media/1/4-7a2f942a.webp" alt="Phòng khám" /></figure>'
+                .'<p>Thời gian cho việc cắn gạc là khoảng 30 phút đến 45 phút theo hướng dẫn của bác sĩ.</p>'
+                .'<p>Bạn có thể lặp lại sau mỗi 1–2 giờ nếu vùng má vẫn còn sưng để tránh bỏng lạnh da.</p>'
+                .'<h3>Giai đoạn từ ngày thứ 3 đến ngày thứ 10: Khôi phục vệ sinh</h3>'
+                .'<p>Sau 24 giờ kể từ khi nhổ răng, bạn có thể sử dụng chải răng và chỉ nha khoa bình thường để giữ miệng sạch sẽ.</p>'
+                .'<p>Về súc miệng, sau 1 ngày phẫu thuật bạn nên súc miệng nhẹ nhàng bằng nước muối pha loãng, thực hiện khoảng 4–5 lần/ngày.</p>'
+                .'<h2>Kết luận</h2>'
+                .'<p>Chăm sóc đúng cách giúp vết thương phục hồi thuận lợi.</p>'
+                .'<p>Nếu bạn đang cân nhắc giải pháp thẩm mỹ, Smile Luxury Dental Clinic có các dịch vụ như bọc răng sứ Emax, dán sứ Veneer Thụy Sĩ hay niềng răng trong suốt Invisalign.</p>'
+                .'<blockquote><p>Thông tin trong bài viết mang tính chất tham khảo kiến thức y khoa.</p></blockquote>',
+        ]);
+
+        // Nạp đúng các article_facts đã xác minh từ nguồn bệnh viện (không có Facebook/YouTube)
+        $factsData = [
+            ['Trong 24–48 giờ đầu, cục máu đông hình thành tại huyệt ổ răng bảo vệ xương và thần kinh bên dưới.', 'https://benhvienthucuc.vn/nho-rang', 'Bệnh viện Đa khoa Quốc tế Thu Cúc'],
+            ['Thời gian cho việc cắn gạc là khoảng 30 phút đến 45 phút, hoặc tùy cơ địa theo hướng dẫn của Bác sĩ.', 'https://benhvienbmt.com/nho-rang', 'Bệnh viện Đại học Y Dược Buôn Ma Thuột'],
+            ['Sau 24 giờ kể từ khi nhổ răng, bạn có thể sử dụng chải răng và chỉ nha khoa bình thường để giữ miệng sạch sẽ.', 'https://tamanhhospital.vn/nho-rang', 'Bệnh viện Đa khoa Tâm Anh'],
+            ['Sau 1 ngày phẫu thuật, bạn nên súc miệng nhẹ nhàng bằng nước súc miệng có chứa chlorhexidine hoặc nước muối pha loãng.', 'https://tamanhhospital.vn/nho-rang', 'Bệnh viện Đa khoa Tâm Anh'],
+            ['Việc súc miệng nên thực hiện khoảng 4-5 lần/ ngày.', 'https://benhvienbmt.com/nho-rang', 'Bệnh viện Đại học Y Dược Buôn Ma Thuột'],
+        ];
+        foreach ($factsData as [$text, $url, $title]) {
+            \App\Models\ArticleFact::create([
+                'tenant_id' => $this->tenant->id,
+                'workspace_id' => $this->workspace->id,
+                'article_id' => $article23->id,
+                'claim_text' => $text,
+                'quote_text' => $text,
+                'source_url' => $url,
+                'source_domain' => parse_url($url, PHP_URL_HOST),
+                'source_title' => $title,
+                'source_origin' => 'serp',
+                'verification_status' => 'verified',
+                'verified_at' => now(),
+            ]);
+        }
+
+        // Trước khi sửa: bài #23 rớt đồng loạt 5 gate nội dung + gate người duyệt y khoa
+        $beforeGate = app(PublishContentGateService::class)->evaluate($article23, requireSystemApproval: false);
+        $this->assertFalse($beforeGate['passed']);
+        $beforeFailed = collect($beforeGate['checks'])->where('passed', false)->pluck('key')->all();
+        $this->assertContains('unverified_claims_blocked', $beforeFailed);
+        $this->assertContains('article_facts_grounded', $beforeFailed);
+        $this->assertContains('timeline_consistency_checked', $beforeFailed);
+        $this->assertContains('no_duplicate_images', $beforeFailed);
+        $this->assertContains('cta_topic_aligned', $beforeFailed);
+
+        // Chạy tự sửa theo gate (tối đa 2 vòng, chế độ deterministic không gọi mạng)
+        $repairResult = app(\App\Services\Quality\ArticleGateAutoRepairService::class)->repair(
+            article: $article23,
+            brand: $this->brand,
+            allowAiRewrite: false
+        );
+
+        $this->assertLessThanOrEqual(2, $repairResult['rounds_run']);
+        $this->assertGreaterThanOrEqual(1, $repairResult['rounds_run']);
+        $this->assertTrue($repairResult['auto_repairable_passed'], 'Mọi gate nội dung phải PASS sau tối đa 2 vòng tự sửa');
+
+        // Gate người duyệt chuyên môn y khoa (healthcare) VẪN PHẢI CHẶN — chứng minh KHÔNG nới gate!
+        $this->assertContains('medical_reviewer_required', $repairResult['final_failed_gates']);
+        $this->assertFalse($repairResult['gate_result']['passed']);
+
+        $article23->refresh();
+        $repairedHtml = (string) $article23->content;
+        $this->assertStringNotContainsString('Trong thực tế lâm sàng', $repairedHtml);
+        $this->assertStringNotContainsString('1–2 giờ', $repairedHtml);
+        $this->assertStringNotContainsString('bọc răng sứ Emax', $repairedHtml);
+        $this->assertSame(1, substr_count($repairedHtml, '/storage/media/1/4-7a2f942a.webp'));
+        $this->assertStringContainsString('<h2>Nguồn tham khảo</h2>', $repairedHtml);
+        $this->assertStringContainsString('tamanhhospital.vn', $repairedHtml);
+        $this->assertStringNotContainsString('facebook.com', $repairedHtml);
+        $this->assertStringNotContainsString('youtube.com', $repairedHtml);
+    }
+
+    public function test_editorial_policy_enforces_direct_intro_no_filler_and_single_source_stats(): void
+    {
+        $policy = app(GoogleSeoPolicyService::class);
+        $writingBlock = $policy->writingPolicyBlock(1500, 1200, 1800);
+
+        $this->assertStringContainsString('KHÔNG GHÉP 2 NGUỒN VÀO 1 CÂU', $writingBlock);
+        $this->assertStringContainsString('<h2>Nguồn tham khảo</h2>', $writingBlock);
+        $this->assertStringContainsString('Mở bài trả lời thẳng', $writingBlock);
+        $this->assertStringContainsString('KHÔNG MỞ MỤC BẰNG CÂU ĐỆM', $writingBlock);
+    }
 }

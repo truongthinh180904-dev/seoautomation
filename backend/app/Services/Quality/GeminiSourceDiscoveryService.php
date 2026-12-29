@@ -23,9 +23,11 @@ class GeminiSourceDiscoveryService
     public const MAX_INDEPENDENT_SOURCES = 10;
 
     public function __construct(
-        protected ?ArticleCostGuardService $costGuard = null
+        protected ?ArticleCostGuardService $costGuard = null,
+        protected ?SourceAuthorityPolicyService $authorityPolicy = null
     ) {
         $this->costGuard = $this->costGuard ?? app(ArticleCostGuardService::class);
+        $this->authorityPolicy = $this->authorityPolicy ?? app(SourceAuthorityPolicyService::class);
     }
 
     /**
@@ -60,8 +62,8 @@ class GeminiSourceDiscoveryService
         $model = (string) config('ai.providers.gemini.utility_model', 'gemini-2.5-flash');
         $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
 
-        $prompt = "Tìm tối đa {$limit} nguồn tài liệu độc lập, uy tín (cơ quan nhà nước, báo chí chính thống, hiệp hội chuyên ngành, nghiên cứu học thuật) liên quan đến chủ đề: \"{$keyword}\". "
-            .'Chỉ liệt kê nguồn thông tin để kiểm chứng dữ kiện, không lấy trang tự quảng cáo.';
+        $prompt = "Tìm tối đa {$limit} nguồn tài liệu độc lập, uy tín ưu tiên bệnh viện, cơ quan nhà nước (.gov.vn, .edu.vn, .org), hiệp hội chuyên ngành, nghiên cứu học thuật liên quan đến chủ đề: \"{$keyword}\". "
+            .'Chỉ liệt kê nguồn thông tin chính thống để kiểm chứng dữ kiện; TUYỆT ĐỐI không lấy Facebook, YouTube, TikTok hay trang tự quảng cáo.';
 
         try {
             $response = Http::withOptions([
@@ -124,7 +126,7 @@ class GeminiSourceDiscoveryService
 
             $rawCandidates = $this->extractUrlsFromGroundingPayload($payload);
 
-            return $this->filterIndependentSources($rawCandidates, $existingUrls, $ownWebsiteDomain, $limit);
+            return $this->filterIndependentSources($rawCandidates, $existingUrls, $ownWebsiteDomain, $limit, resolveRedirects: true);
         } catch (Throwable $e) {
             Log::warning('[GeminiSourceDiscovery] Exception while discovering sources', [
                 'article_id' => $article->id,
@@ -170,17 +172,19 @@ class GeminiSourceDiscoveryService
     }
 
     /**
-     * Lọc chỉ giữ tối đa $limit nguồn độc lập, hợp lệ, an toàn SSRF, không trùng SERP/domain nội bộ.
+     * Lọc chỉ giữ tối đa $limit nguồn độc lập, hợp lệ, an toàn SSRF, không trùng SERP/domain nội bộ,
+     * loại bỏ Facebook/YouTube và ưu tiên nguồn bệnh viện/cơ quan chính thức.
      *
      * @param  array<int, array{url: string, title: string}>  $rawCandidates
      * @param  array<int, string>  $existingUrls
-     * @return array<int, array{url: string, title: string, domain: string, origin: string}>
+     * @return array<int, array{url: string, title: string, domain: string, origin: string, authority_tier: int}>
      */
     public function filterIndependentSources(
         array $rawCandidates,
         array $existingUrls = [],
         ?string $ownWebsiteDomain = null,
-        int $limit = self::MAX_INDEPENDENT_SOURCES
+        int $limit = self::MAX_INDEPENDENT_SOURCES,
+        bool $resolveRedirects = false
     ): array {
         $seenUrls = [];
         $seenDomains = [];
@@ -200,18 +204,45 @@ class GeminiSourceDiscoveryService
 
         $results = [];
         foreach ($rawCandidates as $item) {
-            if (count($results) >= $limit) {
-                break;
-            }
-
             $url = trim((string) ($item['url'] ?? ''));
+            $title = trim((string) ($item['title'] ?? ''));
             if ($url === '' || ! UrlSafetyValidator::isSafeUrl($url)) {
                 continue;
             }
 
+            // Gemini Google Search Grounding trả URL redirect dạng vertexaisearch.cloud.google.com/grounding-api-redirect/...
+            // Nếu không giải mã redirect, tất cả chunk đều trùng 1 domain vertexaisearch.cloud.google.com và bị loại sạch sau chunk #0!
+            $isVertexRedirect = $this->isVertexGroundingRedirect($url);
+            if ($isVertexRedirect && $resolveRedirects) {
+                $resolved = $this->resolveGroundingRedirectUrl($url);
+                if ($resolved !== null && UrlSafetyValidator::isSafeUrl($resolved)) {
+                    $url = $resolved;
+                    $isVertexRedirect = $this->isVertexGroundingRedirect($url);
+                } else {
+                    // Không trả URL redirect chưa giải mã được của vertexaisearch vào danh sách nguồn
+                    continue;
+                }
+            }
+
             $normUrl = $this->normalizeUrl($url);
-            $domain = $this->extractDomain($url);
-            if ($domain === '' || isset($seenUrls[$normUrl]) || isset($seenDomains[$domain])) {
+            // Nếu vẫn là vertex redirect (vd trong môi trường test không mock HTTP redirect), dùng domain thật từ title nếu có
+            $domain = $isVertexRedirect && $this->looksLikeDomain($title)
+                ? $this->extractDomain($title)
+                : $this->extractDomain($url);
+
+            if ($domain === '' || isset($seenUrls[$normUrl])) {
+                continue;
+            }
+
+            // Loại tuyệt đối mạng xã hội/video (Facebook, YouTube, TikTok...)
+            if ($this->authorityPolicy->isExcludedDomain($domain) || $this->authorityPolicy->isExcludedDomain($url)) {
+                continue;
+            }
+
+            if (! $isVertexRedirect && isset($seenDomains[$domain])) {
+                continue;
+            }
+            if ($isVertexRedirect && $domain !== 'vertexaisearch.cloud.google.com' && isset($seenDomains[$domain])) {
                 continue;
             }
 
@@ -221,17 +252,99 @@ class GeminiSourceDiscoveryService
             }
 
             $seenUrls[$normUrl] = true;
-            $seenDomains[$domain] = true;
+            if ($domain !== 'vertexaisearch.cloud.google.com') {
+                $seenDomains[$domain] = true;
+            }
 
             $results[] = [
                 'url' => $url,
-                'title' => trim((string) ($item['title'] ?? '')) ?: $domain,
+                'title' => $title !== '' ? $title : $domain,
                 'domain' => $domain,
                 'origin' => 'gemini_search',
+                'authority_tier' => $this->authorityPolicy->authorityTier($domain),
             ];
         }
 
-        return $results;
+        // Sắp xếp nguồn bệnh viện / cơ quan chính thức (Tier 1) lên trước, rồi cắt theo $limit
+        usort($results, static fn (array $a, array $b): int => ($a['authority_tier'] ?? 3) <=> ($b['authority_tier'] ?? 3));
+
+        return array_slice($results, 0, $limit);
+    }
+
+    /**
+     * Giải mã URL redirect từ Vertex AI Search Grounding sang URL đích thật (kiểm tra SSRF trên mọi hop).
+     */
+    public function resolveGroundingRedirectUrl(string $redirectUrl, int $maxHops = 3): ?string
+    {
+        $current = trim($redirectUrl);
+
+        for ($hop = 0; $hop < $maxHops; $hop++) {
+            if (! UrlSafetyValidator::isSafeUrl($current)) {
+                return null;
+            }
+
+            try {
+                $response = Http::timeout(8)
+                    ->withHeaders([
+                        'User-Agent' => 'AuraSEO-FactVerifier/1.0 (+https://auraseo.vn)',
+                    ])
+                    ->withOptions([
+                        'allow_redirects' => false,
+                        'verify' => (bool) config('ai.http.verify_ssl', true),
+                    ])
+                    ->get($current);
+
+                $status = $response->status();
+                if (in_array($status, [301, 302, 303, 307, 308], true)) {
+                    $location = trim((string) $response->header('Location'));
+                    if ($location === '') {
+                        return null;
+                    }
+
+                    if (! preg_match('/^https?:\/\//i', $location)) {
+                        $parts = parse_url($current);
+                        $scheme = $parts['scheme'] ?? 'https';
+                        $host = $parts['host'] ?? '';
+                        $location = str_starts_with($location, '//')
+                            ? $scheme.':'.$location
+                            : $scheme.'://'.$host.'/'.ltrim($location, '/');
+                    }
+
+                    if (! UrlSafetyValidator::isSafeUrl($location)) {
+                        return null;
+                    }
+
+                    $current = $location;
+                    if (! $this->isVertexGroundingRedirect($current)) {
+                        return $current;
+                    }
+
+                    continue;
+                }
+
+                return $this->isVertexGroundingRedirect($current) ? null : $current;
+            } catch (Throwable) {
+                return null;
+            }
+        }
+
+        return $this->isVertexGroundingRedirect($current) ? null : $current;
+    }
+
+    protected function isVertexGroundingRedirect(string $url): bool
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $path = (string) parse_url($url, PHP_URL_PATH);
+
+        return $host === 'vertexaisearch.cloud.google.com'
+            && str_contains($path, 'grounding-api-redirect');
+    }
+
+    protected function looksLikeDomain(string $value): bool
+    {
+        $clean = trim(strtolower($value));
+
+        return $clean !== '' && (bool) preg_match('/^[a-z0-9][a-z0-9\-]*(?:\.[a-z0-9\-]+)+$/', $clean);
     }
 
     protected function normalizeUrl(string $url): string

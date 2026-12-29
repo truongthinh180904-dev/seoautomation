@@ -99,7 +99,7 @@ class SEOAutoFixService
 
         $fresh = $article->fresh(['keyword', 'wordpressSite', 'website', 'brandKnowledge', 'user']);
 
-        // Auto-Fix cũng bắt buộc qua bước đối chiếu lại với article_facts và dữ liệu doanh nghiệp đã xác minh
+        // Auto-Fix cũng bắt buộc qua vòng sửa lỗi theo Publish Gate (tối đa 2 vòng) và đối chiếu lại với article_facts
         try {
             $brandModel = $fresh->brandKnowledge;
             if (! $brandModel && $fresh->website_id) {
@@ -108,6 +108,14 @@ class SEOAutoFixService
                     ->orderByDesc('is_default')
                     ->first();
             }
+
+            app(\App\Services\Quality\ArticleGateAutoRepairService::class)->repair(
+                article: $fresh,
+                brand: $brandModel,
+                allowAiRewrite: ! app()->environment('testing')
+            );
+            $fresh = $fresh->fresh(['keyword', 'wordpressSite', 'website', 'brandKnowledge', 'user']);
+
             $groundingCheck = app(\App\Services\Quality\ArticleFactVerificationService::class)
                 ->verifyArticleGroundedAgainstFacts($fresh, $brandModel);
 
