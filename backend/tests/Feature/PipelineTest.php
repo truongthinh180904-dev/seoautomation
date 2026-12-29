@@ -481,7 +481,7 @@ class PipelineTest extends TestCase
     {
         Http::fake([
             'https://site.example.com/wp-json/wp/v2/posts*' => Http::response([
-                ['id' => 101, 'title' => 'Bài viết liên quan mẫu', 'link' => 'https://site.example.com/bai-101'],
+                ['id' => 101, 'title' => 'Kinh nghiệm du lịch Đà Lạt tự túc', 'link' => 'https://site.example.com/bai-101', 'status' => 'publish'],
             ], 200),
         ]);
 

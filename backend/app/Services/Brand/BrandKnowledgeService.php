@@ -420,11 +420,10 @@ class BrandKnowledgeService
             }
         }
 
+        // Lưu ý bảo mật chống bịa claim: KHÔNG đưa unique_selling_points chưa xác minh vào prompt viết bài.
+        // Chỉ những tuyên bố đã có bằng chứng & người xác nhận trong eeat_credentials.verified_claims (Tier A bên dưới) mới được phép nêu.
         if (! empty($kb->unique_selling_points) && is_array($kb->unique_selling_points)) {
-            $usps = implode('; ', array_filter($kb->unique_selling_points));
-            if ($usps !== '') {
-                $lines[] = '- Unique Selling Points (USPs — tham khảo định hướng, KHÔNG tự động là claim đã xác minh nếu chưa có bằng chứng & người xác nhận trong verified_claims): '.$usps;
-            }
+            $lines[] = '- Lưu ý nghiêm ngặt về USP/Tuyên bố ưu thế: TUYỆT ĐỐI KHÔNG nêu bất kỳ cam kết bảo hành, bằng cấp/tu nghiệp nước ngoài hay chuẩn quốc tế/Châu Âu nào trừ khi có mặt rõ ràng trong danh sách TIER A VERIFIED CLAIMS bên dưới.';
         }
 
         if (! empty($kb->product_catalog) && is_array($kb->product_catalog)) {
@@ -850,9 +849,7 @@ class BrandKnowledgeService
         $parts[] = 'Model: '.$kb->business_model;
         $parts[] = 'Tone: '.($kb->tone_of_voice ?: 'professional');
 
-        if (! empty($kb->unique_selling_points) && is_array($kb->unique_selling_points)) {
-            $parts[] = 'USPs: '.implode(', ', array_slice($kb->unique_selling_points, 0, 3));
-        }
+        // Không đưa unique_selling_points chưa xác minh vào brand_voice_summary để tránh lọt vào các prompt khác.
 
         $summary = implode(' | ', $parts);
 

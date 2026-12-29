@@ -91,6 +91,18 @@ class ArticleMutationService
                     $imageUrl = '/storage/'.ltrim($imageUrl, '/');
                 }
 
+                // Nếu trong bài đã từng gắn source_url ngoài nhưng nay đã có ảnh local đã nén -> thay sang local URL
+                $sourceUrl = trim((string) ($asset->source_url ?? ''));
+                if ($sourceUrl !== '' && $sourceUrl !== $imageUrl) {
+                    if ($content !== '' && str_contains($content, $sourceUrl)) {
+                        $content = str_replace([$sourceUrl, e($sourceUrl)], $imageUrl, $content);
+                        $contentChanged = true;
+                    }
+                    if ($locked->featured_image_url === $sourceUrl) {
+                        $updates['featured_image_url'] = $imageUrl;
+                    }
+                }
+
                 $role = (string) data_get($asset->metadata, 'role', 'inline');
                 if (empty($locked->featured_image_url) && empty($updates['featured_image_url'])) {
                     $updates['featured_image_url'] = $imageUrl;
@@ -102,8 +114,14 @@ class ArticleMutationService
 
                 if ($content !== '' && ! str_contains($content, $imageUrl)) {
                     $safeUrl = e($imageUrl);
-                    $safeAlt = e((string) ($asset->alt_text ?: $locked->focus_keyword ?: $locked->title));
-                    $safeCaption = e((string) ($asset->caption ?: $asset->alt_text ?: ''));
+                    $cleanAlt = self::sanitizeMediaText((string) ($asset->alt_text ?? ''));
+                    if ($cleanAlt === '') {
+                        $cleanAlt = trim((string) ($locked->focus_keyword ?: $locked->title));
+                    }
+                    $cleanCaption = self::sanitizeMediaText((string) ($asset->caption ?? ''));
+
+                    $safeAlt = e($cleanAlt);
+                    $safeCaption = e($cleanCaption);
                     $figure = "\n<figure class=\"wp-block-image size-large\"><img src=\"{$safeUrl}\" alt=\"{$safeAlt}\" loading=\"lazy\" />";
                     if ($safeCaption !== '') {
                         $figure .= "<figcaption>{$safeCaption}</figcaption>";
@@ -135,5 +153,61 @@ class ArticleMutationService
 
             return $locked->fresh();
         });
+    }
+
+    /**
+     * Thay thế URL ảnh bên ngoài trong bài viết và featured_image_url sang URL file local đã nén WebP.
+     */
+    public function replaceImageUrlInArticle(int $articleId, string $oldUrl, string $newUrl): ?Article
+    {
+        $oldUrl = trim($oldUrl);
+        $newUrl = trim($newUrl);
+        if ($oldUrl === '' || $newUrl === '' || $oldUrl === $newUrl) {
+            return Article::find($articleId);
+        }
+
+        return $this->mutate($articleId, function (Article $locked) use ($oldUrl, $newUrl) {
+            $updates = [];
+            $content = (string) $locked->content;
+            $escapedOld = e($oldUrl);
+
+            if ($content !== '' && (str_contains($content, $oldUrl) || str_contains($content, $escapedOld))) {
+                $updates['content'] = str_replace([$escapedOld, $oldUrl], e($newUrl), $content);
+            }
+
+            if ($locked->featured_image_url === $oldUrl) {
+                $updates['featured_image_url'] = $newUrl;
+            }
+
+            if (! empty($updates)) {
+                $locked->forceFill($updates)->save();
+            }
+
+            return $locked->fresh();
+        });
+    }
+
+    /**
+     * Loại bỏ tên file ảnh kỹ thuật (IMG_1234.jpg, DSC_001.png, 28368615508_3dd464f9e7_b.jpg...) khỏi alt/figcaption.
+     */
+    public static function sanitizeMediaText(string $text): string
+    {
+        $clean = trim(strip_tags($text));
+        if ($clean === '') {
+            return '';
+        }
+
+        // Bỏ đường dẫn/tên file có đuôi ảnh hoặc tiền tố camera (IMG_, DSC_, PXL_, photo-...)
+        $clean = (string) preg_replace('/\b[\w\-.\/]+\.(?:jpe?g|png|webp|gif|bmp|tiff?|svg|heic|raw)\b/iu', '', $clean);
+        $clean = (string) preg_replace('/\b(?:IMG|DSC|DSCN|PXL|MVIMG|DCIM|Screenshot|Screen\s*Shot|Photo)[_\-\s]?\d[\w\-]*\b/iu', '', $clean);
+        $clean = (string) preg_replace('/\b\d{6,}[a-z0-9_\-]*\b/iu', '', $clean);
+        $clean = trim((string) preg_replace('/\s+/u', ' ', $clean), " \t\n\r\0\x0B-_|:;,.()");
+
+        // Nếu chỉ còn vài ký tự vô nghĩa hoặc không có chữ cái
+        if ($clean === '' || mb_strlen($clean, 'UTF-8') < 3 || ! preg_match('/\p{L}/u', $clean)) {
+            return '';
+        }
+
+        return $clean;
     }
 }

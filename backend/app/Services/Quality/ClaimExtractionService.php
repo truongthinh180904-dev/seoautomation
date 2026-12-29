@@ -135,9 +135,9 @@ class ClaimExtractionService
         $patterns = [
             'medical_absolute' => '/cấy\s+ghép\s+implant\s+không\s+đau|không\s+đau\s+100%|cam\s+kết\s+(?:chữa\s+)?khỏi\s+100%|chữa\s+khỏi\s+(?:hoàn\s+toàn|vĩnh\s+viễn)\s+100%|an\s+toàn\s+tuyệt\s+đối\s+100%/iu',
             'warranty' => '/bảo\s+hành[^.,;\n]{0,50}(?:\d+\s*năm|trọn\s+đời)/iu',
-            'qualification' => '/tu\s+nghiệp[^.,;\n]{0,50}(?:đức|thụy\s+sĩ|mỹ|nhật|châu\s+âu|pháp|hàn\s+quốc)|hơn\s+\d+\s+năm\s+kinh\s+nghiệm/iu',
+            'qualification' => '/tu\s+nghiệp[^.;\n]{0,60}(?:đức|thụy\s+sĩ|mỹ|nhật|châu\s+âu|pháp|hàn\s+quốc|anh|úc|singapore|nước\s+ngoài)|hơn\s+\d+\s+năm\s+kinh\s+nghiệm/iu',
             'license' => '/giấy\s+phép[^.,;\n]{0,35}số\s*[:#]?\s*[A-Z0-9\/\-]{3,}/iu',
-            'certification' => '/(?:đạt\s+chuẩn|chứng\s+nhận|chứng\s+chỉ)\s+(?:ISO\s*\d+|FDA|CE|Bộ\s+Y\s+tế|Sở\s+Y\s+tế)[^.,;\n]{0,40}/iu',
+            'certification' => '/(?:đạt\s+chuẩn|chứng\s+nhận|chứng\s+chỉ)\s+(?:ISO\s*\d+|FDA|CE|Bộ\s+Y\s+tế|Sở\s+Y\s+tế)[^.,;\n]{0,40}|(?:(?:đạt|theo|định\s+hướng|tiêu|công\s+nghệ|chất\s+lượng)\s+)?chuẩn\s+(?:châu\s+âu|âu\s+mỹ|mỹ|đức|thụy\s+sĩ|nhật\s+bản|hàn\s+quốc|quốc\s+tế|5\s*sao)/iu',
             'achievement' => '/(?:hơn|trên)\s+\d[\d.,]*\s+(?:ca\s+(?:điều\s+trị|thành\s+công|implant|niềng\s+răng)|khách\s+hàng\s+hài\s+lòng)|(?:đứng\s+)?số\s+1\s+(?:tại|ở)\s+[^.,;\n]{2,40}/iu',
         ];
 

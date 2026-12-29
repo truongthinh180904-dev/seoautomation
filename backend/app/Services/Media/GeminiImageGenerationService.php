@@ -346,9 +346,18 @@ class GeminiImageGenerationService
             $content = (string) $locked->content;
             if ($content !== '' && ! str_contains($content, $imageUrl)) {
                 $safeUrl = e($imageUrl);
-                $safeAlt = e($alt);
-                $safeCaption = e($caption);
-                $figure = "\n<figure class=\"wp-block-image size-large\"><img src=\"{$safeUrl}\" alt=\"{$safeAlt}\" loading=\"lazy\" /><figcaption>{$safeCaption}</figcaption></figure>\n";
+                $cleanAlt = ArticleMutationService::sanitizeMediaText($alt);
+                if ($cleanAlt === '') {
+                    $cleanAlt = trim((string) ($locked->focus_keyword ?: $locked->title));
+                }
+                $cleanCaption = ArticleMutationService::sanitizeMediaText($caption);
+                $safeAlt = e($cleanAlt);
+                $safeCaption = e($cleanCaption);
+                $figure = "\n<figure class=\"wp-block-image size-large\"><img src=\"{$safeUrl}\" alt=\"{$safeAlt}\" loading=\"lazy\" />";
+                if ($safeCaption !== '') {
+                    $figure .= "<figcaption>{$safeCaption}</figcaption>";
+                }
+                $figure .= "</figure>\n";
 
                 if (preg_match_all('/<\/h2>/i', $content, $matches, PREG_OFFSET_CAPTURE)) {
                     $existingImgs = substr_count($content, '<img');
@@ -425,14 +434,15 @@ class GeminiImageGenerationService
         $text = mb_strtolower(trim((string) ($article->focus_keyword.' '.$article->title.' '.$article->website?->niche)), 'UTF-8');
 
         return match (true) {
-            (bool) preg_match('/nha\s+khoa|răng|implant|niềng|veneer|tẩy\s+trắng/u', $text) => 'dental clinic',
-            (bool) preg_match('/y\s+tế|bệnh\s+viện|phòng\s+khám|bác\s+sĩ|sức\s+khỏe/u', $text) => 'medical doctor',
-            (bool) preg_match('/spa|thẩm\s+mỹ|làm\s+đẹp|da\s+liễu/u', $text) => 'skincare spa',
-            (bool) preg_match('/bất\s+động\s+sản|căn\s+hộ|chung\s+cư|nhà\s+đất/u', $text) => 'modern apartment',
-            (bool) preg_match('/luật|pháp\s+lý|doanh\s+nghiệp/u', $text) => 'law office',
-            (bool) preg_match('/tài\s+chính|ngân\s+hàng|đầu\s+tư|chứng\s+khoán/u', $text) => 'business finance',
-            (bool) preg_match('/công\s+nghệ|phần\s+mềm|cloud|seo|marketing/u', $text) => 'software office',
-            default => 'business office',
+            (bool) preg_match('/niềng\s+răng|chỉnh\s+nha|hàm\s+duy\s+trì|mắc\s+cài/u', $text) => 'orthodontic dental care',
+            (bool) preg_match('/nha\s+khoa|răng|implant|veneer|tẩy\s+trắng/u', $text) => 'dental clinic dentist',
+            (bool) preg_match('/y\s+tế|bệnh\s+viện|phòng\s+khám|bác\s+sĩ|sức\s+khỏe/u', $text) => 'medical doctor clinic',
+            (bool) preg_match('/spa|thẩm\s+mỹ|làm\s+đẹp|da\s+liễu/u', $text) => 'skincare dermatology clinic',
+            (bool) preg_match('/bất\s+động\s+sản|căn\s+hộ|chung\s+cư|nhà\s+đất/u', $text) => 'modern apartment architecture',
+            (bool) preg_match('/luật|pháp\s+lý|doanh\s+nghiệp/u', $text) => 'law office consultation',
+            (bool) preg_match('/tài\s+chính|ngân\s+hàng|đầu\s+tư|chứng\s+khoán/u', $text) => 'financial planning office',
+            (bool) preg_match('/công\s+nghệ|phần\s+mềm|cloud|seo|marketing/u', $text) => 'software engineering office',
+            default => '',
         };
     }
 

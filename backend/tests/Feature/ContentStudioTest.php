@@ -464,10 +464,11 @@ class ContentStudioTest extends TestCase
         $mockAiService->shouldReceive('complete')
             ->once()
             ->withArgs(function (AIRequestDTO $dto) {
-                // Kiểm tra system prompt phải chứa thông tin thương hiệu
+                // Kiểm tra system prompt chứa thông tin thương hiệu & E-E-A-T đã xác minh, KHÔNG chèn USP chưa xác minh
                 return str_contains($dto->systemPrompt, 'Aura Health AI')
                     && str_contains($dto->systemPrompt, 'authoritative')
-                    && str_contains($dto->systemPrompt, 'Nghiên cứu lâm sàng minh bạch');
+                    && str_contains($dto->systemPrompt, 'BS.CKI Nguyễn Văn An')
+                    && ! str_contains($dto->systemPrompt, 'Nghiên cứu lâm sàng minh bạch');
             })
             ->andReturn(new AIResponseDTO(
                 content: 'Nội dung đã được biên tập theo giọng văn chuyên gia y khoa.',

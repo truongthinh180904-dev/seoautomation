@@ -467,7 +467,8 @@ class BrandKnowledgeTest extends TestCase
         $injectedPrompt = $response->json('data.injected_prompt');
 
         $this->assertStringContainsString('Nha Khoa Aura', $contextText);
-        $this->assertStringContainsString('Công nghệ cấy ghép Thụy Sĩ', $contextText);
+        // USP chưa xác minh KHÔNG được chèn thẳng vào prompt để tránh AI tự bịa claim không có bằng chứng
+        $this->assertStringNotContainsString('Công nghệ cấy ghép Thụy Sĩ', $contextText);
         $this->assertStringContainsString('STRICT TABOO WORDS', $contextText);
         $this->assertStringContainsString('rẻ rách', $contextText);
 

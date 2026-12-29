@@ -197,6 +197,15 @@ class AiOrchestratorTest extends TestCase
             'tone_of_voice' => 'Chuyên gia y khoa uy tín và ân cần',
             'target_personas' => ['Khách hàng 25-45 tuổi', 'Người cần bọc răng sứ thẩm mỹ'],
             'unique_selling_points' => ['100% Bác sĩ tu nghiệp Pháp', 'Bảo hành trọn đời'],
+            'eeat_credentials' => [
+                'verified_claims' => [
+                    [
+                        'claim' => 'Quy trình vô trùng 1 chiều tại phòng khám',
+                        'evidence' => 'Biên bản kiểm tra Sở Y tế số 12/2025',
+                        'verified_by' => 'BS.CKI Trần Minh',
+                    ],
+                ],
+            ],
             'taboo_words' => ['răng đểu', 'chữa cháy', 'kém chất lượng'],
             'preferred_terms' => ['Răng sứ cao cấp Emax', 'Công nghệ vô trùng'],
             'custom_rules' => 'Luôn nhắc đến tiêu chuẩn vô trùng phòng khám ở phần kết bài.',
@@ -208,7 +217,10 @@ class AiOrchestratorTest extends TestCase
         $this->assertStringContainsString('Nha Khoa Smile Tech Global', $prompt);
         $this->assertStringContainsString('Kiến tạo nụ cười hoàn mỹ', $prompt);
         $this->assertStringContainsString('Chuyên gia y khoa uy tín và ân cần', $prompt);
-        $this->assertStringContainsString('100% Bác sĩ tu nghiệp Pháp', $prompt);
+        // Claim chưa xác minh (USP không có trong verified_claims) KHÔNG được đưa vào prompt
+        $this->assertStringNotContainsString('100% Bác sĩ tu nghiệp Pháp', $prompt);
+        // Claim đã xác minh có bằng chứng & người xác nhận ĐƯỢC đưa vào prompt
+        $this->assertStringContainsString('Quy trình vô trùng 1 chiều tại phòng khám', $prompt);
         $this->assertStringContainsString('TABOO WORDS', $prompt);
         $this->assertStringContainsString('răng đểu', $prompt);
         $this->assertStringContainsString('Răng sứ cao cấp Emax', $prompt);

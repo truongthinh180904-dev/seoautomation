@@ -771,11 +771,17 @@ class ContentStrategyService
             }
         }
 
-        // 2. Lấy thêm các bài viết cùng Website để gợi ý liên kết nội bộ tự nhiên (loại chính bài đang viết)
+        // 2. CHỈ lấy các bài viết ĐÃ ĐĂNG (status = published) cùng Website và ĐÚNG CHỦ ĐỀ (loại chính bài đang viết)
         $currentArticleId = isset($brief['article_id']) ? (int) $brief['article_id'] : null;
+        $targetTopicText = trim(implode(' ', array_filter([
+            (string) ($keyword->keyword ?? ''),
+            (string) ($brief['primary_keyword'] ?? ''),
+            (string) ($brief['topic_description'] ?? ''),
+        ])));
 
         $existingArticles = Article::query()
             ->where('website_id', $website->id)
+            ->where('status', \App\Enums\ArticleStatus::PUBLISHED)
             ->whereNotNull('slug')
             ->where('slug', '!=', '')
             ->whereNotNull('title')
@@ -783,15 +789,21 @@ class ContentStrategyService
                 $q->whereNull('keyword_id')->orWhere('keyword_id', '!=', $keyword->id);
             })
             ->when($currentArticleId, fn ($q) => $q->where('id', '!=', $currentArticleId))
+            ->orderByDesc('published_at')
             ->orderByDesc('id')
-            ->limit(6)
-            ->get(['id', 'keyword_id', 'title', 'slug', 'focus_keyword', 'wordpress_post_url']);
+            ->limit(25)
+            ->get(['id', 'keyword_id', 'title', 'slug', 'focus_keyword', 'wordpress_post_url', 'status', 'published_at']);
 
         $baseUrl = rtrim($website->url ?: ('https://'.$website->domain), '/');
         foreach ($existingArticles as $art) {
             if ((int) $art->keyword_id === (int) $keyword->id) {
                 continue;
             }
+            $candidateTopicText = trim((string) ($art->focus_keyword.' '.$art->title));
+            if (! self::isTopicallyRelevantInternalLink($targetTopicText, $candidateTopicText)) {
+                continue;
+            }
+
             $url = $art->wordpress_post_url ?: ($baseUrl.'/'.ltrim((string) $art->slug, '/'));
             $links[] = [
                 'title' => (string) $art->title,
@@ -804,6 +816,83 @@ class ContentStrategyService
         }
 
         return $links;
+    }
+
+    /**
+     * Kiểm tra bài viết ứng viên có cùng chủ đề/cụm nội dung để chèn Internal Link hợp lệ hay không.
+     * Tránh chèn link lạc chủ đề (ví dụ chèn "bọc răng sứ thẩm mỹ" vào bài "chăm sóc răng miệng sau khi niềng răng").
+     */
+    public static function isTopicallyRelevantInternalLink(string $targetText, string $candidateText): bool
+    {
+        $target = mb_strtolower(trim($targetText), 'UTF-8');
+        $candidate = mb_strtolower(trim($candidateText), 'UTF-8');
+
+        if ($target === '' || $candidate === '') {
+            return false;
+        }
+
+        // Chặn chéo các cụm dịch vụ chuyên biệt khác hẳn nhau (chỉ áp dụng khi mỗi bên thuộc cụm chuyên biệt riêng)
+        $exclusiveClusters = [
+            'orthodontics' => '/niềng\s+răng|chỉnh\s+nha|mắc\s+cài|hàm\s+duy\s+trì|invisalign/u',
+            'porcelain' => '/bọc\s+răng\s+sứ|dán\s+sứ|veneer|mão\s+sứ/u',
+            'implant' => '/cấy\s+ghép\s+implant|trồng\s+răng\s+implant/u',
+            'whitening' => '/tẩy\s+trắng\s+răng/u',
+        ];
+
+        $targetClusters = [];
+        $candidateClusters = [];
+        foreach ($exclusiveClusters as $clusterKey => $pattern) {
+            if (preg_match($pattern, $target)) {
+                $targetClusters[] = $clusterKey;
+            }
+            if (preg_match($pattern, $candidate)) {
+                $candidateClusters[] = $clusterKey;
+            }
+        }
+
+        if (! empty($targetClusters) && ! empty($candidateClusters) && empty(array_intersect($targetClusters, $candidateClusters))) {
+            return false;
+        }
+
+        $stopwords = [
+            'là', 'gì', 'cách', 'hướng', 'dẫn', 'giá', 'bao', 'nhiêu', 'chi', 'phí', 'bảng', 'tốt', 'nhất',
+            'uy', 'tín', 'thẩm', 'mỹ', 'dịch', 'vụ', 'tại', 'ở', 'sau', 'khi', 'trước', 'cho', 'của', 'về',
+            'và', 'hoặc', 'với', 'có', 'không', 'nên', 'cần', 'lưu', 'ý', 'kinh', 'nghiệm', 'review', 'top',
+            'chuẩn', 'khoa', 'học', 'mới', 'năm', 'toàn', 'tập', 'chi', 'tiết', 'a-z', 'quận', 'tphcm', 'hà', 'nội',
+            'the', 'and', 'for', 'with', 'how', 'best', 'guide', 'price', 'cost',
+        ];
+
+        // Các danh từ gốc quá rộng: một mình nó không đủ chứng minh đúng chủ đề nếu không có từ đặc thù đi kèm
+        $overbroadSingleTokens = ['răng', 'miệng', 'nha', 'khoa', 'da', 'nhà', 'xe', 'máy', 'hàng', 'bệnh', 'thuốc', 'sản', 'phẩm'];
+
+        $tokenize = static function (string $text) use ($stopwords): array {
+            preg_match_all('/[\p{L}\p{N}]{2,}/u', $text, $m);
+            $out = [];
+            foreach ($m[0] ?? [] as $tok) {
+                if (in_array($tok, $stopwords, true) || is_numeric($tok)) {
+                    continue;
+                }
+                $out[] = $tok;
+            }
+
+            return array_values(array_unique($out));
+        };
+
+        $targetTokens = $tokenize($target);
+        $candidateTokens = $tokenize($candidate);
+        $shared = array_values(array_intersect($targetTokens, $candidateTokens));
+
+        if (empty($shared)) {
+            return false;
+        }
+
+        $specificShared = array_values(array_diff($shared, $overbroadSingleTokens));
+        if (! empty($specificShared)) {
+            return true;
+        }
+
+        // Nếu chỉ trùng các từ rộng (vd "nha" + "khoa" trong bài tổng quan "nha khoa uy tín"), yêu cầu trùng >= 2 từ
+        return count($shared) >= 2;
     }
 
     /**

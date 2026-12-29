@@ -79,10 +79,24 @@ class FactSheetExtractorService
             $bp = is_array($brand->business_profile) ? $brand->business_profile : [];
             $eeat = is_array($brand->eeat_credentials) ? $brand->eeat_credentials : [];
 
+            // Chỉ đưa verified_claims đã có đủ claim + evidence + verified_by; KHÔNG đưa unique_selling_points chưa xác minh vào prompt.
+            $verifiedClaims = [];
+            foreach ((array) ($eeat['verified_claims'] ?? []) as $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+                $c = trim((string) ($item['claim'] ?? $item['text'] ?? ''));
+                $ev = trim((string) ($item['evidence'] ?? ''));
+                $vb = trim((string) ($item['verified_by'] ?? ''));
+                if ($c !== '' && $ev !== '' && $vb !== '') {
+                    $verifiedClaims[] = ['claim' => $c, 'evidence' => $ev, 'verified_by' => $vb];
+                }
+            }
+
             $brandFacts = array_filter([
                 'brand_name' => $brand->brand_name,
                 'tagline' => $brand->tagline,
-                'unique_selling_points' => array_values(array_filter((array) ($brand->unique_selling_points ?? []))),
+                'verified_claims' => $verifiedClaims,
                 'products_services' => array_values(array_filter((array) ($brand->product_catalog ?? []))),
                 'contact_info' => array_filter([
                     'hotline' => $bp['hotline'] ?? $bp['phone'] ?? null,

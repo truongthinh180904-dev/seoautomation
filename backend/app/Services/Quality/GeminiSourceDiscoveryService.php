@@ -64,7 +64,9 @@ class GeminiSourceDiscoveryService
             .'Chỉ liệt kê nguồn thông tin để kiểm chứng dữ kiện, không lấy trang tự quảng cáo.';
 
         try {
-            $response = Http::timeout(25)
+            $response = Http::withOptions([
+                'verify' => (bool) config('ai.http.verify_ssl', true),
+            ])->timeout(25)
                 ->withHeaders(['Content-Type' => 'application/json'])
                 ->post($endpoint, [
                     'contents' => [

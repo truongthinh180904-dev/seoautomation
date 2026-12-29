@@ -18,6 +18,7 @@ class ArticleContentFormatter
                 : $this->plainTextToHtml($content, $title);
         }
 
+        $content = $this->convertMarkdownLinksToHtml($content);
         $content = $this->stripDuplicateTitle($content, $title);
         $content = $this->normalizeHeadings($content);
         $content = $this->normalizeParagraphs($content);
@@ -26,6 +27,67 @@ class ArticleContentFormatter
         $content = $this->sanitizeHtml($content);
 
         return trim($content);
+    }
+
+    /**
+     * Chuyển đổi các link dạng Markdown [anchor](url) thành thẻ <a href="url">anchor</a> kể cả bên trong HTML.
+     * Bỏ qua cú pháp ảnh ![alt](url) và chặn URL nguy hiểm (javascript:, data:, vbscript:).
+     */
+    public function convertMarkdownLinksToHtml(string $content): string
+    {
+        if (! str_contains($content, '](')) {
+            return $content;
+        }
+
+        // Chỉ xử lý phần văn bản ngoài thẻ HTML (và không xử lý bên trong thẻ <a> đã mở)
+        $parts = preg_split('/(<[^>]+>)/u', $content, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if (! is_array($parts)) {
+            return $content;
+        }
+
+        $insideAnchor = false;
+        foreach ($parts as &$part) {
+            if ($part === '') {
+                continue;
+            }
+
+            if (str_starts_with($part, '<')) {
+                if (preg_match('/^<a\b/i', $part)) {
+                    $insideAnchor = true;
+                } elseif (preg_match('/^<\/a>/i', $part)) {
+                    $insideAnchor = false;
+                }
+
+                continue;
+            }
+
+            if ($insideAnchor || ! str_contains($part, '](')) {
+                continue;
+            }
+
+            $part = (string) preg_replace_callback(
+                '/(?<!!)\[([^\[\]\n]{1,200})\]\(\s*([^\s\)]+)\s*\)/u',
+                static function (array $m): string {
+                    $anchor = trim($m[1]);
+                    $url = trim($m[2]);
+
+                    if ($anchor === '' || $url === '') {
+                        return $m[0];
+                    }
+
+                    // Chỉ cho phép URL http(s) hoặc đường dẫn tương đối bắt đầu bằng /
+                    if (! preg_match('/^(?:https?:\/\/|\/(?!\/))/i', $url)) {
+                        return e($anchor);
+                    }
+
+                    return '<a href="'.e($url).'">'.e($anchor).'</a>';
+                },
+                $part
+            );
+        }
+        unset($part);
+
+        return implode('', $parts);
     }
 
     public function sanitizeHtml(string $html): string
@@ -70,6 +132,19 @@ class ArticleContentFormatter
 
         $inline = static function (string $text): string {
             $escaped = e($text);
+            $escaped = preg_replace_callback(
+                '/(?<!!)\[([^\[\]\n]{1,200})\]\(\s*([^\s\)]+)\s*\)/u',
+                static function (array $m): string {
+                    $anchor = trim($m[1]);
+                    $url = html_entity_decode(trim($m[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    if ($anchor === '' || ! preg_match('/^(?:https?:\/\/|\/(?!\/))/i', $url)) {
+                        return $anchor !== '' ? $anchor : $m[0];
+                    }
+
+                    return '<a href="'.e($url).'">'.$anchor.'</a>';
+                },
+                $escaped
+            ) ?? $escaped;
             $escaped = preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', $escaped) ?? $escaped;
             $escaped = preg_replace('/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/u', '<em>$1</em>', $escaped) ?? $escaped;
             $escaped = preg_replace('/`([^`]+)`/u', '<code>$1</code>', $escaped) ?? $escaped;

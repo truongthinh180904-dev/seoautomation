@@ -40,42 +40,74 @@ class ImageOptimizationService
 
         $outputMimeType = $this->outputMimeType($image, $mimeType);
 
-        $maxSizeBytes = 100 * 1024; // 100KB
+        $maxSizeBytes = max(10, (int) config('media.optimization.max_size_kb', 100)) * 1024;
         $optimized = null;
 
         // Try converting oversized PNGs to WebP/JPEG to save size
         if ($outputMimeType === 'image/png') {
             $optimized = $this->encode($image, $outputMimeType, 9);
             if ($optimized && strlen($optimized) > $maxSizeBytes) {
-                if (! $this->hasTransparency($image)) {
-                    $outputMimeType = 'image/jpeg';
-                } else {
+                if (function_exists('imagewebp')) {
                     $outputMimeType = 'image/webp';
+                } elseif (! $this->hasTransparency($image)) {
+                    $outputMimeType = 'image/jpeg';
                 }
             }
         }
 
         if ($outputMimeType !== 'image/png') {
             $initialQuality = ($outputMimeType === 'image/webp') ? $this->webpQuality() : $this->jpegQuality();
-            $quality = $initialQuality;
-            do {
-                $optimized = $this->encode($image, $outputMimeType, $quality);
-                if (! $optimized || strlen($optimized) <= $maxSizeBytes) {
-                    break;
+            $optimized = $this->encodeWithinSizeBudget($image, $outputMimeType, $initialQuality, $maxSizeBytes);
+
+            // Nếu ảnh chi tiết cao vẫn vượt trần dung lượng (<= 100KB), giảm kích thước ngang thêm tối đa 2 bước
+            $downscaleAttempts = 0;
+            while ($optimized && strlen($optimized) > $maxSizeBytes && $width > 640 && $downscaleAttempts < 2) {
+                $targetWidth = max(640, (int) round($width * 0.8));
+                $targetHeight = max(1, (int) round($height * ($targetWidth / $width)));
+                $resized = imagecreatetruecolor($targetWidth, $targetHeight);
+
+                if (in_array($outputMimeType, ['image/png', 'image/webp'], true)) {
+                    imagealphablending($resized, false);
+                    imagesavealpha($resized, true);
                 }
-                $quality -= 10;
-            } while ($quality >= 40);
+
+                imagecopyresampled($resized, $image, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
+                imagedestroy($image);
+                $image = $resized;
+                $width = $targetWidth;
+                $height = $targetHeight;
+                $downscaleAttempts++;
+
+                $optimized = $this->encodeWithinSizeBudget($image, $outputMimeType, min($initialQuality, 76), $maxSizeBytes);
+            }
         } else {
             $optimized = $this->encode($image, $outputMimeType, 9);
         }
 
         imagedestroy($image);
 
-        if (! $optimized || strlen($optimized) >= $originalSize) {
+        $convertedToWebp = ($outputMimeType === 'image/webp' && $mimeType !== 'image/webp');
+        if (! $optimized || (strlen($optimized) >= $originalSize && ! ($convertedToWebp && strlen($optimized) <= $maxSizeBytes))) {
             return $this->result($contents, $mimeType, false, $originalSize, $width, $height);
         }
 
         return $this->result($optimized, $outputMimeType, true, $originalSize, $width, $height);
+    }
+
+    protected function encodeWithinSizeBudget(\GdImage $image, string $mimeType, int $initialQuality, int $maxSizeBytes): ?string
+    {
+        $quality = $initialQuality;
+        $optimized = null;
+
+        do {
+            $optimized = $this->encode($image, $mimeType, $quality);
+            if (! $optimized || strlen($optimized) <= $maxSizeBytes) {
+                break;
+            }
+            $quality -= 8;
+        } while ($quality >= 30);
+
+        return $optimized;
     }
 
     protected function encode(\GdImage $image, string $mimeType, ?int $qualityOverride = null): ?string
@@ -126,6 +158,10 @@ class ImageOptimizationService
 
     protected function outputMimeType(\GdImage $image, string $mimeType): string
     {
+        if (config('media.optimization.prefer_webp', true) && function_exists('imagewebp')) {
+            return 'image/webp';
+        }
+
         if (
             $mimeType !== 'image/jpeg'
             && config('media.optimization.convert_to_jpeg', true)

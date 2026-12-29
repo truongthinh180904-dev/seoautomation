@@ -27,14 +27,36 @@ class InternalLinkingService
             'Authorization' => 'Basic '.$auth,
         ])->get($apiUrl.'/wp/v2/posts', [
             'search' => $keyword,
-            'per_page' => $limit,
-            '_fields' => 'id,title,link',
+            'status' => 'publish',
+            'per_page' => max($limit * 2, $limit),
+            '_fields' => 'id,title,link,status',
         ]);
 
-        if ($response->successful()) {
-            return $response->json() ?? [];
+        if (! $response->successful()) {
+            return [];
         }
 
-        return [];
+        $posts = (array) ($response->json() ?? []);
+        $filtered = [];
+        foreach ($posts as $post) {
+            $status = strtolower((string) ($post['status'] ?? 'publish'));
+            if ($status !== 'publish') {
+                continue;
+            }
+            $title = is_array($post['title'] ?? null)
+                ? strip_tags((string) ($post['title']['rendered'] ?? ''))
+                : strip_tags((string) ($post['title'] ?? ''));
+
+            if (! \App\Services\Article\ContentStrategyService::isTopicallyRelevantInternalLink($keyword, $title)) {
+                continue;
+            }
+
+            $filtered[] = $post;
+            if (count($filtered) >= $limit) {
+                break;
+            }
+        }
+
+        return $filtered;
     }
 }

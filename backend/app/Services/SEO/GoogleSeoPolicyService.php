@@ -21,6 +21,7 @@ class GoogleSeoPolicyService
    - TUYỆT ĐỐI không sao chép cấu trúc hay nội dung đối thủ một cách máy móc.
 3. Cấu trúc H1 -> H2 -> H3 logic, mạch lạc, không trùng ý:
    - H1 thể hiện chủ đề chính rõ ràng; mỗi H2 giải quyết một khía cạnh độc lập; H3 phân tích chi tiết, ví dụ thực tế hoặc hướng dẫn thực hiện.
+   - CHỈ dùng nhãn "Bước 1, Bước 2, ..." cho các mục thật sự là quy trình thực hiện theo trình tự thao tác/thời gian. TUYỆT ĐỐI KHÔNG gắn "Bước 1, Bước 2" cho danh sách tiêu chí đánh giá, chế độ ăn uống, nhóm lưu ý, lợi ích hoặc ưu nhược điểm.
    - KHÔNG tạo heading vô nghĩa chỉ để nhồi từ khóa (chống Keyword Stuffing & Search-Engine-First).
 4. Không kéo dài dàn ý giả tạo:
    - Số lượng mục H2/H3 phải vừa đủ để giải quyết trọn vẹn ý định tìm kiếm (không nhồi mục thừa chỉ để chạy theo số từ).
@@ -64,7 +65,9 @@ TXT;
 - Trả về DUY NHẤT JSON hợp lệ gồm 3 khóa: title, content, excerpt (không bọc markdown ```json).
 - content phải là HTML sạch chuẩn WordPress: chỉ dùng <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <blockquote>, <table>, <thead>, <tbody>, <tr>, <th>, <td>.
 - KHÔNG dùng thẻ <h1> trong content (vì title đã lưu riêng) và KHÔNG lặp lại title ở đầu content.
-- Với các bước/ý con nằm dưới một <h2> (ví dụ "Bước 1", "Bước 2", từng tiêu chí), PHẢI dùng thẻ <h3> thay vì <p><strong>...</strong> để phân cấp heading chuẩn.
+- Với các ý con nằm dưới một <h2>, PHẢI dùng thẻ <h3> thay vì <p><strong>...</strong> để phân cấp heading chuẩn.
+- CHỈ dùng đánh số "Bước 1", "Bước 2", ... khi phần nội dung đó thật sự là một quy trình thực hiện theo trình tự thao tác bắt buộc (ví dụ: quy trình vệ sinh răng 4 bước). TUYỆT ĐỐI KHÔNG dùng "Bước 1, Bước 2" cho chế độ ăn uống, tiêu chí lựa chọn, lưu ý chăm sóc, lợi ích hay ưu nhược điểm — hãy đặt tiêu đề H3 trực tiếp theo nội dung.
+- Chèn link bằng thẻ HTML chuẩn <a href="...">anchor text</a>; TUYỆT ĐỐI KHÔNG viết link dạng Markdown [text](url) trong HTML. Chỉ chèn Internal Link đã được cung cấp từ danh sách bài viết đã xuất bản và đúng chủ đề.
 - Đoạn văn ngắn gọn 2–4 câu; dùng danh sách gạch đầu dòng (<ul>/<ol>) và ít nhất 1 bảng so sánh hoặc bảng tóm tắt tiêu chí (<table>) khi phù hợp để người đọc quét nhanh.
 - Chèn Internal Links tự nhiên với anchor text giàu ngữ nghĩa nếu có trong danh sách cơ hội liên kết; chèn 1–2 External Link uy tín (chỉ dùng URL thật đã được cung cấp trong dữ liệu/nguồn chính thống, thêm rel="noopener noreferrer", tuyệt đối không tự bịa URL).
 - Cuối bài có mục <h2>Câu hỏi thường gặp</h2> (trả lời thẳng, ngắn gọn, chính xác từng câu) và mục <h2>Kết luận</h2> kèm CTA tự nhiên, đúng mục đích trang.

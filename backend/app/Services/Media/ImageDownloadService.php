@@ -3,6 +3,7 @@
 namespace App\Services\Media;
 
 use App\Models\MediaAsset;
+use App\Services\Article\ArticleMutationService;
 use App\Services\Security\UrlSafetyValidator;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -12,7 +13,12 @@ class ImageDownloadService
 {
     protected array $allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
-    public function __construct(protected ImageOptimizationService $optimizer) {}
+    public function __construct(
+        protected ImageOptimizationService $optimizer,
+        protected ?ArticleMutationService $mutationService = null
+    ) {
+        $this->mutationService = $this->mutationService ?? app(ArticleMutationService::class);
+    }
 
     public function download(MediaAsset $asset): MediaAsset
     {
@@ -52,7 +58,10 @@ class ImageDownloadService
             $image['extension']
         );
 
-        Storage::put($path, $image['contents']);
+        // Lưu vào public disk để cả màn hình xem trước trong app lẫn WordPressMediaService đều dùng chung file WebP đã nén
+        Storage::disk('public')->put($path, $image['contents']);
+
+        $publicUrl = '/storage/'.ltrim($path, '/');
 
         $asset->update([
             'local_path' => $path,
@@ -65,8 +74,18 @@ class ImageDownloadService
                 'width' => $image['width'],
                 'height' => $image['height'],
                 'optimized' => $image['optimized'],
+                'public_url' => $publicUrl,
             ]),
         ]);
+
+        // Đồng bộ thay URL ngoài trong nội dung bài viết và featured_image_url sang file local đã nén WebP
+        if ($asset->article_id && $asset->source_url) {
+            $this->mutationService->replaceImageUrlInArticle(
+                (int) $asset->article_id,
+                (string) $asset->source_url,
+                $publicUrl
+            );
+        }
 
         return $asset->fresh();
     }

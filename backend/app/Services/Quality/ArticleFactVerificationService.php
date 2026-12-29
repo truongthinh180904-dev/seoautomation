@@ -342,6 +342,7 @@ class ArticleFactVerificationService
                     ])
                     ->withOptions([
                         'allow_redirects' => false,
+                        'verify' => (bool) config('ai.http.verify_ssl', true),
                     ])
                     ->get($currentUrl);
 

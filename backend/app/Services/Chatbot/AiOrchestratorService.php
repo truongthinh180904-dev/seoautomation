@@ -789,11 +789,22 @@ class AiOrchestratorService
             }
         }
 
-        if (! empty($kb->unique_selling_points) && is_array($kb->unique_selling_points)) {
-            $usps = implode('; ', array_filter($kb->unique_selling_points));
-            if ($usps !== '') {
-                $parts[] = '- Điểm bán hàng độc nhất (USPs): '.$usps;
+        // Chỉ cung cấp các tuyên bố đã có bằng chứng & người xác nhận (verified_claims); KHÔNG đưa unique_selling_points chưa xác minh vào prompt.
+        $verifiedClaims = [];
+        $eeat = is_array($kb->eeat_credentials ?? null) ? $kb->eeat_credentials : [];
+        foreach ((array) ($eeat['verified_claims'] ?? []) as $item) {
+            if (! is_array($item)) {
+                continue;
             }
+            $c = trim((string) ($item['claim'] ?? $item['text'] ?? ''));
+            $ev = trim((string) ($item['evidence'] ?? ''));
+            $vb = trim((string) ($item['verified_by'] ?? ''));
+            if ($c !== '' && $ev !== '' && $vb !== '') {
+                $verifiedClaims[] = $c.' (Bằng chứng: '.$ev.' — Xác nhận: '.$vb.')';
+            }
+        }
+        if (! empty($verifiedClaims)) {
+            $parts[] = '- Tuyên bố thương hiệu đã xác minh (Verified Claims): '.implode('; ', $verifiedClaims);
         }
 
         if (! empty($kb->taboo_words) && is_array($kb->taboo_words)) {
