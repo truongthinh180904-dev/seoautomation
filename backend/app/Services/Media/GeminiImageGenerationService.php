@@ -425,14 +425,14 @@ class GeminiImageGenerationService
         $text = mb_strtolower(trim((string) ($article->focus_keyword.' '.$article->title.' '.$article->website?->niche)), 'UTF-8');
 
         return match (true) {
-            (bool) preg_match('/nha\s+khoa|răng|implant|niềng|veneer|tẩy\s+trắng/u', $text) => 'modern dental clinic dentist smile',
-            (bool) preg_match('/y\s+tế|bệnh\s+viện|phòng\s+khám|bác\s+sĩ|sức\s+khỏe/u', $text) => 'medical clinic doctor healthcare',
-            (bool) preg_match('/spa|thẩm\s+mỹ|làm\s+đẹp|da\s+liễu/u', $text) => 'beauty clinic skincare spa',
-            (bool) preg_match('/bất\s+động\s+sản|căn\s+hộ|chung\s+cư|nhà\s+đất/u', $text) => 'modern apartment architecture interior',
-            (bool) preg_match('/luật|pháp\s+lý|doanh\s+nghiệp/u', $text) => 'business legal consultation office',
-            (bool) preg_match('/tài\s+chính|ngân\s+hàng|đầu\s+tư|chứng\s+khoán/u', $text) => 'finance business analytics office',
-            (bool) preg_match('/công\s+nghệ|phần\s+mềm|cloud|seo|marketing/u', $text) => 'software technology workspace laptop',
-            default => 'professional business office consultation',
+            (bool) preg_match('/nha\s+khoa|răng|implant|niềng|veneer|tẩy\s+trắng/u', $text) => 'dental clinic',
+            (bool) preg_match('/y\s+tế|bệnh\s+viện|phòng\s+khám|bác\s+sĩ|sức\s+khỏe/u', $text) => 'medical doctor',
+            (bool) preg_match('/spa|thẩm\s+mỹ|làm\s+đẹp|da\s+liễu/u', $text) => 'skincare spa',
+            (bool) preg_match('/bất\s+động\s+sản|căn\s+hộ|chung\s+cư|nhà\s+đất/u', $text) => 'modern apartment',
+            (bool) preg_match('/luật|pháp\s+lý|doanh\s+nghiệp/u', $text) => 'law office',
+            (bool) preg_match('/tài\s+chính|ngân\s+hàng|đầu\s+tư|chứng\s+khoán/u', $text) => 'business finance',
+            (bool) preg_match('/công\s+nghệ|phần\s+mềm|cloud|seo|marketing/u', $text) => 'software office',
+            default => 'business office',
         };
     }
 

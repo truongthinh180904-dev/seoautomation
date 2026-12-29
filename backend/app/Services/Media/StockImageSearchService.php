@@ -20,7 +20,12 @@ class StockImageSearchService
             $images = array_merge($images, $this->searchUnsplash($query, $limit - count($images), $workspaceId));
         }
 
-        // Free no-key fallback (Wikimedia Commons) so stock mode ALWAYS finds real photos at $0 cost
+        // Free no-key Creative Commons API (Openverse by WordPress.org) — reliable real photos at $0 cost
+        if (count($images) < $limit) {
+            $images = array_merge($images, $this->searchOpenverse($query, $limit - count($images)));
+        }
+
+        // Secondary free no-key fallback (Wikimedia Commons)
         if (count($images) < $limit) {
             $images = array_merge($images, $this->searchWikimediaCommons($query, $limit - count($images)));
         }
@@ -133,6 +138,64 @@ class StockImageSearchService
 
             return true;
         }));
+    }
+
+    protected function searchOpenverse(string $query, int $limit): array
+    {
+        try {
+            $response = Http::withOptions([
+                'verify' => (bool) config('ai.http.verify_ssl', true),
+            ])->timeout(15)
+                ->withHeaders(['User-Agent' => 'AuraSEO/1.0 (https://auraseo.vn)'])
+                ->get('https://api.openverse.org/v1/images/', [
+                    'q' => $query,
+                    'page_size' => min(20, max(5, $limit * 3)),
+                    'aspect_ratio' => 'wide',
+                    'license_type' => 'commercial',
+                    'mature' => 'false',
+                ]);
+
+            if (! $response->successful()) {
+                return [];
+            }
+
+            $results = [];
+            foreach ((array) $response->json('results', []) as $item) {
+                $url = trim((string) ($item['url'] ?? ''));
+                if ($url === '' || ! str_starts_with($url, 'http')) {
+                    continue;
+                }
+
+                // Bỏ qua SVG/GIF hoặc ảnh quá nhỏ
+                $ext = strtolower((string) pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
+                if (in_array($ext, ['svg', 'gif', 'bmp', 'tif', 'tiff'], true)) {
+                    continue;
+                }
+                $width = (int) ($item['width'] ?? 0);
+                if ($width > 0 && $width < 500) {
+                    continue;
+                }
+
+                $creator = trim((string) ($item['creator'] ?? 'Openverse'));
+                $license = strtoupper(trim((string) ($item['license'] ?? 'CC')));
+
+                $results[] = [
+                    'url' => $url,
+                    'alt' => trim((string) ($item['title'] ?? '')) ?: $query,
+                    'caption' => trim("Photo by {$creator} ({$license})"),
+                    'provider' => 'openverse',
+                    'credit' => (string) ($item['foreign_landing_url'] ?? 'https://openverse.org'),
+                ];
+
+                if (count($results) >= $limit) {
+                    break;
+                }
+            }
+
+            return $results;
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     protected function searchWikimediaCommons(string $query, int $limit): array
