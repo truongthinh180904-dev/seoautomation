@@ -31,6 +31,13 @@ export interface BusinessProfileInfo {
   pricing_info?: string;
 }
 
+export interface VerifiedClaimItem {
+  claim: string;
+  evidence: string;
+  verified_by: string;
+  verified_at?: string;
+}
+
 export interface EeatCredentialsInfo {
   expert_team?: string[];
   verified_qualifications?: string[];
@@ -40,6 +47,7 @@ export interface EeatCredentialsInfo {
   reference_sources?: string[];
   content_reviewer?: string;
   content_reviewer_credentials?: string;
+  verified_claims?: VerifiedClaimItem[];
 }
 
 export interface BrandOrientationInfo {

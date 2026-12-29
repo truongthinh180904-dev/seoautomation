@@ -11,71 +11,37 @@ use App\Services\Brand\IndustryProfileRegistry;
 class YmylPolicyService
 {
     public function __construct(
-        protected ?IndustryProfileRegistry $industryRegistry = null
+        protected ?IndustryProfileRegistry $industryRegistry = null,
+        protected ?IndustryRiskPolicyService $riskPolicy = null
     ) {
         $this->industryRegistry = $this->industryRegistry ?? app(IndustryProfileRegistry::class);
+        $this->riskPolicy = $this->riskPolicy ?? app(IndustryRiskPolicyService::class);
     }
 
     /**
-     * Xác định website (hoặc brand đi kèm) có thuộc nhóm ngành YMYL hay không.
+     * Xác định website (hoặc brand đi kèm) có bị cấm tự động duyệt/đăng hay không
+     * (bao gồm toàn bộ ngành YMYL high: healthcare/legal/finance, cộng beauty, real_estate, và các ngành medium/other).
      */
     public function isYmylWebsite(?Website $website, ?BrandKnowledgeBase $brand = null): bool
     {
-        if (! $brand && $website) {
-            $brand = BrandKnowledgeBase::query()
-                ->where('website_id', $website->id)
-                ->orderByDesc('is_default')
-                ->first();
-        }
-
-        if ($brand) {
-            $profile = $brand->industry_profile;
-            if (is_array($profile) && $this->isProfileYmyl($profile)) {
-                return true;
-            }
-        }
-
-        if ($website) {
-            $industryKey = $this->industryRegistry->detectIndustry([
-                'primary_industry' => (string) ($website->niche ?? ''),
-                'brand_name' => (string) ($website->name ?? ''),
-                'company_intro' => (string) ($website->domain ?? ''),
-            ]);
-
-            $profile = $this->industryRegistry->getProfile($industryKey);
-            if ($this->isProfileYmyl($profile)) {
-                return true;
-            }
-        }
-
-        return false;
+        return ! $this->riskPolicy->canAutoPublishWebsite($website, $brand);
     }
 
     /**
-     * Xác định bài viết có thuộc ngành YMYL hay không.
+     * Xác định bài viết có bị cấm tự động duyệt/đăng hay không.
      */
     public function isYmylArticle(Article $article): bool
     {
-        $brand = null;
-        if ($article->brand_knowledge_id) {
-            $brand = BrandKnowledgeBase::find($article->brand_knowledge_id);
-        }
-
-        $website = $article->relationLoaded('website')
-            ? $article->website
-            : ($article->website_id ? Website::find($article->website_id) : null);
-
-        return $this->isYmylWebsite($website, $brand);
+        return ! $this->riskPolicy->canAutoPublishArticle($article);
     }
 
     /**
-     * Kiểm tra bài viết đã được người dùng duyệt tường minh hay chưa.
+     * Kiểm tra bài viết đã được người dùng duyệt tường minh và nội dung chưa bị sửa sau khi duyệt hay chưa.
      */
     public function hasHumanApproval(Article $article): bool
     {
         return $article->status === ArticleStatus::APPROVED
-            && filled($article->reviewed_by)
-            && filled($article->approved_at);
+            && $article->hasValidMedicalApproval();
     }
 
     /**

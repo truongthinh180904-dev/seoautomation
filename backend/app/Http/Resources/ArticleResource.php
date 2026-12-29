@@ -60,7 +60,18 @@ class ArticleResource extends JsonResource
             'review_pipeline_report' => $this->review_pipeline_report ?? data_get($this->quality_report, 'review_pipeline_4_roles'),
             'output_package' => data_get($this->quality_report, 'output_package_19_fields'),
             'approval_required' => $this->approval_required,
+            'reviewed_by' => $this->reviewed_by,
             'approved_at' => $this->approved_at,
+            'medical_reviewed_by' => $this->medical_reviewed_by,
+            'medical_reviewer_name' => $this->medical_reviewer_name,
+            'medical_approved_at' => $this->medical_approved_at,
+            'has_valid_approval' => $this->resource->hasValidMedicalApproval(),
+            'risk_policy' => app(\App\Services\Quality\IndustryRiskPolicyService::class)->resolveForArticle($this->resource),
+            'reviewer' => $this->whenLoaded('reviewer', fn () => $this->reviewer ? [
+                'id' => $this->reviewer->id,
+                'name' => $this->reviewer->name,
+                'email' => $this->reviewer->email,
+            ] : null),
             'keyword' => $this->whenLoaded('keyword', fn () => [
                 'id' => $this->keyword->id,
                 'keyword' => $this->keyword->keyword,

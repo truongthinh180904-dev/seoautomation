@@ -105,6 +105,10 @@ export function ContentGenerationModal({
   const [competitorUrls, setCompetitorUrls] = useState<string>('');
   const [desiredImageCount, setDesiredImageCount] = useState<number>(3);
   const [specialRequirements, setSpecialRequirements] = useState<string>('');
+  const [verifiedEntities, setVerifiedEntities] = useState<Array<{ name: string; source_url: string; address?: string; license?: string }>>([]);
+  const [entityName, setEntityName] = useState<string>('');
+  const [entitySourceUrl, setEntitySourceUrl] = useState<string>('');
+  const [entityAddress, setEntityAddress] = useState<string>('');
 
   useEffect(() => {
     if (initialPrimaryKeyword) {
@@ -168,6 +172,7 @@ export function ContentGenerationModal({
         reference_urls: referenceUrls.trim() || undefined,
         internal_link_urls: internalLinkUrls.trim() || undefined,
         competitor_urls: competitorUrls.trim() || undefined,
+        verified_entities: verifiedEntities.length > 0 ? verifiedEntities : undefined,
         desired_image_count: desiredImageCount,
         special_requirements: specialRequirements.trim() || undefined,
       };
@@ -469,6 +474,88 @@ export function ContentGenerationModal({
                   onChange={(e) => setDesiredImageCount(Math.max(1, Math.min(10, Number(e.target.value) || 3)))}
                 />
               </div>
+            </div>
+
+            <div className="space-y-2 rounded-[12px] border border-[#E8EDF3] bg-[#F8FAFC] p-3.5">
+              <div>
+                <label className="text-sm font-medium text-[#172B4D]">
+                  Danh sách đơn vị đã xác minh nguồn (Verified Entities — bắt buộc cho bài dạng Top)
+                </label>
+                <p className="text-xs text-[#667085]">
+                  Mỗi mục cần có URL nguồn kiểm chứng độc lập (không tính trang đối thủ tự quảng cáo).
+                </p>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <Input
+                  placeholder="Tên đơn vị / phòng khám"
+                  value={entityName}
+                  onChange={(e) => setEntityName(e.target.value)}
+                  className="bg-white text-xs"
+                />
+                <Input
+                  placeholder="URL nguồn xác minh (https://...)"
+                  value={entitySourceUrl}
+                  onChange={(e) => setEntitySourceUrl(e.target.value)}
+                  className="bg-white text-xs"
+                />
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Địa chỉ (tùy chọn)"
+                    value={entityAddress}
+                    onChange={(e) => setEntityAddress(e.target.value)}
+                    className="bg-white text-xs"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0 text-xs"
+                    onClick={() => {
+                      if (!entityName.trim() || !entitySourceUrl.trim()) {
+                        toast.error('Cần nhập Tên đơn vị và URL nguồn xác minh.');
+                        return;
+                      }
+                      setVerifiedEntities((prev) => [
+                        ...prev,
+                        {
+                          name: entityName.trim(),
+                          source_url: entitySourceUrl.trim(),
+                          address: entityAddress.trim() || undefined,
+                        },
+                      ]);
+                      setEntityName('');
+                      setEntitySourceUrl('');
+                      setEntityAddress('');
+                    }}
+                  >
+                    Thêm
+                  </Button>
+                </div>
+              </div>
+              {verifiedEntities.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  {verifiedEntities.map((ent, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#E8EDF3] bg-white px-3 py-1.5 text-xs"
+                    >
+                      <div className="min-w-0 truncate">
+                        <span className="font-semibold text-[#172B4D]">{ent.name}</span>
+                        <span className="text-[#667085]"> · {ent.source_url}</span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-2 text-[11px] text-red-600"
+                        onClick={() => setVerifiedEntities((prev) => prev.filter((_, i) => i !== idx))}
+                      >
+                        Xóa
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">

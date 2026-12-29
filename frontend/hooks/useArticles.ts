@@ -80,6 +80,17 @@ export function useArticleActions() {
     },
   });
 
+  const approveArticle = useMutation({
+    mutationFn: async ({ id, reviewer_name, review_notes }: { id: number; reviewer_name?: string; review_notes?: string }) => {
+      const { data } = await apiClient.post(`/articles/${id}/approve`, { reviewer_name, review_notes });
+      return data;
+    },
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: ['article', id] });
+      queryClient.invalidateQueries({ queryKey: ['articles'] });
+    },
+  });
+
   const publishArticle = useMutation({
     mutationFn: async (id: number) => {
       await apiClient.post(`/articles/${id}/approve-publish`);
@@ -118,5 +129,5 @@ export function useArticleActions() {
     },
   });
 
-  return { updateArticle, deleteArticle, retryArticle, autoFixArticle, publishArticle, generateImages, generateArticle };
+  return { updateArticle, deleteArticle, retryArticle, autoFixArticle, approveArticle, publishArticle, generateImages, generateArticle };
 }

@@ -86,9 +86,16 @@ class ArticleController extends Controller
         $article = $this->repository->findByIdForTenant($id, $request->user()->tenant_id);
 
         if (($request->validated()['status'] ?? null) === ArticleStatus::APPROVED->value && ! $wasApproved) {
+            if (! $this->canApproveArticle($request->user(), $article)) {
+                return response()->json([
+                    'message' => 'Bạn không có quyền phê duyệt bài viết này.',
+                ], 403);
+            }
+
             $article->forceFill([
                 'approved_at' => now(),
                 'reviewed_by' => $request->user()->id,
+                'approved_content_hash' => $article->computeContentApprovalHash(),
             ])->save();
             ArticleApproved::dispatch($article->fresh(['keyword', 'wordpressSite', 'user']));
         }
@@ -159,11 +166,76 @@ class ArticleController extends Controller
         ]);
     }
 
+    /**
+     * Phê duyệt từng bài viết (tách biệt với bước xuất bản; chỉ người có quyền mới được duyệt;
+     * lưu lại ai duyệt, lúc nào và hash nội dung tại thời điểm duyệt).
+     */
+    public function approve(int $id, Request $request): JsonResponse
+    {
+        $article = $this->repository->findByIdForTenant($id, $request->user()->tenant_id);
+        if (! $article) {
+            abort(404);
+        }
+
+        if (! $this->canApproveArticle($request->user(), $article)) {
+            return response()->json([
+                'message' => 'Bạn không có quyền phê duyệt bài viết này. Chỉ quản trị viên hoặc biên tập viên mới được duyệt.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'reviewer_name' => ['nullable', 'string', 'max:255'],
+            'review_notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $policy = app(\App\Services\Quality\IndustryRiskPolicyService::class)->resolveForArticle($article);
+        $brandReviewer = null;
+        if ($article->website_id) {
+            $brand = \App\Models\BrandKnowledgeBase::query()
+                ->where('website_id', $article->website_id)
+                ->when($article->brand_knowledge_id, fn ($q) => $q->where('id', $article->brand_knowledge_id))
+                ->orderByDesc('is_default')
+                ->first();
+            $brandReviewer = trim((string) data_get($brand?->eeat_credentials, 'content_reviewer', '')) ?: null;
+        }
+
+        $reviewerName = trim((string) ($validated['reviewer_name'] ?? '')) ?: $brandReviewer;
+        if ($policy['requires_specialist_reviewer'] && empty($reviewerName)) {
+            return response()->json([
+                'message' => 'Ngành rủi ro cao ('.$policy['industry_key'].') bắt buộc nhập tên người duyệt chuyên môn hoặc khai báo trong hồ sơ Brand Knowledge.',
+            ], 422);
+        }
+
+        $article->approveMedicalReview(
+            $request->user()->id,
+            $reviewerName ?: ($request->user()->name ?? null)
+        );
+
+        $updateMeta = [
+            'status' => ArticleStatus::APPROVED,
+        ];
+        if (! empty($validated['review_notes'])) {
+            $updateMeta['review_notes'] = $validated['review_notes'];
+        }
+        $article->forceFill($updateMeta)->save();
+
+        return response()->json([
+            'message' => 'Đã phê duyệt bài viết thành công.',
+            'article' => new ArticleResource($article->fresh(['keyword', 'wordpressSite', 'user', 'reviewer'])),
+        ]);
+    }
+
     public function approveAndPublish(int $id, Request $request): JsonResponse
     {
         $article = $this->repository->findByIdForTenant($id, $request->user()->tenant_id);
         if (! $article) {
             abort(404);
+        }
+
+        if (! $this->canApproveArticle($request->user(), $article)) {
+            return response()->json([
+                'message' => 'Bạn không có quyền phê duyệt và xuất bản bài viết này.',
+            ], 403);
         }
 
         if (! $article->wordpress_site_id) {
@@ -246,6 +318,12 @@ class ArticleController extends Controller
         $article = $this->repository->findByIdForTenant($id, $request->user()->tenant_id);
         if (! $article) {
             abort(404);
+        }
+
+        if (! $this->canApproveArticle($request->user(), $article)) {
+            return response()->json([
+                'message' => 'Bạn không có quyền phê duyệt và lên lịch bài viết này.',
+            ], 403);
         }
 
         if (! $article->wordpress_site_id) {
@@ -486,6 +564,7 @@ class ArticleController extends Controller
             'reference_urls' => $validated['reference_urls'] ?? ($keyword->meta['content_brief']['reference_urls'] ?? null),
             'internal_link_urls' => $validated['internal_link_urls'] ?? ($keyword->meta['content_brief']['internal_link_urls'] ?? null),
             'competitor_urls' => $validated['competitor_urls'] ?? ($keyword->meta['content_brief']['competitor_urls'] ?? null),
+            'verified_entities' => $validated['verified_entities'] ?? ($keyword->meta['content_brief']['verified_entities'] ?? null),
             'desired_image_count' => $validated['desired_image_count'] ?? ($keyword->meta['content_brief']['desired_image_count'] ?? null),
             'special_requirements' => $validated['special_requirements'] ?? ($keyword->meta['content_brief']['special_requirements'] ?? null),
             'content_type' => $validated['content_type'] ?? ($keyword->meta['content_brief']['content_type'] ?? 'auto'),
@@ -593,6 +672,49 @@ class ArticleController extends Controller
             'message' => 'AI article generation queued.',
             'article' => new ArticleResource($article->fresh(['keyword', 'wordpressSite', 'user'])),
         ], 202);
+    }
+
+    /**
+     * Kiểm tra quyền phê duyệt bài viết: chỉ Super Admin / Admin / Editor (và trong workspace chỉ Owner / Admin / Editor).
+     */
+    protected function canApproveArticle(?\App\Models\User $user, \App\Models\Article $article): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $allowedSystemRoles = [
+            \App\Enums\UserRole::SUPER_ADMIN,
+            \App\Enums\UserRole::ADMIN,
+            \App\Enums\UserRole::EDITOR,
+        ];
+
+        if (! in_array($user->role, $allowedSystemRoles, true)) {
+            return false;
+        }
+
+        if ($article->workspace_id) {
+            $member = \App\Models\WorkspaceMember::query()
+                ->where('workspace_id', $article->workspace_id)
+                ->where('user_id', $user->id)
+                ->where('is_active', true)
+                ->first();
+
+            if ($member) {
+                $roleVal = $member->role instanceof \App\Enums\WorkspaceMemberRole
+                    ? $member->role->value
+                    : (string) $member->role;
+
+                return in_array($roleVal, ['owner', 'admin', 'editor'], true);
+            }
+
+            $workspace = \App\Models\Workspace::find($article->workspace_id);
+            if ($workspace && (int) $workspace->owner_id === (int) $user->id) {
+                return true;
+            }
+        }
+
+        return true;
     }
 
     protected function attachKeywordMediaToArticle($keyword, $article): void

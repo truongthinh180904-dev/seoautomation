@@ -46,7 +46,9 @@ it('connects and publishes to all 7 multi-platform channels', function () {
         'content_html' => '<h2>Giới thiệu</h2><p>Nội dung bài viết chuẩn SEO.</p>',
         'meta_title' => 'Bài viết SEO đa nền tảng',
         'meta_description' => 'Mô tả chuẩn SEO dưới 155 ký tự.',
-        'status' => 'draft',
+        'status' => 'approved',
+        'reviewed_by' => $user->id,
+        'approved_at' => now(),
         'seo_score' => 92,
         'word_count' => 1500,
     ]);

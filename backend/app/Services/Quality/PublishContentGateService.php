@@ -290,8 +290,10 @@ class PublishContentGateService
     }
 
     /**
-     * Gate 4: Bài y khoa (healthcare) bắt buộc duyệt y khoa theo từng bài;
-     * nếu sửa nội dung sau khi duyệt thì phải duyệt lại.
+     * Gate 4: Kiểm tra duyệt bài theo chính sách rủi ro ngành (IndustryRiskPolicyService):
+     * - Ngành rủi ro cao (healthcare, legal, finance): bắt buộc có người duyệt chuyên môn + duyệt từng bài (sửa phải duyệt lại).
+     * - Ngành rủi ro trung bình (beauty, real_estate, education, food_beverage, other/chưa rõ): bắt buộc duyệt tay từng bài trước khi đăng (sửa phải duyệt lại).
+     * - Ngành rủi ro thấp (technology, ecommerce, travel, manufacturing): không bắt buộc duyệt chuyên môn (trừ khi website siết chặt hơn).
      */
     protected function checkMedicalReviewer(
         Article $article,
@@ -299,34 +301,45 @@ class PublishContentGateService
         ?BrandKnowledgeBase $brand,
         bool $requireSystemApproval
     ): array {
-        if (! $this->isMedicalArticle($website, $brand)) {
+        $policy = app(IndustryRiskPolicyService::class)->resolveForWebsite($website, $brand);
+
+        if ($policy['requires_specialist_reviewer']) {
+            $eeat = $brand && is_array($brand->eeat_credentials) ? $brand->eeat_credentials : [];
+            $hasSpecialistProfile = filled(trim((string) ($eeat['content_reviewer'] ?? '')))
+                || filled(trim((string) ($article->medical_reviewer_name ?? '')));
+
+            if (! $hasSpecialistProfile) {
+                return [
+                    'key' => 'medical_reviewer_required',
+                    'passed' => false,
+                    'status' => 'failed',
+                    'message' => 'Chặn đăng: Bài viết nhóm rủi ro cao ('.$policy['industry_key'].') thiếu thông tin người duyệt chuyên môn (eeat_credentials.content_reviewer).',
+                ];
+            }
+
+            if ($requireSystemApproval && ! $article->hasValidMedicalApproval()) {
+                return [
+                    'key' => 'medical_reviewer_required',
+                    'passed' => false,
+                    'status' => 'failed',
+                    'message' => 'Chặn đăng: Bài viết nhóm rủi ro cao ('.$policy['industry_key'].') chưa được duyệt chuyên môn theo từng bài hoặc nội dung đã bị sửa sau khi duyệt (cần duyệt lại).',
+                ];
+            }
+
             return [
                 'key' => 'medical_reviewer_required',
                 'passed' => true,
                 'status' => 'passed',
-                'message' => 'Không thuộc nhóm bài y khoa bắt buộc bác sĩ duyệt',
+                'message' => 'Đã có duyệt chuyên môn hợp lệ cho bài viết này',
             ];
         }
 
-        $eeat = $brand && is_array($brand->eeat_credentials) ? $brand->eeat_credentials : [];
-        $hasMedicalReviewerProfile = filled(trim((string) ($eeat['content_reviewer'] ?? '')))
-            || filled(trim((string) ($article->medical_reviewer_name ?? '')));
-
-        if (! $hasMedicalReviewerProfile) {
+        if ($policy['requires_human_approval'] && $requireSystemApproval && ! $article->hasValidMedicalApproval()) {
             return [
                 'key' => 'medical_reviewer_required',
                 'passed' => false,
                 'status' => 'failed',
-                'message' => 'Chặn đăng: Bài viết y khoa thiếu thông tin bác sĩ/người duyệt chuyên môn (eeat_credentials.content_reviewer).',
-            ];
-        }
-
-        if ($requireSystemApproval && ! $article->hasValidMedicalApproval()) {
-            return [
-                'key' => 'medical_reviewer_required',
-                'passed' => false,
-                'status' => 'failed',
-                'message' => 'Chặn đăng: Bài viết y khoa chưa được duyệt y khoa theo từng bài hoặc nội dung đã bị sửa sau khi duyệt (cần duyệt lại).',
+                'message' => 'Chặn đăng: Ngành rủi ro trung bình ('.$policy['industry_key'].') bắt buộc duyệt tay theo từng bài trước khi xuất bản (hoặc cần duyệt lại sau khi sửa nội dung).',
             ];
         }
 
@@ -334,7 +347,7 @@ class PublishContentGateService
             'key' => 'medical_reviewer_required',
             'passed' => true,
             'status' => 'passed',
-            'message' => 'Đã có duyệt y khoa hợp lệ cho bài viết này',
+            'message' => 'Đạt yêu cầu phê duyệt theo mức rủi ro ngành ('.$policy['industry_key'].' / '.$policy['risk_level'].')',
         ];
     }
 

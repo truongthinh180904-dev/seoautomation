@@ -31,12 +31,13 @@ export default function ArticleDetailPage() {
   const { id } = useParams();
   const articleId = Number(id);
   const { data: articleResponse, isLoading, error } = useArticle(articleId);
-  const { updateArticle, autoFixArticle, publishArticle } = useArticleActions();
+  const { updateArticle, autoFixArticle, approveArticle, publishArticle } = useArticleActions();
   const article = articleResponse?.data;
 
   const [mode, setMode] = useState<'preview' | 'edit'>('preview');
   const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(true);
   const [activeRightTab, setActiveRightTab] = useState<'seo' | 'settings' | 'timeline'>('seo');
+  const [reviewerNameInput, setReviewerNameInput] = useState<string>('');
 
   const [editorValues, setEditorValues] = useState<{
     title: string;
@@ -116,6 +117,21 @@ export default function ArticleDetailPage() {
       toast.success('Đã lưu cài đặt bài viết!');
     } catch {
       toast.error('Không thể lưu cài đặt bài viết.');
+    }
+  };
+
+  const handleApproveOnly = async () => {
+    try {
+      await approveArticle.mutateAsync({
+        id: article.id,
+        reviewer_name: reviewerNameInput.trim() || undefined,
+      });
+      toast.success('Đã phê duyệt bài viết thành công!');
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        (err instanceof Error ? err.message : 'Không thể phê duyệt bài viết.');
+      toast.error(msg);
     }
   };
 
@@ -272,6 +288,71 @@ export default function ArticleDetailPage() {
           >
             {publishArticle.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
             Gửi WordPress
+          </Button>
+        </div>
+      </div>
+
+      {/* Industry Risk & Per-Article Approval Bar */}
+      <div className="flex flex-col gap-3 rounded-[14px] border border-[#E8EDF3] bg-white px-5 py-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-[#172B4D]">Phê duyệt bài viết:</span>
+            {article.risk_policy?.risk_level && (
+              <span
+                className={cn(
+                  'rounded-full px-2.5 py-0.5 text-[11px] font-semibold border',
+                  article.risk_policy.risk_level === 'high'
+                    ? 'bg-red-50 text-red-700 border-red-200'
+                    : article.risk_policy.risk_level === 'medium'
+                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                )}
+              >
+                Rủi ro {article.risk_policy.risk_level.toUpperCase()} ({article.risk_policy.industry_key})
+              </span>
+            )}
+            {article.risk_policy && article.risk_policy.allow_auto_publish === false && (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                Cấm tự đăng
+              </span>
+            )}
+            {article.has_valid_approval ? (
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
+                Đã duyệt hợp lệ
+              </span>
+            ) : (
+              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 border border-amber-200">
+                Chưa duyệt / Cần duyệt lại
+              </span>
+            )}
+          </div>
+          <p className="text-[#667085]">
+            {article.has_valid_approval
+              ? `Người duyệt: ${article.medical_reviewer_name || article.reviewer?.name || `User #${article.reviewed_by}`} · Lúc: ${new Date(article.medical_approved_at || article.approved_at).toLocaleString('vi-VN')}`
+              : 'Mọi chỉnh sửa nội dung sau khi duyệt sẽ tự động yêu cầu phê duyệt lại trước khi xuất bản.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {article.risk_policy?.requires_specialist_reviewer && !article.has_valid_approval && (
+            <input
+              type="text"
+              placeholder="Tên chuyên gia/bác sĩ duyệt..."
+              value={reviewerNameInput}
+              onChange={(e) => setReviewerNameInput(e.target.value)}
+              className="h-9 rounded-[9px] border border-[#E8EDF3] px-3 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-none"
+            />
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-9 rounded-[9px] text-xs font-semibold border-[#2583E9] text-[#2583E9] hover:bg-[#EFF6FF]"
+            disabled={approveArticle.isPending || article.status === 'published'}
+            onClick={handleApproveOnly}
+          >
+            {approveArticle.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : null}
+            {article.has_valid_approval ? 'Duyệt lại bài viết' : 'Phê duyệt bài viết'}
           </Button>
         </div>
       </div>

@@ -274,6 +274,8 @@ class EndToEndSaasWorkflowTest extends TestCase
             'content' => '<h2>1. Thời điểm đẹp nhất đi Phú Quốc</h2><p>Từ tháng 11 đến tháng 4 năm sau là mùa khô tuyệt đẹp.</p>',
             'seo_score' => 88,
             'status' => ArticleStatus::APPROVED,
+            'reviewed_by' => $article->user_id,
+            'approved_at' => now(),
             'faqs' => [
                 [
                     'question' => 'Đi Phú Quốc 3N2Đ hết bao nhiêu tiền?',

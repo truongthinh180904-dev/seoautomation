@@ -181,6 +181,9 @@ export default function BrandKnowledgePage() {
   const [achievementsText, setAchievementsText] = useState<string>('');
   const [partnersText, setPartnersText] = useState<string>('');
   const [referencesText, setReferencesText] = useState<string>('');
+  const [newClaimText, setNewClaimText] = useState<string>('');
+  const [newClaimEvidence, setNewClaimEvidence] = useState<string>('');
+  const [newClaimVerifier, setNewClaimVerifier] = useState<string>('');
 
   // Product Inputs
   const [newProdName, setNewProdName] = useState<string>('');
@@ -278,6 +281,7 @@ export default function BrandKnowledgePage() {
         reference_sources: [],
         content_reviewer: '',
         content_reviewer_credentials: '',
+        verified_claims: [],
       },
       brand_orientation: {
         writing_style: 'Chuyên nghiệp, rõ ràng, dễ hiểu',
@@ -356,6 +360,7 @@ export default function BrandKnowledgePage() {
         reference_sources: eeat.reference_sources || [],
         content_reviewer: eeat.content_reviewer || '',
         content_reviewer_credentials: eeat.content_reviewer_credentials || '',
+        verified_claims: Array.isArray(eeat.verified_claims) ? eeat.verified_claims : [],
       },
       brand_orientation: {
         writing_style: orient.writing_style || profile.tone_of_voice || 'professional',
@@ -442,6 +447,9 @@ export default function BrandKnowledgePage() {
             reference_sources: splitLines(referencesText),
             content_reviewer: formData.eeat_credentials.content_reviewer?.trim() || '',
             content_reviewer_credentials: formData.eeat_credentials.content_reviewer_credentials?.trim() || '',
+            verified_claims: (formData.eeat_credentials.verified_claims || []).filter(
+              (c) => c.claim?.trim() && c.evidence?.trim() && c.verified_by?.trim()
+            ),
           },
           brand_orientation: {
             ...formData.brand_orientation,
@@ -1834,6 +1842,111 @@ export default function BrandKnowledgePage() {
                   }
                   className="h-9.5 rounded-xl text-xs"
                 />
+              </div>
+
+              {/* Verified Claims (Bắt buộc có bằng chứng & người xác nhận) */}
+              <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <label className="text-xs font-semibold text-slate-800">
+                      Tuyên bố đã xác minh (Verified Claims — có bằng chứng &amp; người xác nhận)
+                    </label>
+                    <p className="text-[11px] text-slate-500">
+                      USP không mặc nhiên là đã xác minh. Chỉ các claim có đủ bằng chứng và người xác nhận dưới đây mới vượt qua cổng kiểm duyệt tự động.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <Input
+                    placeholder="Nội dung tuyên bố (vd: Bảo hành chính hãng 10 năm)"
+                    value={newClaimText}
+                    onChange={(e) => setNewClaimText(e.target.value)}
+                    className="h-9 rounded-lg text-xs bg-white"
+                  />
+                  <Input
+                    placeholder="Bằng chứng / URL tài liệu chứng minh"
+                    value={newClaimEvidence}
+                    onChange={(e) => setNewClaimEvidence(e.target.value)}
+                    className="h-9 rounded-lg text-xs bg-white"
+                  />
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Người xác nhận (vd: BS. Nguyễn Văn An)"
+                      value={newClaimVerifier}
+                      onChange={(e) => setNewClaimVerifier(e.target.value)}
+                      className="h-9 rounded-lg text-xs bg-white"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-9 shrink-0 rounded-lg text-xs"
+                      onClick={() => {
+                        if (!newClaimText.trim() || !newClaimEvidence.trim() || !newClaimVerifier.trim()) {
+                          toast.error('Cần nhập đủ: Tuyên bố, Bằng chứng và Người xác nhận.');
+                          return;
+                        }
+                        const current = formData.eeat_credentials.verified_claims || [];
+                        setFormData({
+                          ...formData,
+                          eeat_credentials: {
+                            ...formData.eeat_credentials,
+                            verified_claims: [
+                              ...current,
+                              {
+                                claim: newClaimText.trim(),
+                                evidence: newClaimEvidence.trim(),
+                                verified_by: newClaimVerifier.trim(),
+                                verified_at: new Date().toISOString().slice(0, 10),
+                              },
+                            ],
+                          },
+                        });
+                        setNewClaimText('');
+                        setNewClaimEvidence('');
+                        setNewClaimVerifier('');
+                      }}
+                    >
+                      Thêm
+                    </Button>
+                  </div>
+                </div>
+
+                {(formData.eeat_credentials.verified_claims || []).length > 0 && (
+                  <div className="space-y-1.5">
+                    {(formData.eeat_credentials.verified_claims || []).map((item, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-start justify-between gap-2 rounded-lg border border-emerald-200/80 bg-white px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="font-semibold text-slate-800">{item.claim}</div>
+                          <div className="text-[11px] text-slate-500">
+                            Bằng chứng: <span className="text-slate-700">{item.evidence}</span> · Xác nhận bởi:{' '}
+                            <span className="font-medium text-emerald-700">{item.verified_by}</span>
+                            {item.verified_at ? ` (${item.verified_at})` : ''}
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-[11px] text-red-600 hover:bg-red-50"
+                          onClick={() => {
+                            const updated = (formData.eeat_credentials.verified_claims || []).filter((_, i) => i !== idx);
+                            setFormData({
+                              ...formData,
+                              eeat_credentials: { ...formData.eeat_credentials, verified_claims: updated },
+                            });
+                          }}
+                        >
+                          Xóa
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-3">

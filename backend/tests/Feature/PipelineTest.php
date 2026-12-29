@@ -715,6 +715,8 @@ class PipelineTest extends TestCase
             'content' => '<h2>1. SEO là gì?</h2><p>SEO là tối ưu hóa công cụ tìm kiếm.</p>',
             'seo_score' => 88,
             'status' => ArticleStatus::APPROVED,
+            'reviewed_by' => $this->user->id,
+            'approved_at' => now(),
             'faqs' => [
                 [
                     'question' => 'SEO mất bao lâu để lên top?',
