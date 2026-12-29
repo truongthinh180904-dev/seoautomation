@@ -291,9 +291,25 @@ class BulkGenerationTest extends TestCase
         $this->assertEquals(180, $batch->credits_reserved);
         $this->assertEquals('pending', $batch->status);
 
-        // Chạy xử lý batch
+        Queue::fake([\App\Jobs\SERP\SerpResearchJob::class]);
+
+        // Chạy điều phối batch -> tạo 10 bài DRAFT rỗng (không placeholder) và đẩy vào pipeline bài đơn (SerpResearchJob)
         $processedBatch = $this->bulkService->processBatch($batch);
 
+        $this->assertEquals('processing', $processedBatch->status);
+        $this->assertDatabaseCount('articles', 10);
+        Queue::assertPushed(\App\Jobs\SERP\SerpResearchJob::class, 10);
+
+        $createdArticles = Article::where('workspace_id', $this->workspace->id)->get();
+        $this->assertCount(10, $createdArticles);
+        foreach ($createdArticles as $article) {
+            $this->assertEquals(ArticleStatus::DRAFT, $article->status);
+            $this->assertSame('', (string) $article->content, 'Không được tạo HTML placeholder giả');
+            // Giả lập pipeline hoàn tất (QAValidationJob gọi markItemCompleted)
+            $this->bulkService->markItemCompleted($article);
+        }
+
+        $processedBatch = $processedBatch->fresh();
         $this->assertEquals('completed', $processedBatch->status);
         $this->assertEquals(10, $processedBatch->completed_items);
         $this->assertEquals(0, $processedBatch->failed_items);
@@ -301,15 +317,6 @@ class BulkGenerationTest extends TestCase
         $this->assertEquals(0, $processedBatch->credits_reserved);
         $this->assertNotNull($processedBatch->finished_at);
         $this->assertEquals(100.0, $processedBatch->progress_percent);
-
-        // Kiểm tra 10 bài viết được tạo trong DB
-        $this->assertDatabaseCount('articles', 10);
-        $createdArticles = Article::where('workspace_id', $this->workspace->id)->get();
-        $this->assertCount(10, $createdArticles);
-        foreach ($createdArticles as $article) {
-            $this->assertEquals(ArticleStatus::DRAFT, $article->status);
-            $this->assertStringContainsString('Nội dung đang được khởi tạo hàng loạt', $article->content);
-        }
 
         // Kiểm tra số dư tài khoản credit: 1000 - 180 = 820 available, 0 reserved
         $account = $this->creditLedger->getOrCreateAccount($this->workspace)->fresh();
@@ -348,9 +355,20 @@ class BulkGenerationTest extends TestCase
         $this->assertEquals(140, $account->available_credits); // 200 - 60
         $this->assertEquals(60, $account->reserved_credits);
 
-        // Chạy xử lý lô bài viết
+        Queue::fake([\App\Jobs\SERP\SerpResearchJob::class]);
+
+        // Chạy điều phối lô bài viết (1 bài FAIL hoàn tiền ngay, 2 bài đẩy vào SerpResearchJob)
         $processedBatch = $this->bulkService->processBatch($batch);
 
+        $this->assertEquals(1, $processedBatch->failed_items);
+        $this->assertDatabaseCount('articles', 2);
+
+        // 2 bài thành công hoàn tất pipeline -> quyết toán 40 credit
+        foreach (Article::where('workspace_id', $this->workspace->id)->get() as $article) {
+            $this->bulkService->markItemCompleted($article);
+        }
+
+        $processedBatch = $processedBatch->fresh();
         $this->assertEquals('partially_failed', $processedBatch->status);
         $this->assertEquals(2, $processedBatch->completed_items);
         $this->assertEquals(1, $processedBatch->failed_items);

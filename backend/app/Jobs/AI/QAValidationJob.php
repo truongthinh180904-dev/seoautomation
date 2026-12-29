@@ -198,10 +198,10 @@ class QAValidationJob implements ShouldQueue
             $transitionedToReview = $this->finalizeArticleToReview($article, $mutationService, $taskService);
             $article->refresh();
 
-            // Autopilot Gate: nếu bật full_auto, không phải YMYL, đạt ngưỡng QA tối thiểu (>= 85) và qua 100% PublishContentGate
+            // Autopilot Gate: chỉ tự duyệt cho ngành được phép tự đăng (IndustryRiskPolicyService), đạt QA >= 85 và qua 100% PublishContentGate
             if ($article->workspace_id && $article->website_id && $article->status?->value !== 'published') {
                 try {
-                    if (! app(\App\Services\Quality\YmylPolicyService::class)->isYmylArticle($article)) {
+                    if (app(\App\Services\Quality\IndustryRiskPolicyService::class)->canAutoPublishArticle($article)) {
                         $rule = \App\Models\WebsiteAutomationRule::getOrCreateForWebsite($article->workspace_id, $article->website_id);
                         $minScore = max(85, (int) ($rule->min_qa_score_for_auto_publish ?: 90));
                         $gatePassed = app(PublishContentGateService::class)->evaluate($article, requireSystemApproval: false)['passed'] ?? false;
@@ -221,6 +221,9 @@ class QAValidationJob implements ShouldQueue
             $pipeline->complete($article->fresh(), 'quality_check', "Đã kiểm tra chất lượng bài viết (QA: {$score}/100).");
             $pipeline->complete($article->fresh(), 'done', 'Bài viết đã hoàn tất QA và sẵn sàng để duyệt.');
 
+            // Đồng bộ kết quả & quyết toán credit 1 lần nếu bài thuộc BulkBatch
+            app(\App\Services\Bulk\BulkGenerationService::class)->markItemCompleted($article->fresh());
+
             if ($transitionedToReview) {
                 ArticleGenerated::dispatch($article->fresh(['keyword']));
             }
@@ -236,6 +239,10 @@ class QAValidationJob implements ShouldQueue
             $qualityReportService->generate($article->fresh(['keyword', 'wordpressSite']));
             $transitionedToReview = $this->finalizeArticleToReview($article->fresh(), $mutationService, $taskService);
             $pipeline->fail($article->fresh(), 'quality_check', $result->error ?? 'QA Validation Agent failed.');
+
+            // Bài vẫn đã hoàn tất viết & chuyển sang REVIEW -> đồng bộ trạng thái lô
+            app(\App\Services\Bulk\BulkGenerationService::class)->markItemCompleted($article->fresh());
+
             if ($transitionedToReview) {
                 ArticleGenerated::dispatch($article->fresh(['keyword']));
             }

@@ -99,7 +99,10 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
             }
         }
 
-        // 2. Task & Credit Reservation
+        // 2. Task & Credit Reservation (bỏ qua nếu bài thuộc BulkBatch đã giữ credit theo lô -> chống trừ tiền 2 lần)
+        $existingArticleForBatch = $this->articleId ? Article::find($this->articleId) : null;
+        $isManagedByBulkBatch = ! empty(data_get($existingArticleForBatch?->pipeline_status, 'content_brief.bulk_batch_id'));
+
         $task = Task::where('keyword_id', $this->keyword->id)
             ->where('status', '!=', TaskStatus::CANCELLED)
             ->latest('id')
@@ -107,7 +110,7 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
 
         $creditCost = (int) config('ai_costs.credits.standard_article', 20);
 
-        if (! $task && $this->keyword->workspace_id) {
+        if (! $isManagedByBulkBatch && ! $task && $this->keyword->workspace_id) {
             try {
                 $task = $taskService->createTask([
                     'workspace_id' => $this->keyword->workspace_id,
@@ -301,6 +304,10 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
     {
         Log::error("SerpResearchJob permanently failed for keyword #{$this->keyword->id}: ".$exception->getMessage());
         $this->keyword->update(['status' => KeywordStatus::FAILED]);
+
+        if ($this->articleId && ($article = Article::find($this->articleId))) {
+            app(\App\Services\Bulk\BulkGenerationService::class)->markItemFailed($article, $exception->getMessage());
+        }
 
         $task = Task::where('keyword_id', $this->keyword->id)
             ->where('status', '!=', TaskStatus::CANCELLED)

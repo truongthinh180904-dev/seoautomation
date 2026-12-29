@@ -108,8 +108,10 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
                 $taskService->startTask($task, 'writing');
             }
 
-            // Only check available credits if not already reserved by a Task
-            if ((! $task || $task->credits_reserved < $creditCost) && $article->workspace_id) {
+            $isManagedByBulkBatch = ! empty(data_get($article->pipeline_status, 'content_brief.bulk_batch_id'));
+
+            // Only check available credits if not already reserved by a Task or BulkBatch
+            if (! $isManagedByBulkBatch && (! $task || $task->credits_reserved < $creditCost) && $article->workspace_id) {
                 $creditLedger->checkCredits($article->workspace_id, $creditCost);
             }
 
@@ -315,8 +317,8 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
 
             if ($task && $task->credits_reserved > 0) {
                 $taskService->updateProgress($task, 70, 'writing_done');
-            } elseif ($article->workspace_id) {
-                // If not managed by a task with reserved credits, deduct directly
+            } elseif (! $isManagedByBulkBatch && $article->workspace_id) {
+                // If not managed by a task or bulk batch with reserved credits, deduct directly
                 $creditLedger->deductCredits(
                     $article->workspace_id,
                     $creditCost,
@@ -359,6 +361,7 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
         $article = Article::find($this->articleId);
         if ($article) {
             app(ArticlePipelineService::class)->fail($article, 'writing', $exception->getMessage());
+            app(\App\Services\Bulk\BulkGenerationService::class)->markItemFailed($article, $exception->getMessage());
 
             $article->update([
                 'status' => ArticleStatus::FAILED,

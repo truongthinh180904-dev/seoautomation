@@ -3,7 +3,10 @@
 namespace App\Services\Cost;
 
 use App\Models\Article;
+use App\Models\BulkBatch;
+use App\Models\BulkBatchItem;
 use App\Services\Article\ArticleMutationService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -21,6 +24,95 @@ class ArticleCostGuardService
     public function maxCostPerArticleUsd(): float
     {
         return max(0.01, (float) config('ai_costs.max_cost_per_article_usd', 0.50));
+    }
+
+    /**
+     * Trần chi phí cả lô = số bài x trần mỗi bài.
+     */
+    public function calculateBatchMaxCostUsd(int $totalItems): float
+    {
+        return round(max(1, $totalItems) * $this->maxCostPerArticleUsd(), 4);
+    }
+
+    /**
+     * Giữ chỗ chi phí cho 1 bài trong lô (atomic lockForUpdate),
+     * tính cả chi phí thực tế (actual_cost_usd) + chi phí các job đang chạy song song (reserved_cost_usd).
+     */
+    public function tryReserveBatchItemBudget(int $batchId, int $itemId, ?float $reserveAmount = null): bool
+    {
+        $amount = round(max(0.01, $reserveAmount ?? $this->maxCostPerArticleUsd()), 4);
+
+        return (bool) DB::transaction(function () use ($batchId, $itemId, $amount) {
+            /** @var BulkBatch|null $batch */
+            $batch = BulkBatch::query()->whereKey($batchId)->lockForUpdate()->first();
+            /** @var BulkBatchItem|null $item */
+            $item = BulkBatchItem::query()->whereKey($itemId)->lockForUpdate()->first();
+
+            if (! $batch || ! $item) {
+                return false;
+            }
+
+            // Idempotent: item đã giữ chỗ rồi thì không giữ đúp
+            if ((float) $item->reserved_cost_usd > 0.0) {
+                return true;
+            }
+
+            $maxCap = (float) ($batch->max_cost_usd ?: $this->calculateBatchMaxCostUsd((int) $batch->total_items));
+            $committed = round((float) $batch->actual_cost_usd + (float) $batch->reserved_cost_usd, 4);
+
+            if (round($committed + $amount, 4) > round($maxCap + 0.00001, 4)) {
+                return false;
+            }
+
+            $item->forceFill(['reserved_cost_usd' => $amount])->save();
+            $batch->forceFill([
+                'max_cost_usd' => $maxCap,
+                'reserved_cost_usd' => round((float) $batch->reserved_cost_usd + $amount, 4),
+            ])->save();
+
+            return true;
+        });
+    }
+
+    /**
+     * Chốt chi phí thực tế của 1 item trong lô và giải phóng phần giữ chỗ song song (idempotent).
+     */
+    public function settleBatchItemBudget(int $batchId, int $itemId, float $actualCostUsd): void
+    {
+        $safeActual = round(max(0.0, $actualCostUsd), 4);
+
+        DB::transaction(function () use ($batchId, $itemId, $safeActual) {
+            /** @var BulkBatch|null $batch */
+            $batch = BulkBatch::query()->whereKey($batchId)->lockForUpdate()->first();
+            /** @var BulkBatchItem|null $item */
+            $item = BulkBatchItem::query()->whereKey($itemId)->lockForUpdate()->first();
+
+            if (! $batch || ! $item) {
+                return;
+            }
+
+            $prevReserved = (float) $item->reserved_cost_usd;
+            $prevActual = (float) $item->actual_cost_usd;
+            $deltaActual = max(0.0, round($safeActual - $prevActual, 4));
+
+            $item->forceFill([
+                'reserved_cost_usd' => 0.0,
+                'actual_cost_usd' => max($prevActual, $safeActual),
+            ])->save();
+
+            $batch->forceFill([
+                'reserved_cost_usd' => max(0.0, round((float) $batch->reserved_cost_usd - $prevReserved, 4)),
+                'actual_cost_usd' => round((float) $batch->actual_cost_usd + $deltaActual, 4),
+            ])->save();
+        });
+    }
+
+    /**
+     * Giải phóng phần giữ chỗ chi phí của 1 item khi bị skip/fail/cancel.
+     */
+    public function releaseBatchItemBudget(int $batchId, int $itemId): void
+    {
+        $this->settleBatchItemBudget($batchId, $itemId, 0.0);
     }
 
     /**

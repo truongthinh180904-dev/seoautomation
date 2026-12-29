@@ -124,10 +124,35 @@ class GenerateOutlineJob implements ShouldBeUnique, ShouldQueue
                 ? $strategyService->analyzeBeforeWriting($website, $keyword, $brief)
                 : [];
 
-            // Nếu là bài "top" / listicle nhưng thiếu nguồn kiểm chứng và người dùng chưa chọn tiêu đề thay thế:
+            // Chế độ hàng loạt / lịch tự động: KHÔNG dừng chờ chọn tiêu đề;
+            // tự quét thêm tối đa 2 vòng -> đổi tiêu đề & search intent (có chống trùng) -> hoặc bỏ qua để lấy từ khóa kế tiếp.
+            $executionMode = (string) ($brief['execution_mode'] ?? 'single');
+            if (in_array($executionMode, ['batch', 'scheduled'], true)) {
+                $batchItemId = $brief['bulk_batch_item_id'] ?? null;
+                $batchItem = $batchItemId ? \App\Models\BulkBatchItem::find((int) $batchItemId) : null;
+                $allowLiveExtraScan = ! app()->environment('testing') || (bool) config('quality.enable_live_fact_fetch_in_tests', false);
+
+                $recovery = app(\App\Services\Bulk\AutonomousDataRecoveryService::class)
+                    ->attemptRecoveryForArticle($article, $brandModel, $batchItem, $allowLiveExtraScan);
+
+                if (($recovery['action'] ?? '') === 'skip') {
+                    app(\App\Services\Bulk\BulkGenerationService::class)
+                        ->markItemSkipped($article, (string) ($recovery['skip_reason'] ?? 'insufficient_data_for_useful_article'));
+                    $pipeline->complete($article->fresh(), 'outline', 'Bỏ qua tự động: '.($recovery['skip_reason'] ?? 'thiếu dữ liệu'));
+
+                    return;
+                }
+
+                if (($recovery['action'] ?? '') === 'rewrite_title' && ! empty($recovery['rewritten_title'])) {
+                    $brief['selected_title_override'] = $recovery['rewritten_title'];
+                    $article->refresh();
+                }
+            }
+
+            // Nếu là bài "top" / listicle (chế độ tạo bài đơn thủ công) nhưng thiếu nguồn kiểm chứng và người dùng chưa chọn tiêu đề thay thế:
             // dừng pipeline và chuyển bài sang chờ người chọn tiêu đề mới (không tự viết bài Top thiếu nguồn).
             $listicleStatus = data_get($strategyAnalysis, 'step_4_content_strategy.listicle_verification_status');
-            if ($listicleStatus === 'insufficient_verified_sources' && empty($brief['selected_title_override'])) {
+            if ($executionMode === 'single' && $listicleStatus === 'insufficient_verified_sources' && empty($brief['selected_title_override'])) {
                 $alternatives = (array) data_get($strategyAnalysis, 'step_4_content_strategy.suggested_title_alternatives', []);
                 $currentPipelineStatus = (array) ($article->pipeline_status ?? []);
                 $currentPipelineStatus['awaiting_title_selection'] = true;
@@ -251,6 +276,7 @@ class GenerateOutlineJob implements ShouldBeUnique, ShouldQueue
     {
         if ($article = Article::find($this->articleId)) {
             app(ArticlePipelineService::class)->fail($article, 'outline', $exception->getMessage());
+            app(\App\Services\Bulk\BulkGenerationService::class)->markItemFailed($article, $exception->getMessage());
         }
 
         Article::whereKey($this->articleId)->update([
