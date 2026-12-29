@@ -804,6 +804,11 @@ class ArticleFactVerificationService
                 continue;
             }
 
+            // Lọc bỏ các câu popup/thông báo đặt lịch rác, số điện thoại che (xxx), cookie/bản quyền
+            if (preg_match('/(đã\s+đăng\s+k[ýí]|vừa\s+đăng\s+k[ýí]|vừa\s+đặt\s+lịch|cách\s+đây\s+\d+\s*(?:phút|giây|giờ)|xxx\d*|\b0\d{2,3}x{2,}|cookie|bản\s+quyền|copyright|all\s+rights\s+reserved|hotline\s*:)/iu', $clean)) {
+                continue;
+            }
+
             // Ưu tiên câu có số liệu + đơn vị rõ ràng
             if (empty($this->extractNumberUnitPairs($clean))) {
                 continue;

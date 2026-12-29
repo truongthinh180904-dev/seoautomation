@@ -91,6 +91,17 @@ export function useArticleActions() {
     },
   });
 
+  const selectTitleAndResume = useMutation({
+    mutationFn: async ({ id, selected_title }: { id: number; selected_title: string }) => {
+      const { data } = await apiClient.post(`/articles/${id}/select-title`, { selected_title });
+      return data;
+    },
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: ['article', id] });
+      queryClient.invalidateQueries({ queryKey: ['articles'] });
+    },
+  });
+
   const publishArticle = useMutation({
     mutationFn: async (id: number) => {
       await apiClient.post(`/articles/${id}/approve-publish`);
@@ -129,5 +140,5 @@ export function useArticleActions() {
     },
   });
 
-  return { updateArticle, deleteArticle, retryArticle, autoFixArticle, approveArticle, publishArticle, generateImages, generateArticle };
+  return { updateArticle, deleteArticle, retryArticle, autoFixArticle, approveArticle, selectTitleAndResume, publishArticle, generateImages, generateArticle };
 }

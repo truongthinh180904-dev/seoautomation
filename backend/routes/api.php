@@ -342,6 +342,7 @@ Route::prefix('v1')->group(function () {
             Route::post('articles/{id}/images', [ArticleController::class, 'generateImages']);
             Route::post('articles/{id}/generate-images', [ArticleController::class, 'generateImages']);
             Route::post('articles/{id}/approve', [ArticleController::class, 'approve']);
+            Route::post('articles/{id}/select-title', [ArticleController::class, 'selectTitleAndResume']);
             Route::post('articles/{id}/approve-publish', [ArticleController::class, 'approveAndPublish']);
             Route::post('articles/{id}/schedule', [ArticleController::class, 'schedulePublish']);
 

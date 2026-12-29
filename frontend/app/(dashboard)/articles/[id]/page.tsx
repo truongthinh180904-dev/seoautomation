@@ -32,13 +32,14 @@ export default function ArticleDetailPage() {
   const { id } = useParams();
   const articleId = Number(id);
   const { data: articleResponse, isLoading, error } = useArticle(articleId);
-  const { updateArticle, autoFixArticle, approveArticle, publishArticle } = useArticleActions();
+  const { updateArticle, autoFixArticle, approveArticle, selectTitleAndResume, publishArticle } = useArticleActions();
   const article = articleResponse?.data;
 
   const [mode, setMode] = useState<'preview' | 'edit'>('preview');
   const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(true);
   const [activeRightTab, setActiveRightTab] = useState<'seo' | 'settings' | 'timeline'>('seo');
   const [reviewerNameInput, setReviewerNameInput] = useState<string>('');
+  const [customTitleInput, setCustomTitleInput] = useState<string>('');
 
   const [editorValues, setEditorValues] = useState<{
     title: string;
@@ -132,6 +133,27 @@ export default function ArticleDetailPage() {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
         (err instanceof Error ? err.message : 'Không thể phê duyệt bài viết.');
+      toast.error(msg);
+    }
+  };
+
+  const handleSelectTitleAndResume = async (chosenTitle: string) => {
+    const clean = chosenTitle.trim();
+    if (clean.length < 10) {
+      toast.error('Tiêu đề mới cần tối thiểu 10 ký tự.');
+      return;
+    }
+    try {
+      await selectTitleAndResume.mutateAsync({
+        id: article.id,
+        selected_title: clean,
+      });
+      toast.success('Đã chọn tiêu đề mới — AI đang tiếp tục lập dàn ý và viết bài!');
+      setCustomTitleInput('');
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        (err instanceof Error ? err.message : 'Không thể chọn tiêu đề mới.');
       toast.error(msg);
     }
   };
@@ -349,7 +371,8 @@ export default function ArticleDetailPage() {
             variant="outline"
             size="sm"
             className="h-9 rounded-[9px] text-xs font-semibold border-[#2583E9] text-[#2583E9] hover:bg-[#EFF6FF]"
-            disabled={approveArticle.isPending || article.status === 'published'}
+            disabled={approveArticle.isPending || article.status === 'published' || !article.content?.trim()}
+            title={!article.content?.trim() ? 'Bài viết chưa có nội dung, không thể phê duyệt' : undefined}
             onClick={handleApproveOnly}
           >
             {approveArticle.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : null}
@@ -357,6 +380,63 @@ export default function ArticleDetailPage() {
           </Button>
         </div>
       </div>
+
+      {/* Awaiting Title Selection Banner (when Top/Listicle lacks verified_entities) */}
+      {article.awaiting_title_selection && (
+        <div className="rounded-[14px] border border-amber-300 bg-amber-50/80 p-5 space-y-3 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <div className="space-y-1">
+            <h3 className="text-sm font-bold text-amber-950">
+              Thiếu nguồn kiểm chứng cho bài dạng &ldquo;Top&rdquo; — Chọn tiêu đề mới để AI viết tiếp
+            </h3>
+            <p className="text-xs text-amber-900">
+              Hệ thống không tự bịa danh sách đơn vị khi chưa có nguồn xác minh độc lập (verified_entities). Chọn một tiêu đề gợi ý bên dưới hoặc nhập tiêu đề mới để tiếp tục lập dàn ý và viết bài ngay:
+            </p>
+          </div>
+
+          {Array.isArray(article.suggested_title_alternatives) && article.suggested_title_alternatives.length > 0 && (
+            <div className="space-y-2">
+              {article.suggested_title_alternatives.map((altTitle: string, idx: number) => (
+                <div
+                  key={idx}
+                  className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-xs"
+                >
+                  <span className="font-medium text-[#172B4D]">{altTitle}</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={selectTitleAndResume.isPending}
+                    onClick={() => handleSelectTitleAndResume(altTitle)}
+                    className="shrink-0 h-8 rounded-lg bg-[#2583E9] hover:bg-[#1D70CC] text-white text-xs"
+                  >
+                    {selectTitleAndResume.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+                    Chọn &amp; Viết tiếp
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center pt-1">
+            <input
+              type="text"
+              placeholder="Hoặc tự nhập tiêu đề mới (tối thiểu 10 ký tự)..."
+              value={customTitleInput}
+              onChange={(e) => setCustomTitleInput(e.target.value)}
+              className="flex-1 h-9 rounded-lg border border-amber-300 bg-white px-3 text-xs text-[#172B4D] focus:border-[#2583E9] focus:outline-none"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={selectTitleAndResume.isPending || customTitleInput.trim().length < 10}
+              onClick={() => handleSelectTitleAndResume(customTitleInput)}
+              className="h-9 rounded-lg border-amber-400 bg-white text-amber-950 hover:bg-amber-100 text-xs font-semibold"
+            >
+              Dùng tiêu đề này &amp; Viết tiếp
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Verified Fact Sources & Missing Data Notices */}
       <ArticleFactSourcesPanel

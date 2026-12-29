@@ -72,6 +72,8 @@ class ArticleResource extends JsonResource
             'autonomous_rewrite' => data_get($this->pipeline_status, 'autonomous_rewrite'),
             'rescheduled_unapproved' => data_get($this->pipeline_status, 'rescheduled_unapproved'),
             'last_error' => data_get($this->pipeline_status, 'last_error'),
+            'awaiting_title_selection' => (bool) data_get($this->pipeline_status, 'awaiting_title_selection', false),
+            'suggested_title_alternatives' => (array) data_get($this->pipeline_status, 'suggested_title_alternatives', []),
             'facts' => $this->whenLoaded('facts', fn () => $this->facts
                 ->sortByDesc(fn ($f) => $f->verification_status === 'verified' ? 1 : 0)
                 ->values()

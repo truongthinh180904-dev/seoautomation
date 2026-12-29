@@ -186,6 +186,12 @@ class ArticleController extends Controller
             ], 403);
         }
 
+        if (trim(strip_tags((string) $article->content)) === '') {
+            return response()->json([
+                'message' => 'Bài viết chưa có nội dung, không thể phê duyệt.',
+            ], 422);
+        }
+
         $validated = $request->validate([
             'reviewer_name' => ['nullable', 'string', 'max:255'],
             'review_notes' => ['nullable', 'string', 'max:2000'],
@@ -225,6 +231,49 @@ class ArticleController extends Controller
         return response()->json([
             'message' => 'Đã phê duyệt bài viết thành công.',
             'article' => new ArticleResource($article->fresh(['keyword', 'wordpressSite', 'user', 'reviewer'])),
+        ]);
+    }
+
+    /**
+     * Chọn tiêu đề thay thế cho bài viết đang chờ (awaiting_title_selection) và tiếp tục chạy pipeline lập dàn ý -> viết bài.
+     */
+    public function selectTitleAndResume(int $id, Request $request): JsonResponse
+    {
+        $article = $this->repository->findByIdForTenant($id, $request->user()->tenant_id);
+        if (! $article) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'selected_title' => ['required', 'string', 'min:10', 'max:255'],
+        ]);
+
+        $selectedTitle = trim($validated['selected_title']);
+        $pipelineStatus = (array) ($article->pipeline_status ?? []);
+        $brief = (array) ($pipelineStatus['content_brief'] ?? data_get($article->outline, 'content_brief', []));
+        $brief['selected_title_override'] = $selectedTitle;
+
+        $pipelineStatus['content_brief'] = $brief;
+        $pipelineStatus['awaiting_title_selection'] = false;
+        $pipelineStatus['current'] = 'outline';
+
+        $article->forceFill([
+            'title' => $selectedTitle,
+            'status' => ArticleStatus::DRAFT,
+            'approved_at' => null,
+            'medical_approved_at' => null,
+            'approved_content_hash' => null,
+            'pipeline_status' => $pipelineStatus,
+            'review_notes' => 'Người dùng đã chọn tiêu đề mới: '.$selectedTitle,
+        ])->save();
+
+        if ($article->keyword_id) {
+            \App\Jobs\AI\GenerateOutlineJob::dispatch($article->keyword_id, $article->id)->onQueue('ai-writing');
+        }
+
+        return response()->json([
+            'message' => 'Đã cập nhật tiêu đề mới và tiếp tục chạy pipeline tạo dàn ý & viết bài.',
+            'article' => new ArticleResource($article->fresh(['keyword', 'wordpressSite', 'user', 'reviewer', 'facts'])),
         ]);
     }
 

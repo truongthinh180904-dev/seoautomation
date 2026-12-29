@@ -38,7 +38,10 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-full flex flex-col font-sans bg-[#F8FAFC] text-[#172B4D]">
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col font-sans bg-[#F8FAFC] text-[#172B4D]"
+      >
         <Providers>
           {children}
           <Toaster />
