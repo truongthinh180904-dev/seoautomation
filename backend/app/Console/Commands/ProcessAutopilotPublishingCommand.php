@@ -8,9 +8,10 @@ use App\Models\Article;
 use App\Models\PublishingChannel;
 use App\Models\WebsiteAutomationRule;
 use App\Services\Publishing\PublishingChannelManager;
+use App\Services\Quality\IndustryRiskPolicyService;
 use App\Services\Quality\PublishContentGateService;
-use App\Services\Quality\YmylPolicyService;
 use App\Services\SEO\Automation\AutoIndexingService;
+use App\Services\SEO\Automation\SeoAutomationSchedulerService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -21,7 +22,7 @@ class ProcessAutopilotPublishingCommand extends Command
 {
     protected $signature = 'seo:process-autopilot-publish {--website= : Specific website ID}';
 
-    protected $description = 'Tự động xuất bản các bài viết đến lịch hoặc đạt chuẩn QA theo giờ setup (Autopilot) và ping Google/IndexNow.';
+    protected $description = 'Tự động xuất bản các bài viết đến lịch (chỉ khi đã duyệt & qua gate; chưa duyệt thì dời lịch kế tiếp và báo người duyệt).';
 
     public function handle(
         PublishingChannelManager $channelManager,
@@ -35,8 +36,12 @@ class ProcessAutopilotPublishingCommand extends Command
         }
 
         $publishedCount = 0;
+        $rescheduledCount = 0;
 
         try {
+            $riskPolicy = app(IndustryRiskPolicyService::class);
+            $scheduler = app(SeoAutomationSchedulerService::class);
+
             // 1. Explicitly scheduled articles whose scheduled_publish_at <= now()
             $dueQuery = Article::query()
                 ->whereIn('status', [ArticleStatus::APPROVED, ArticleStatus::REVIEW, ArticleStatus::DRAFT])
@@ -50,14 +55,16 @@ class ProcessAutopilotPublishingCommand extends Command
 
             $dueArticles = $dueQuery->orderBy('scheduled_publish_at')->limit(20)->get();
 
-            $ymylPolicy = app(YmylPolicyService::class);
-
             foreach ($dueArticles as $article) {
-                if ($ymylPolicy->isYmylArticle($article) && ! $ymylPolicy->hasHumanApproval($article)) {
-                    Log::info('[AutopilotPublish] Skipped YMYL article requiring human approval', [
-                        'article_id' => $article->id,
-                        'website_id' => $article->website_id,
-                    ]);
+                $policy = $riskPolicy->resolveForArticle($article);
+                $requiresHumanApproval = ($policy['requires_human_approval'] ?? true) || ! ($policy['allow_auto_publish'] ?? false);
+                $isApproved = $article->status === ArticleStatus::APPROVED
+                    && (! $requiresHumanApproval || $article->hasValidMedicalApproval());
+
+                // Sửa đổi #1: Đến giờ đăng mà chưa duyệt -> KHÔNG đăng, dời sang lịch kế tiếp và báo người duyệt
+                if (! $isApproved) {
+                    $this->rescheduleUnapprovedArticle($article, $scheduler, 'Đến giờ đăng nhưng bài viết chưa được phê duyệt hợp lệ.');
+                    $rescheduledCount++;
 
                     continue;
                 }
@@ -67,7 +74,7 @@ class ProcessAutopilotPublishingCommand extends Command
                 }
             }
 
-            // 2. Full-Auto websites: pick approved articles when inside configured publish_schedule_hours window
+            // 2. Full-Auto websites: CHỈ chạy cho ngành được phép tự đăng (IndustryRiskPolicyService)
             $rulesQuery = WebsiteAutomationRule::query()
                 ->where('autopilot_mode', 'full_auto')
                 ->with('website');
@@ -77,13 +84,14 @@ class ProcessAutopilotPublishingCommand extends Command
             }
 
             foreach ($rulesQuery->get() as $rule) {
-                if ($ymylPolicy->isYmylWebsite($rule->website)) {
-                    Log::info('[AutopilotPublish] Skipped full_auto for YMYL website', [
+                if (! $riskPolicy->canAutoPublishWebsite($rule->website)) {
+                    Log::info('[AutopilotPublish] Skipped full_auto for industry forbidding auto publish', [
                         'website_id' => $rule->website_id,
                     ]);
 
                     continue;
                 }
+
                 $tz = $rule->timezone ?: 'Asia/Ho_Chi_Minh';
                 $nowLocal = Carbon::now($tz);
                 $daysOfWeek = is_array($rule->publish_days_of_week) && ! empty($rule->publish_days_of_week)
@@ -115,7 +123,6 @@ class ProcessAutopilotPublishingCommand extends Command
                     continue;
                 }
 
-                // Respect daily article limit
                 $publishedToday = Article::query()
                     ->where('website_id', $rule->website_id)
                     ->whereDate('published_at', $nowLocal->toDateString())
@@ -126,10 +133,10 @@ class ProcessAutopilotPublishingCommand extends Command
                     continue;
                 }
 
-                $minQa = max(50, (int) ($rule->min_qa_score_for_auto_publish ?: 90));
+                $minQa = max(85, (int) ($rule->min_qa_score_for_auto_publish ?: 90));
                 $candidate = Article::query()
                     ->where('website_id', $rule->website_id)
-                    ->whereIn('status', [ArticleStatus::APPROVED, ArticleStatus::REVIEW])
+                    ->where('status', ArticleStatus::APPROVED)
                     ->whereNull('published_at')
                     ->where(function ($q) use ($minQa) {
                         $q->where('seo_score', '>=', $minQa)
@@ -138,17 +145,62 @@ class ProcessAutopilotPublishingCommand extends Command
                     ->orderBy('id')
                     ->first();
 
-                if ($candidate && $this->dispatchPublishForArticle($candidate, $channelManager, $autoIndexing, $rule)) {
+                if ($candidate && $riskPolicy->canAutoPublishArticle($candidate) && $this->dispatchPublishForArticle($candidate, $channelManager, $autoIndexing, $rule)) {
                     $publishedCount++;
                 }
             }
 
-            $this->info("Autopilot publisher processed {$publishedCount} article(s).");
+            $this->info("Autopilot publisher processed {$publishedCount} article(s), rescheduled {$rescheduledCount} unapproved article(s).");
 
             return self::SUCCESS;
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Dời bài viết chưa duyệt sang slot đăng kế tiếp và ghi nhận thông báo cho người duyệt.
+     */
+    protected function rescheduleUnapprovedArticle(
+        Article $article,
+        SeoAutomationSchedulerService $scheduler,
+        string $reason
+    ): void {
+        $oldSlot = $article->scheduled_publish_at?->toIso8601String();
+        $rule = ($article->workspace_id && $article->website_id)
+            ? WebsiteAutomationRule::getOrCreateForWebsite($article->workspace_id, $article->website_id)
+            : null;
+
+        $nextSlot = $rule
+            ? $scheduler->calculateNextPublishSlot($rule)->setTimezone(config('app.timezone', 'UTC'))
+            : now()->addDay()->setTime(8, 30, 0);
+
+        if ($nextSlot->lte(now())) {
+            $nextSlot = now()->addDay()->setTime(8, 30, 0);
+        }
+
+        $status = (array) ($article->pipeline_status ?? []);
+        $prevCount = (int) data_get($status, 'rescheduled_unapproved.count', 0);
+        $status['rescheduled_unapproved'] = [
+            'count' => $prevCount + 1,
+            'previous_scheduled_at' => $oldSlot,
+            'next_scheduled_at' => $nextSlot->toIso8601String(),
+            'reason' => $reason,
+            'notified_at' => now()->toIso8601String(),
+        ];
+
+        $article->forceFill([
+            'scheduled_publish_at' => $nextSlot,
+            'pipeline_status' => $status,
+        ])->save();
+
+        Log::notice('[AutopilotPublish] Unapproved article rescheduled to next slot; reviewer notified', [
+            'article_id' => $article->id,
+            'website_id' => $article->website_id,
+            'previous_slot' => $oldSlot,
+            'next_slot' => $nextSlot->toIso8601String(),
+            'reason' => $reason,
+        ]);
     }
 
     protected function dispatchPublishForArticle(
@@ -158,7 +210,6 @@ class ProcessAutopilotPublishingCommand extends Command
         ?WebsiteAutomationRule $rule = null
     ): bool {
         try {
-            // Bài viết bị qa_degraded (lỗi AI QA) KHÔNG được tự động xuất bản
             if ((bool) data_get($article->pipeline_status, 'qa_degraded', false)) {
                 Log::warning('[AutopilotPublish] Skipped qa_degraded article requiring manual review', [
                     'article_id' => $article->id,
@@ -181,7 +232,6 @@ class ProcessAutopilotPublishingCommand extends Command
                 ? WebsiteAutomationRule::getOrCreateForWebsite($article->workspace_id, $article->website_id)
                 : null);
 
-            // Priority 1: Multi-platform PublishingChannel connected in workspace
             $channel = PublishingChannel::query()
                 ->where('workspace_id', $article->workspace_id)
                 ->where('is_active', true)
@@ -208,7 +258,6 @@ class ProcessAutopilotPublishingCommand extends Command
                 return false;
             }
 
-            // Priority 2: Legacy WordPressSite queue job
             if ($article->wordpress_site_id) {
                 $article->update(['status' => ArticleStatus::PUBLISHING]);
                 PublishToWordPressJob::dispatch($article->id, $article->wordpress_site_id);

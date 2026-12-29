@@ -333,8 +333,16 @@ class EndToEndPhase2WorkflowTest extends TestCase
         $this->assertEquals(1820, $account->available_credits);
         $this->assertEquals(180, $account->reserved_credits);
 
-        // Chạy xử lý lô bài viết qua service
+        // Chạy điều phối lô bài viết vào pipeline bài đơn (SerpResearchJob)
+        Queue::fake([\App\Jobs\SERP\SerpResearchJob::class]);
         $processedBatch = $this->bulkService->processBatch($batchModel);
+        Queue::assertPushed(\App\Jobs\SERP\SerpResearchJob::class, 10);
+
+        // Giả lập pipeline hoàn tất cho 10 bài viết trong lô
+        foreach (Article::where('workspace_id', $this->workspace->id)->get() as $batchArticle) {
+            $this->bulkService->markItemCompleted($batchArticle);
+        }
+        $processedBatch = $processedBatch->fresh();
 
         $this->assertEquals('completed', $processedBatch->status);
         $this->assertEquals(10, $processedBatch->completed_items);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\ArticleStatus;
+use App\Models\Article;
 use App\Enums\KeywordStatus;
 use App\Events\ArticleApproved;
 use App\Exceptions\InsufficientCreditsException;
@@ -224,6 +225,138 @@ class ArticleController extends Controller
         return response()->json([
             'message' => 'Đã phê duyệt bài viết thành công.',
             'article' => new ArticleResource($article->fresh(['keyword', 'wordpressSite', 'user', 'reviewer'])),
+        ]);
+    }
+
+    /**
+     * Hàng chờ duyệt gộp: liệt kê bài chờ duyệt ưu tiên theo lịch đăng sắp tới,
+     * gắn cờ can_bulk_approve = false cho ngành rủi ro cao (phải mở từng bài để duyệt).
+     */
+    public function reviewQueue(Request $request): JsonResponse
+    {
+        $workspace = $request->attributes->get('current_workspace');
+        $workspaceId = $workspace?->id ?: $request->user()->default_workspace_id;
+        $websiteId = $request->integer('website_id') ?: null;
+
+        $articles = Article::query()
+            ->where('tenant_id', $request->user()->tenant_id)
+            ->when($workspaceId, fn ($q) => $q->where('workspace_id', $workspaceId))
+            ->when($websiteId, fn ($q) => $q->where('website_id', $websiteId))
+            ->where('status', ArticleStatus::REVIEW)
+            ->whereNull('published_at')
+            ->with(['website', 'keyword'])
+            ->withCount(['verifiedFacts'])
+            ->orderByRaw('CASE WHEN scheduled_publish_at IS NULL THEN 1 ELSE 0 END, scheduled_publish_at ASC')
+            ->limit(min($request->integer('limit', 50), 100))
+            ->get();
+
+        $riskPolicy = app(\App\Services\Quality\IndustryRiskPolicyService::class);
+
+        $items = $articles->map(function (Article $article) use ($riskPolicy) {
+            $policy = $riskPolicy->resolveForArticle($article);
+            $isHighRisk = ($policy['risk_level'] ?? '') === \App\Services\Quality\IndustryRiskPolicyService::RISK_HIGH;
+
+            return [
+                'id' => $article->id,
+                'title' => $article->title,
+                'focus_keyword' => $article->focus_keyword,
+                'website_id' => $article->website_id,
+                'website_name' => $article->website?->name,
+                'seo_score' => $article->seo_score,
+                'word_count' => $article->word_count,
+                'scheduled_publish_at' => $article->scheduled_publish_at?->toIso8601String(),
+                'risk_policy' => $policy,
+                'can_bulk_approve' => ! $isHighRisk,
+                'verified_facts_count' => (int) ($article->verified_facts_count ?? 0),
+                'missing_data_notices' => (array) data_get($article->pipeline_status, 'missing_data_notices', []),
+                'autonomous_rewrite' => data_get($article->pipeline_status, 'autonomous_rewrite'),
+                'rescheduled_unapproved' => data_get($article->pipeline_status, 'rescheduled_unapproved'),
+                'created_at' => $article->created_at?->toIso8601String(),
+            ];
+        })->values()->all();
+
+        return response()->json([
+            'data' => $items,
+            'total' => count($items),
+        ]);
+    }
+
+    /**
+     * Duyệt hàng loạt cho các bài rủi ro THẤP / TRUNG BÌNH.
+     * BẮT BUỘC chặn ngành rủi ro CAO (healthcare, legal, finance): phải mở từng bài để duyệt.
+     */
+    public function bulkApprove(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'article_ids' => ['required', 'array', 'min:1', 'max:50'],
+            'article_ids.*' => ['integer'],
+            'review_notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $articles = Article::query()
+            ->where('tenant_id', $request->user()->tenant_id)
+            ->whereIn('id', $validated['article_ids'])
+            ->get();
+
+        if ($articles->isEmpty()) {
+            return response()->json(['message' => 'Không tìm thấy bài viết hợp lệ để phê duyệt.'], 404);
+        }
+
+        $riskPolicy = app(\App\Services\Quality\IndustryRiskPolicyService::class);
+        $highRiskIds = [];
+
+        foreach ($articles as $article) {
+            if (! $this->canApproveArticle($request->user(), $article)) {
+                return response()->json([
+                    'message' => 'Bạn không có quyền phê duyệt bài viết này.',
+                ], 403);
+            }
+
+            $policy = $riskPolicy->resolveForArticle($article);
+            if (($policy['risk_level'] ?? '') === \App\Services\Quality\IndustryRiskPolicyService::RISK_HIGH) {
+                $highRiskIds[] = $article->id;
+            }
+        }
+
+        if (! empty($highRiskIds)) {
+            return response()->json([
+                'message' => 'Ngành rủi ro cao không được duyệt hàng loạt; bắt buộc mở từng bài để rà soát và phê duyệt.',
+                'high_risk_article_ids' => $highRiskIds,
+            ], 422);
+        }
+
+        $approvedIds = [];
+        foreach ($articles as $article) {
+            $article->approveMedicalReview($request->user()->id, $request->user()->name ?? null);
+            $update = ['status' => ArticleStatus::APPROVED];
+            if (! empty($validated['review_notes'])) {
+                $update['review_notes'] = $validated['review_notes'];
+            }
+            $article->forceFill($update)->save();
+            $approvedIds[] = $article->id;
+        }
+
+        return response()->json([
+            'message' => 'Đã phê duyệt hàng loạt '.count($approvedIds).' bài viết.',
+            'approved_ids' => $approvedIds,
+        ]);
+    }
+
+    /**
+     * Lấy Báo cáo Sản xuất Cuối ngày (21:00) cho workspace hiện tại.
+     */
+    public function dailyProductionReport(Request $request): JsonResponse
+    {
+        $workspace = $request->attributes->get('current_workspace');
+        $workspaceId = (int) ($workspace?->id ?: $request->user()->default_workspace_id);
+        $websiteId = $request->integer('website_id') ?: null;
+        $date = $request->input('date') ? (string) $request->input('date') : null;
+
+        $report = app(\App\Services\Bulk\DailyProductionReportService::class)
+            ->generateForWorkspace($workspaceId, $websiteId, $date);
+
+        return response()->json([
+            'data' => $report,
         ]);
     }
 

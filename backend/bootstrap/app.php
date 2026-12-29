@@ -69,6 +69,14 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping(15)
             ->runInBackground()
             ->appendOutputTo(storage_path('logs/scheduler.log'));
+
+        // Send Daily Production Report every day at 21:00 Asia/Ho_Chi_Minh
+        $schedule->command('seo:send-daily-production-report')
+            ->dailyAt('21:00')
+            ->timezone('Asia/Ho_Chi_Minh')
+            ->withoutOverlapping(15)
+            ->runInBackground()
+            ->appendOutputTo(storage_path('logs/scheduler.log'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (InsufficientCreditsException $e, Request $request) {

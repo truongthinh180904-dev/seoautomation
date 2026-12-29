@@ -314,6 +314,9 @@ Route::prefix('v1')->group(function () {
 
             // Articles
             Route::get('articles', [ArticleController::class, 'index']);
+            Route::get('articles/review-queue', [ArticleController::class, 'reviewQueue']);
+            Route::post('articles/bulk-approve', [ArticleController::class, 'bulkApprove']);
+            Route::get('articles/daily-production-report', [ArticleController::class, 'dailyProductionReport']);
             Route::get('articles/{id}', [ArticleController::class, 'show']);
             Route::put('articles/{id}', [ArticleController::class, 'update']);
             Route::delete('articles/{id}', [ArticleController::class, 'destroy']);
