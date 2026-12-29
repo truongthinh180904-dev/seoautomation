@@ -21,8 +21,9 @@ class DailyProductionReportService
     public function generateForWorkspace(int $workspaceId, ?int $websiteId = null, ?string $date = null): DailyProductionReport
     {
         $reportDate = $date ? Carbon::parse($date, 'Asia/Ho_Chi_Minh') : Carbon::now('Asia/Ho_Chi_Minh');
-        $startOfDay = $reportDate->copy()->startOfDay()->utc();
-        $endOfDay = $reportDate->copy()->endOfDay()->utc();
+        $appTz = (string) config('app.timezone', 'Asia/Ho_Chi_Minh');
+        $startOfDay = $reportDate->copy()->startOfDay()->setTimezone($appTz);
+        $endOfDay = $reportDate->copy()->endOfDay()->setTimezone($appTz);
 
         $batchItemsQuery = BulkBatchItem::query()
             ->where('workspace_id', $workspaceId)

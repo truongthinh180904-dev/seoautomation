@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import apiClient from '@/lib/api/client';
 import { SchedulePublishModal } from './SchedulePublishModal';
+import { ChatLiveProgressCard } from './ChatLiveProgressCard';
 
 export interface ToolCallInfo {
   id: string;
@@ -58,7 +59,11 @@ export interface ChatMessage {
   images?: UploadedImageInfo[];
   toolCalls?: ToolCallInfo[];
   metadata?: {
-    actionType?: 'confirmation_needed' | 'task_progress' | 'article_preview';
+    actionType?: 'confirmation_needed' | 'task_progress' | 'article_preview' | 'article_queued' | 'article_error' | 'bulk_plan_confirmed' | 'bulk_plan_draft' | string;
+    liveProgressType?: 'single_article' | 'bulk_batch';
+    batchId?: number;
+    batchUuid?: string;
+    articleUrl?: string;
     taskId?: string;
     taskProgress?: number;
     taskStep?: string;
@@ -1192,6 +1197,15 @@ export function ChatMessageItem({
                 </Button>
               </div>
             </div>
+          )}
+
+          {/* Live real-time progress for queued single article or bulk batch */}
+          {!isUser && (message.metadata?.actionType === 'article_queued' || message.metadata?.batchUuid) && (
+            <ChatLiveProgressCard
+              articleId={message.metadata?.actionType === 'article_queued' ? message.metadata?.articleId : undefined}
+              batchUuid={message.metadata?.batchUuid}
+              initialTitle={message.metadata?.articleTitle}
+            />
           )}
         </div>
 

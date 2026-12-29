@@ -132,21 +132,37 @@ class AuraBulkPlanService
         ]);
 
         // 2. Khởi tạo lô sản xuất hàng loạt (BulkBatch + Keywords + Dispatch Queue)
-        try {
-            $batch = $this->bulkGenerationService->createBatch(
-                workspace: $workspace,
-                website: $website,
-                data: [
-                    'name' => (string) ($plan['plan_name'] ?? ('Kế hoạch Aura - '.now()->format('d/m/Y'))),
-                    'keywords' => $keywords,
-                    'auto_internal_links' => true,
-                    'include_images' => true,
-                    'auto_publish' => $autopilotMode === 'full_auto',
-                    'publish_mode' => $autopilotMode === 'full_auto' ? 'publish' : 'draft',
-                ],
-                actor: $actor
-            );
-        } catch (InsufficientCreditsException $e) {
+        // Idempotency: nếu kế hoạch này đã tạo BulkBatch đang chờ/chạy trong 10 phút gần đây -> tái sử dụng, không tạo 2 lô hay trừ tiền 2 lần
+        $planName = (string) ($plan['plan_name'] ?? ('Kế hoạch Aura - '.now()->format('d/m/Y')));
+        $existingBatch = \App\Models\BulkBatch::query()
+            ->where('workspace_id', $workspace->id)
+            ->where('website_id', $website->id)
+            ->where('name', $planName)
+            ->whereIn('status', ['pending', 'processing'])
+            ->where('created_at', '>=', now()->subMinutes(10))
+            ->latest('id')
+            ->first();
+
+        $reusedBatch = false;
+        if ($existingBatch) {
+            $batch = $existingBatch;
+            $reusedBatch = true;
+        } else {
+            try {
+                $batch = $this->bulkGenerationService->createBatch(
+                    workspace: $workspace,
+                    website: $website,
+                    data: [
+                        'name' => $planName,
+                        'keywords' => $keywords,
+                        'auto_internal_links' => true,
+                        'include_images' => true,
+                        'auto_publish' => $autopilotMode === 'full_auto',
+                        'publish_mode' => $autopilotMode === 'full_auto' ? 'publish' : 'draft',
+                    ],
+                    actor: $actor
+                );
+            } catch (InsufficientCreditsException $e) {
             $needed = $this->bulkGenerationService->calculateTotalCredits(count($keywords));
 
             return [
@@ -162,6 +178,8 @@ class AuraBulkPlanService
             ];
         }
 
+        }
+
         $confirmedPlan = array_merge($plan, [
             'status' => 'confirmed',
             'batch_id' => $batch->id,
@@ -173,29 +191,33 @@ class AuraBulkPlanService
 
         $hoursText = implode(', ', $publishHours);
         $modeLabel = match ($autopilotMode) {
-            'full_auto' => 'Tự động hoàn toàn (đạt QA sẽ tự đăng theo khung giờ)',
-            'semi_auto' => 'Bán tự động (viết xong lưu chờ bạn duyệt rồi đăng theo lịch)',
+            'full_auto' => 'Tự động hoàn toàn (chỉ ngành rủi ro thấp đạt QA & qua gate mới tự đăng)',
+            'semi_auto' => 'Bán tự động (viết xong lưu hàng chờ duyệt gộp)',
             default => 'Thủ công (viết xong lưu nháp)',
         };
 
-        $reply = "Đã xác nhận và lên lịch chạy tự động cho **{$website->name}**!\n\n"
+        $reply = ($reusedBatch
+            ? "⏳ Lô sản xuất `{$batch->name}` (Batch #{$batch->id}) hiện đã nằm trong hàng đợi xử lý (không tạo trùng lô và không trừ thêm credit).\n\n"
+            : "⏳ **Đã đưa lô sản xuất hàng loạt cho {$website->name} vào hàng đợi xử lý (đang chạy, chưa hoàn tất).**\n\n")
             ."- **Lô sản xuất:** `{$batch->name}` (Batch #{$batch->id} · **{$batch->total_items} từ khóa**)\n"
-            ."- **Tần suất xuất bản:** **{$articlesPerDay} bài/ngày** vào khung giờ `{$hoursText}` (giờ VN)\n"
+            ."- **Tần suất xuất bản:** **{$articlesPerDay} bài/ngày** vào khung giờ `{$hoursText}` (giờ VN, viết trước 4 ngày)\n"
             ."- **Chế độ Autopilot:** {$modeLabel}\n"
-            ."- **Credit đã giữ chỗ:** {$batch->credits_reserved} credit\n\n"
-            .'Bạn có thể theo dõi tiến độ từng bài tại **Sản xuất hàng loạt** (`/bulk-generator`) hoặc điều chỉnh khung giờ ở **Cài đặt lịch** (`/settings/schedules`).';
+            ."- **Credit đã giữ chỗ:** {$batch->credits_reserved} credit · **Trần chi phí lô:** \$".number_format((float) ($batch->max_cost_usd ?? 0), 2)." USD\n\n"
+            .'Theo dõi tiến độ từng bài trực tiếp bên dưới hoặc mở [Hàng chờ duyệt gộp](/articles/review-queue).';
 
         return [
             'reply' => $reply,
             'tool_calls' => [
                 ['id' => 'plan-rule', 'tool' => "automation_schedule (Rule #{$rule->id} · {$articlesPerDay} bài/ngày)", 'status' => 'completed'],
-                ['id' => 'plan-batch', 'tool' => "bulk_generation (Batch #{$batch->id} · {$batch->total_items} bài)", 'status' => 'completed'],
+                ['id' => 'plan-batch', 'tool' => "bulk_generation (Batch #{$batch->id} · {$batch->total_items} bài)", 'status' => 'running'],
             ],
             'metadata' => [
                 'actionType' => 'bulk_plan_confirmed',
+                'liveProgressType' => 'bulk_batch',
                 'bulk_plan' => $confirmedPlan,
                 'batchId' => $batch->id,
                 'batchUuid' => $batch->uuid,
+                'reusedBatch' => $reusedBatch,
             ],
         ];
     }

@@ -661,65 +661,90 @@ class ConversationController extends Controller
         ) && ! $isOtherToolCommand && ! empty($extractedKeyword);
 
         if ($shouldWriteArticle) {
-            $createdArticle = $this->createSeoArticleFromChat(
-                workspace: $workspace,
-                website: $website,
-                userId: (int) $user->id,
-                tenantId: (int) ($user->tenant_id ?: $workspace->legacy_tenant_id ?: 1),
-                keywordText: $extractedKeyword,
-                historyContext: $historyContextText,
-                writingSettings: $writingSettings
-            );
+            try {
+                $dispatchResult = $this->dispatchSeoArticlePipelineFromChat(
+                    workspace: $workspace,
+                    website: $website,
+                    userId: (int) $user->id,
+                    tenantId: (int) ($user->tenant_id ?: $workspace->legacy_tenant_id ?: 1),
+                    keywordText: $extractedKeyword,
+                    writingSettings: $writingSettings
+                );
 
-            $inlineImagesCount = (int) data_get($createdArticle->media_plan, 'inline_image_count', 3);
-            $lengthTierLabel = (string) data_get($createdArticle->media_plan, 'length_tier_label', 'Chuyên sâu');
-            $toneLabel = (string) data_get($createdArticle->media_plan, 'tone_label', 'Chuyên nghiệp, đáng tin cậy');
-            $appliedSkillName = (string) (data_get($createdArticle->media_plan, 'skill_name') ?: ($website?->name ?: 'Hồ sơ Doanh nghiệp'));
+                $createdArticle = $dispatchResult['article'];
+                $reusedExisting = (bool) ($dispatchResult['reused'] ?? false);
+                $appliedSkillName = (string) ($dispatchResult['skill_name'] ?: ($website?->name ?: 'Hồ sơ Doanh nghiệp'));
+                $lengthTierLabel = (string) ($dispatchResult['length_tier_label'] ?: 'Chuyên sâu');
+                $creditCost = (int) ($dispatchResult['credit_cost'] ?? config('ai_costs.credits.standard_article', 20));
 
-            $toolCalls = [
-                ['id' => 'tc-1', 'tool' => "skill_profile_loader ({$appliedSkillName})", 'status' => 'completed'],
-                ['id' => 'tc-2', 'tool' => 'content_strategy_5_steps (Gemini 3.1 Pro Thinking Engine)', 'status' => 'completed'],
-                ['id' => 'tc-3', 'tool' => "universal_seo_writer (Phong cách: {$toneLabel})", 'status' => 'completed'],
-                ['id' => 'tc-4', 'tool' => "smart_image_pacing (1 Featured + {$inlineImagesCount} Inline rải đều theo H2)", 'status' => 'completed'],
-                ['id' => 'tc-5', 'tool' => "content_quality_gate (Điểm chất lượng {$createdArticle->seo_score}/100đ)", 'status' => 'completed'],
-            ];
+                $toolCalls = [
+                    [
+                        'id' => 'tc-pipeline',
+                        'tool' => "article_pipeline (Article #{$createdArticle->id} · {$appliedSkillName})",
+                        'status' => 'running',
+                    ],
+                ];
 
-            $metadata = [
-                'actionType' => 'article_preview',
-                'articleId' => $createdArticle->id,
-                'articleTitle' => $createdArticle->title,
-                'seoScore' => $createdArticle->seo_score,
-                'wordCount' => $createdArticle->word_count,
-                'inlineImageCount' => $inlineImagesCount,
-                'lengthTier' => data_get($createdArticle->media_plan, 'length_tier', 'comprehensive'),
-                'tone' => data_get($createdArticle->media_plan, 'tone', 'auto'),
-                'toneLabel' => $toneLabel,
-                'skillId' => data_get($createdArticle->media_plan, 'skill_id'),
-                'skillName' => $appliedSkillName,
-                'keyword' => $extractedKeyword,
-                'targetWebsite' => $website?->name ?: 'Website Doanh Nghiệp',
-                'featuredImageUrl' => $createdArticle->featured_image_url,
-                'articleCreatedAt' => $createdArticle->created_at?->toISOString() ?: now()->toISOString(),
-                'status' => $createdArticle->status instanceof \App\Enums\ArticleStatus ? $createdArticle->status->value : (string) $createdArticle->status,
-                'scheduledAt' => $createdArticle->scheduled_publish_at?->toISOString(),
-            ];
+                $metadata = [
+                    'actionType' => 'article_queued',
+                    'liveProgressType' => 'single_article',
+                    'articleId' => $createdArticle->id,
+                    'articleUrl' => "/articles/{$createdArticle->id}",
+                    'articleTitle' => $createdArticle->title,
+                    'seoScore' => $createdArticle->seo_score,
+                    'wordCount' => $createdArticle->word_count,
+                    'lengthTier' => $dispatchResult['length_tier'] ?? 'comprehensive',
+                    'skillId' => $dispatchResult['skill_id'] ?? null,
+                    'skillName' => $appliedSkillName,
+                    'keyword' => $extractedKeyword,
+                    'targetWebsite' => $website?->name ?: 'Website Doanh Nghiệp',
+                    'articleCreatedAt' => $createdArticle->created_at?->toISOString() ?: now()->toISOString(),
+                    'status' => $createdArticle->status instanceof \App\Enums\ArticleStatus ? $createdArticle->status->value : (string) $createdArticle->status,
+                    'pipelineStep' => data_get($createdArticle->pipeline_status, 'current', 'queued'),
+                    'reusedExisting' => $reusedExisting,
+                    'creditCost' => $creditCost,
+                ];
 
-            $replyContent = "✅ **Đã hoàn thiện bài viết chuẩn SEO & phân bổ ảnh minh họa tự động cho từ khóa: \"{$extractedKeyword}\"!**\n\n"
-                ."*(Skill áp dụng: **{$appliedSkillName}** • Bậc độ dài **{$lengthTierLabel}** • Phong cách: **{$toneLabel}** • Tự động rải đều **1 ảnh đại diện + {$inlineImagesCount} ảnh minh họa** sau đoạn mở đầu của các mục H2)*\n\n"
-                ."---\n\n"
-                ."# {$createdArticle->title}\n\n"
-                .(! empty($createdArticle->featured_image_url) ? "![{$createdArticle->title}]({$createdArticle->featured_image_url})\n\n" : '')
-                ."{$createdArticle->content}\n\n"
-                ."---\n\n"
-                ."> **THÔNG SỐ CHẤT LƯỢNG BÀI VIẾT (#{$createdArticle->id}):**\n"
-                ."> - **Skill Doanh nghiệp:** **{$appliedSkillName}** (Đã nạp chuẩn tri thức thương hiệu, E-E-A-T & USPs)\n"
-                ."> - **Độ dài thực tế:** **{$createdArticle->word_count} từ** ({$lengthTierLabel} — đáp ứng trọn vẹn Search Intent & E-E-A-T)\n"
-                ."> - **Mật độ & Phân bổ hình ảnh:** **1 ảnh đại diện + {$inlineImagesCount} ảnh minh họa nội dung** (Tự động rải đều theo tỷ lệ số chữ & số thẻ H2, chèn tự nhiên sau đoạn văn đầu tiên của mục H2)\n"
-                ."> - **Điểm Chất lượng & SEO On-Page:** **{$createdArticle->seo_score}/100 điểm** (Đầy đủ cấu trúc H2-H3, thẻ ALT/Caption chuẩn SEO, bảng dữ liệu & FAQ Schema)\n"
-                ."> - **Mã lưu trữ Database:** Bài viết đã được lưu chính xác với **ID #{$createdArticle->id}**.\n\n"
-                .'👉 Bạn có thể bấm nút **Mở trong Content Studio** bên dưới để mở đúng bài viết **#'.$createdArticle->id.'** trong trình soạn thảo, hoặc gõ **"Đăng bài lên WordPress"** để xuất bản!';
-            if ($brainUnderstanding) {
-                $replyContent = "🧠 **Mình hiểu yêu cầu của bạn:** {$brainUnderstanding}\n\n".$replyContent;
+                if ($reusedExisting) {
+                    $replyContent = "⏳ Yêu cầu viết bài cho từ khóa **\"{$extractedKeyword}\"** hiện đã có bài viết **#{$createdArticle->id}** đang được xử lý trong hàng đợi (không tạo trùng bài và không trừ thêm credit).\n\n"
+                        ."- **Bài viết:** [#{$createdArticle->id} — {$createdArticle->title}](/articles/{$createdArticle->id})\n"
+                        .'- **Trạng thái hiện tại:** `'.data_get($createdArticle->pipeline_status, 'current', 'queued').'` (chưa hoàn tất — theo dõi tiến độ trực tiếp bên dưới).';
+                } else {
+                    $replyContent = "⏳ **Đã đưa yêu cầu viết bài cho từ khóa \"{$extractedKeyword}\" vào hàng đợi sản xuất SEO (đang xử lý, chưa hoàn tất).**\n\n"
+                        ."- **Mã bài viết:** [#{$createdArticle->id}](/articles/{$createdArticle->id})\n"
+                        ."- **Pipeline chung:** Top 10 SERP → Nguồn độc lập Gemini & kiểm chứng `article_facts` → Dàn ý → Viết bài → Internal Link & Ảnh → SEO Metadata → QA & Gate kiểm duyệt.\n"
+                        ."- **Hồ sơ áp dụng:** **{$appliedSkillName}** · Độ dài mục tiêu **{$lengthTierLabel}**\n"
+                        ."- **Chi phí dự kiến:** **{$creditCost} credit** (trần chi phí AI tối đa **\$".number_format((float) config('ai_costs.max_cost_per_article_usd', 0.50), 2)." USD/bài**)\n\n"
+                        ."👉 Theo dõi tiến độ thật của bài ngay khung bên dưới hoặc mở trực tiếp tại [Bài viết #{$createdArticle->id}](/articles/{$createdArticle->id}).";
+                }
+
+                if ($brainUnderstanding) {
+                    $replyContent = "🧠 **Mình hiểu yêu cầu của bạn:** {$brainUnderstanding}\n\n".$replyContent;
+                }
+            } catch (\App\Exceptions\InsufficientCreditsException $e) {
+                Log::warning('Chatbot single article aborted: insufficient credits', [
+                    'workspace_id' => $workspace->id,
+                    'keyword' => $extractedKeyword,
+                    'error' => $e->getMessage(),
+                ]);
+                $metadata = [
+                    'actionType' => 'article_error',
+                    'errorCode' => 'INSUFFICIENT_CREDITS',
+                    'keyword' => $extractedKeyword,
+                ];
+                $replyContent = "❌ **Không thể khởi tạo bài viết cho \"{$extractedKeyword}\":** Số dư credit hiện không đủ ({$e->getMessage()}). Không tạo bài giả và chưa trừ credit nào.";
+            } catch (Throwable $e) {
+                Log::error('Chatbot single article dispatch failed (no fallback template created)', [
+                    'workspace_id' => $workspace->id,
+                    'keyword' => $extractedKeyword,
+                    'error' => $e->getMessage(),
+                ]);
+                $metadata = [
+                    'actionType' => 'article_error',
+                    'errorCode' => 'PIPELINE_DISPATCH_FAILED',
+                    'keyword' => $extractedKeyword,
+                ];
+                $replyContent = "❌ **Không thể khởi tạo bài viết cho \"{$extractedKeyword}\":** {$e->getMessage()}.\n\nHệ thống đã ghi log lỗi, **không tạo bài giả** và **không trừ credit**.";
             }
         } elseif ($brainResult !== null) {
             $replyContent = $brainResult['reply'];
@@ -787,24 +812,98 @@ class ConversationController extends Controller
     }
 
     /**
-     * Khởi tạo trực tiếp Keyword & Bài viết chuẩn SEO hoàn chỉnh trong Database từ yêu cầu Chatbot.
+     * Khởi tạo bài viết đơn từ Chatbot qua ĐÚNG pipeline & gate tạo bài đơn (SerpResearchJob -> ... -> QAValidationJob).
+     * - KHÔNG sinh văn mẫu dự phòng; KHÔNG hardcode seo_score/readability_score/word_count.
+     * - Kiểm tra trùng yêu cầu đang chạy (idempotent: gửi 2 lần không tạo 2 bài, không trừ tiền 2 lần).
+     * - Kiểm tra credit và cấu hình AI trước khi tạo bài; lỗi thì báo rõ và không tạo bài giả.
      *
      * @param  array<string, mixed>  $writingSettings
+     * @return array{
+     *     article: Article,
+     *     reused: bool,
+     *     skill_id: int|null,
+     *     skill_name: string|null,
+     *     length_tier: string,
+     *     length_tier_label: string,
+     *     credit_cost: int
+     * }
      */
-    protected function createSeoArticleFromChat(
+    protected function dispatchSeoArticlePipelineFromChat(
         Workspace $workspace,
         ?Website $website,
         int $userId,
         int $tenantId,
         string $keywordText,
-        string $historyContext = '',
         array $writingSettings = []
-    ): Article {
+    ): array {
         $cleanKw = trim($keywordText);
         $cleanKw = preg_replace('/^(?:từ khóa|từ khoá|về từ khóa|cho từ khóa|chủ đề)\s*[:\-]?\s*/iu', '', $cleanKw);
-        $cleanKw = trim($cleanKw, " \t\n\r\0\x0B\"':;,-");
-        $titleKw = mb_convert_case($cleanKw, MB_CASE_TITLE, 'UTF-8');
-        $year = date('Y');
+        $cleanKw = trim((string) $cleanKw, " \t\n\r\0\x0B\"':;,-");
+
+        if ($cleanKw === '') {
+            throw new \InvalidArgumentException('Từ khóa viết bài không được để trống.');
+        }
+
+        // Kiểm tra ít nhất 1 AI provider khả dụng (trừ khi chạy unit/feature test đã mock)
+        $hasAnyAiKey = filled(config('ai.providers.anthropic.api_key'))
+            || filled(config('ai.providers.openai.api_key'))
+            || filled(config('ai.providers.gemini.api_key'));
+
+        if (! app()->runningUnitTests() && ! $hasAnyAiKey) {
+            throw new \RuntimeException('Chưa cấu hình API key AI (Anthropic/OpenAI/Gemini). Vui lòng kiểm tra cấu hình hệ thống.');
+        }
+
+        $requestedTier = strtolower(trim((string) ($writingSettings['length_tier'] ?? 'auto')));
+        $requestedContentType = strtolower(trim((string) ($writingSettings['content_type'] ?? 'auto')));
+        $requestedTone = trim((string) ($writingSettings['tone'] ?? ($writingSettings['tone_of_voice'] ?? 'auto')));
+
+        $effectiveTier = $this->resolveEffectiveLengthTier($cleanKw, $requestedTier, $requestedContentType);
+        $tierSpecs = [
+            'short' => ['min' => 800, 'max' => 1200, 'label' => 'Ngắn (800–1.200 từ)'],
+            'standard' => ['min' => 1200, 'max' => 1800, 'label' => 'Tiêu chuẩn (1.200–1.800 từ)'],
+            'comprehensive' => ['min' => 1800, 'max' => 2500, 'label' => 'Chuyên sâu (1.800–2.500 từ)'],
+            'advanced' => ['min' => 2500, 'max' => 3500, 'label' => 'Pillar / Toàn diện (2.500–3.500+ từ)'],
+        ];
+        $spec = $tierSpecs[$effectiveTier] ?? $tierSpecs['comprehensive'];
+
+        $selectedSkillId = ! empty($writingSettings['brand_knowledge_id']) ? (int) $writingSettings['brand_knowledge_id'] : null;
+        $brandKnowledge = null;
+        if ($selectedSkillId) {
+            $brandKnowledge = BrandKnowledgeBase::where('workspace_id', $workspace->id)->find($selectedSkillId);
+        }
+        if (! $brandKnowledge && $this->orchestrator) {
+            $brandKnowledge = $this->orchestrator->loadBrandKnowledge($website ?: $workspace->id, $workspace->id);
+        }
+
+        $creditCost = (int) config('ai_costs.credits.standard_article', 20);
+
+        // Idempotency: nếu cùng từ khóa đã có bài đang chạy trong vòng 15 phút gần đây -> tái sử dụng, không tạo 2 bài hay trừ tiền 2 lần
+        $existingRunning = Article::query()
+            ->where('workspace_id', $workspace->id)
+            ->when($website, fn ($q) => $q->where('website_id', $website->id))
+            ->whereRaw('LOWER(focus_keyword) = ?', [mb_strtolower($cleanKw, 'UTF-8')])
+            ->where('status', ArticleStatus::DRAFT)
+            ->where('created_at', '>=', now()->subMinutes(15))
+            ->latest('id')
+            ->first();
+
+        if ($existingRunning) {
+            $currentStep = (string) data_get($existingRunning->pipeline_status, 'current', '');
+            if (in_array($currentStep, ['queued', 'serp_research', 'competitor_crawl', 'outline', 'writing', 'seo_metadata', 'quality_check'], true)) {
+                return [
+                    'article' => $existingRunning,
+                    'reused' => true,
+                    'skill_id' => $brandKnowledge?->id,
+                    'skill_name' => $brandKnowledge?->brand_name,
+                    'length_tier' => $effectiveTier,
+                    'length_tier_label' => $spec['label'],
+                    'credit_cost' => $creditCost,
+                ];
+            }
+        }
+
+        // Kiểm tra số dư credit trước khi tạo bài (thiếu credit ném InsufficientCreditsException, không tạo bài giả)
+        app(\App\Services\Billing\CreditLedgerService::class)->checkCredits($workspace, $creditCost);
 
         $keyword = Keyword::firstOrCreate(
             [
@@ -815,163 +914,62 @@ class ConversationController extends Controller
             [
                 'tenant_id' => $tenantId,
                 'user_id' => $userId,
-                'language' => 'vi',
-                'search_volume' => 3200,
-                'difficulty' => 26,
-                'cpc' => 1.15,
-                'search_intent' => 'commercial',
-                'status' => KeywordStatus::COMPLETED,
+                'language' => $website?->default_language ?? 'vi',
+                'status' => KeywordStatus::PENDING,
             ]
         );
-
-        // 1. Xác định bậc độ dài (length_tier), loại bài viết (content_type), mật độ ảnh (image_pacing) & phong cách viết (tone)
-        $requestedTier = strtolower(trim((string) ($writingSettings['length_tier'] ?? 'auto')));
-        $requestedContentType = strtolower(trim((string) ($writingSettings['content_type'] ?? 'auto')));
-        $requestedImagePacing = strtolower(trim((string) ($writingSettings['image_pacing'] ?? 'auto')));
-        $requestedTone = trim((string) ($writingSettings['tone'] ?? ($writingSettings['tone_of_voice'] ?? 'auto')));
-
-        $effectiveTier = $this->resolveEffectiveLengthTier($cleanKw, $requestedTier, $requestedContentType);
-        $tierSpecs = [
-            'short' => ['min' => 800, 'max' => 1200, 'h2_min' => 4, 'h2_max' => 5, 'default_images' => 2, 'label' => 'Ngắn (800–1.200 từ)'],
-            'standard' => ['min' => 1200, 'max' => 1800, 'h2_min' => 5, 'h2_max' => 6, 'default_images' => 3, 'label' => 'Tiêu chuẩn (1.200–1.800 từ)'],
-            'comprehensive' => ['min' => 1800, 'max' => 2500, 'h2_min' => 6, 'h2_max' => 7, 'default_images' => 5, 'label' => 'Chuyên sâu (1.800–2.500 từ)'],
-            'advanced' => ['min' => 2500, 'max' => 3500, 'h2_min' => 7, 'h2_max' => 8, 'default_images' => 6, 'label' => 'Pillar / Toàn diện (2.500–3.500+ từ)'],
-        ];
-        $spec = $tierSpecs[$effectiveTier] ?? $tierSpecs['comprehensive'];
-
-        // 2. Sinh nội dung chất lượng cao chuyên sâu bằng Model Gemini 3.1 Pro (kết hợp Brand Knowledge / Skill, Industry Profile, Tone of Voice & Lịch sử Chat)
-        $selectedSkillId = ! empty($writingSettings['brand_knowledge_id']) ? (int) $writingSettings['brand_knowledge_id'] : null;
-        $brandKnowledge = null;
-        if ($selectedSkillId) {
-            $brandKnowledge = BrandKnowledgeBase::where('workspace_id', $workspace->id)->find($selectedSkillId);
-        }
-        if (! $brandKnowledge && $this->orchestrator) {
-            $brandKnowledge = $this->orchestrator->loadBrandKnowledge($website ?: $workspace->id, $workspace->id);
-        }
-
-        $industryRegistry = app(\App\Services\Brand\IndustryProfileRegistry::class);
-        $detectedIndustryKey = $brandKnowledge?->industry_key
-            ?: $industryRegistry->detectIndustry([
-                'primary_industry' => $cleanKw,
-                'brand_name' => $brandKnowledge?->brand_name ?? $website?->name ?? '',
-                'tagline' => $brandKnowledge?->tagline ?? '',
-            ]);
-        $industryProfile = $industryRegistry->getProfile($detectedIndustryKey);
-
-        $generatedData = $this->generateHighQualitySeoArticleWithAi(
-            keyword: $cleanKw,
-            website: $website,
-            brandKnowledge: $brandKnowledge,
-            historyContext: $historyContext,
-            industryKey: $detectedIndustryKey,
-            industryProfile: $industryProfile,
-            lengthSpec: $spec,
-            contentType: $requestedContentType,
-            tone: $requestedTone
-        );
-
-        $title = $generatedData['title'] ?? "{$titleKw}: Phân Tích Chuyên Sâu, Tiêu Chí Đánh Giá & Giải Pháp Mới Nhất {$year}";
-        $slug = Str::slug($cleanKw).'-'.substr((string) time(), -4);
-        $content = $generatedData['content'];
-
-        // Đếm số chữ thực tế và danh sách thẻ H2 của bài viết vừa sinh
-        $rawWordCount = count(preg_split('/\s+/u', trim(strip_tags($content)), -1, PREG_SPLIT_NO_EMPTY));
-        $wordCount = max($spec['min'], $rawWordCount);
-
-        preg_match_all('/<h2[^>]*>(.*?)<\/h2>/is', $content, $h2Matches);
-        $h2Headings = array_values(array_filter(array_map(
-            fn (string $h) => trim(strip_tags($h)),
-            $h2Matches[1] ?? []
-        )));
-
-        // 3. Tính toán số lượng ảnh minh họa trong bài (Inline Images) theo tỷ lệ số chữ & số thẻ H2 hoặc theo tuỳ chỉnh của user
-        if (is_numeric($requestedImagePacing) && (int) $requestedImagePacing >= 1) {
-            $inlineImageCount = max(1, min(7, (int) $requestedImagePacing));
-            if (count($h2Headings) >= 2) {
-                $inlineImageCount = min($inlineImageCount, count($h2Headings));
-            }
-        } else {
-            $imagePlanner = app(\App\Services\Media\ImagePlannerService::class);
-            $inlineImageCount = $imagePlanner->calculateOptimalInlineImageCount(
-                wordCount: $wordCount,
-                h2Count: count($h2Headings),
-                lengthTier: $effectiveTier
-            );
-        }
-
-        // 4. Tạo bộ hình ảnh (1 Featured + N Inline) bám sát ngữ cảnh từng H2, ưu tiên ảnh mạng, chống lặp & giới hạn AI <= 10%
-        $imagesSet = $this->resolveArticleImagesSet(
-            keyword: $cleanKw,
-            title: $title,
-            industryKey: $detectedIndustryKey,
-            inlineCount: $inlineImageCount,
-            h2Headings: $h2Headings,
-            workspaceId: $workspace->id
-        );
-        $featuredImageUrl = $imagesSet['featured_image'];
-
-        // 5. Rải đều các ảnh inline vào các mục H2 (chèn tự nhiên sau đoạn <p> đầu tiên của mỗi mục H2 được chọn)
-        $content = $this->insertInlineImagesIntoArticle(
-            content: $content,
-            inlineImages: $imagesSet['inline_images'],
-            attributionNote: ''
-        );
+        $keyword->update(['status' => KeywordStatus::PROCESSING]);
 
         $article = Article::create([
             'tenant_id' => $tenantId,
             'workspace_id' => $workspace->id,
             'website_id' => $website?->id,
             'brand_knowledge_id' => $brandKnowledge?->id,
+            'wordpress_site_id' => $website?->wordpress_site_id,
             'keyword_id' => $keyword->id,
             'user_id' => $userId,
-            'title' => $title,
-            'slug' => $slug,
-            'seo_title' => Str::limit($title, 65, ''),
-            'seo_description' => Str::limit("Tìm hiểu chi tiết về {$cleanKw}: Phân tích chuyên môn, tiêu chí đánh giá chất lượng, quy trình triển khai và chi phí tham khảo {$year}.", 155, ''),
+            'title' => $cleanKw,
+            'slug' => Str::slug($cleanKw).'-'.Str::random(5),
             'focus_keyword' => $cleanKw,
-            'featured_image_url' => $featuredImageUrl,
-            'excerpt' => "Phân tích toàn diện {$cleanKw} với tiêu chuẩn chuyên môn, quy trình minh bạch và giải pháp tối ưu từ ".($brandKnowledge?->brand_name ?? $website?->name ?? 'chuyên gia').'.',
-            'content' => $content,
-            'word_count' => $wordCount,
-            'seo_score' => 92,
-            'readability_score' => 90,
+            'content' => '',
+            'word_count' => 0,
+            'seo_score' => null,
+            'readability_score' => null,
+            'status' => ArticleStatus::DRAFT,
+            'wp_status' => 'draft',
             'media_plan' => [
                 'length_tier' => $effectiveTier,
                 'length_tier_label' => $spec['label'],
                 'content_type' => $requestedContentType,
-                'image_pacing_mode' => $requestedImagePacing,
-                'inline_image_count' => count($imagesSet['inline_images']),
-                'total_image_count' => (int) ($imagesSet['total_image_count'] ?? (1 + count($imagesSet['inline_images']))),
-                'web_image_count' => (int) ($imagesSet['web_image_count'] ?? (1 + count($imagesSet['inline_images']))),
-                'ai_image_count' => (int) ($imagesSet['ai_image_count'] ?? 0),
-                'source_image_urls' => $imagesSet['source_image_urls'] ?? [],
-                'h2_count' => count($h2Headings),
                 'tone' => $requestedTone,
-                'tone_label' => $generatedData['tone_label'] ?? $requestedTone,
                 'skill_id' => $brandKnowledge?->id,
                 'skill_name' => $brandKnowledge?->brand_name,
-                'industry_key' => $detectedIndustryKey,
             ],
-            'status' => ArticleStatus::DRAFT,
+            'pipeline_status' => [
+                'current' => 'queued',
+                'content_brief' => [
+                    'execution_mode' => 'single',
+                    'source' => 'chatbot',
+                    'target_word_count' => (int) round(($spec['min'] + $spec['max']) / 2),
+                    'brand_knowledge_id' => $brandKnowledge?->id,
+                    'content_type' => $requestedContentType !== 'auto' ? $requestedContentType : null,
+                    'tone' => $requestedTone !== 'auto' ? $requestedTone : null,
+                ],
+            ],
         ]);
 
-        // Chấm điểm chất lượng bài viết thực tế theo thang 100 điểm (7 trụ cột) nếu service sẵn sàng
-        try {
-            if (app()->bound(\App\Services\Quality\ContentQualityScoringService::class)) {
-                $qualityReport = app(\App\Services\Quality\ContentQualityScoringService::class)->scoreArticle($article);
-                $overallScore = (int) ($qualityReport['overall_score'] ?? 92);
-                $article->update([
-                    'seo_score' => max(86, $overallScore),
-                    'quality_report' => [
-                        'content_quality_scoring' => $qualityReport,
-                    ],
-                ]);
-            }
-        } catch (Throwable $e) {
-            Log::warning('Chatbot article quality scoring warning: '.$e->getMessage());
-        }
+        // Đẩy vào đúng pipeline bài đơn: SerpResearchJob -> ... -> QAValidationJob -> PublishContentGateService
+        \App\Jobs\SERP\SerpResearchJob::dispatch($keyword, $article->id)->onQueue('ai-research');
 
-        return $article;
+        return [
+            'article' => $article,
+            'reused' => false,
+            'skill_id' => $brandKnowledge?->id,
+            'skill_name' => $brandKnowledge?->brand_name,
+            'length_tier' => $effectiveTier,
+            'length_tier_label' => $spec['label'],
+            'credit_cost' => $creditCost,
+        ];
     }
 
     /**
@@ -1703,9 +1701,26 @@ HTML;
             curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
             $res = curl_exec($ch);
+            $curlErr = curl_error($ch);
+            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
 
-            $json = json_decode($res, true);
+            if ($res === false || $curlErr !== '') {
+                Log::error("callGeminiApi cURL error with model {$model}: {$curlErr}");
+
+                return null;
+            }
+
+            $json = json_decode((string) $res, true);
+            if ($httpCode >= 400 || ! empty($json['error'])) {
+                $apiErr = is_array($json['error'] ?? null)
+                    ? ($json['error']['message'] ?? json_encode($json['error']))
+                    : substr((string) $res, 0, 300);
+                Log::error("callGeminiApi HTTP {$httpCode} error with model {$model}: {$apiErr}");
+
+                return null;
+            }
+
             $parts = $json['candidates'][0]['content']['parts'] ?? [];
             foreach ($parts as $part) {
                 if (! empty($part['inlineData']['data'])) {
@@ -1886,9 +1901,26 @@ PROMPT;
             curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
             $res = curl_exec($ch);
+            $curlErr = curl_error($ch);
+            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
 
-            $json = json_decode($res, true);
+            if ($res === false || $curlErr !== '') {
+                Log::error("callGeminiApi cURL error with model {$model}: {$curlErr}");
+
+                return null;
+            }
+
+            $json = json_decode((string) $res, true);
+            if ($httpCode >= 400 || ! empty($json['error'])) {
+                $apiErr = is_array($json['error'] ?? null)
+                    ? ($json['error']['message'] ?? json_encode($json['error']))
+                    : substr((string) $res, 0, 300);
+                Log::error("callGeminiApi HTTP {$httpCode} error with model {$model}: {$apiErr}");
+
+                return null;
+            }
+
             $parts = $json['candidates'][0]['content']['parts'] ?? [];
             $nonThought = [];
             $allTexts = [];

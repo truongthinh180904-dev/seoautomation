@@ -883,6 +883,10 @@ class ChatbotSeoAutomationToolTest extends TestCase
      */
     public function test_chatbot_writes_article_with_specified_skill(): void
     {
+        \Illuminate\Support\Facades\Queue::fake([\App\Jobs\SERP\SerpResearchJob::class]);
+        $account = app(\App\Services\Billing\CreditLedgerService::class)->getOrCreateAccount($this->workspaceA);
+        $account->update(['available_credits' => 100, 'reserved_credits' => 0]);
+
         $skill = BrandKnowledgeBase::create([
             'workspace_id' => $this->workspaceA->id,
             'website_id' => $this->websiteA->id,
@@ -907,7 +911,9 @@ class ChatbotSeoAutomationToolTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.metadata.actionType', 'article_preview');
+            ->assertJsonPath('data.metadata.actionType', 'article_queued');
+
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\SERP\SerpResearchJob::class, 1);
 
         $articleId = $response->json('data.metadata.articleId');
         $article = Article::find($articleId);

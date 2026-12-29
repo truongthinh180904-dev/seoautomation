@@ -74,7 +74,7 @@ class PublishContentGateService
             (string) $article->seo_description,
         ]));
 
-        $promisesPrice = (bool) preg_match('/bảng\s+giá|bảng\s+chi\s+phí|giá\s+chi\s+tiết|báo\s+giá/iu', $metaText);
+        $promisesPrice = (bool) preg_match('/bảng\s+giá|bảng\s+chi\s+phí|giá\s+chi\s+tiết|báo\s+giá|chi\s+phí\s+tham\s+khảo|(?:mức\s+)?giá\s+tham\s+khảo|dự\s+toán\s+chi\s+phí|ước\s+tính\s+chi\s+phí|chi\s+phí\s+dự\s+kiến|chi\s+phí\s+dịch\s+vụ/iu', $metaText);
         $plainContent = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $article->content)));
         $articlePrices = $this->extractPriceValues($plainContent);
 

@@ -69,6 +69,9 @@ class ArticleResource extends JsonResource
             'risk_policy' => app(\App\Services\Quality\IndustryRiskPolicyService::class)->resolveForArticle($this->resource),
             'fact_grounding_check' => data_get($this->pipeline_status, 'fact_grounding_check'),
             'missing_data_notices' => data_get($this->pipeline_status, 'missing_data_notices', []),
+            'autonomous_rewrite' => data_get($this->pipeline_status, 'autonomous_rewrite'),
+            'rescheduled_unapproved' => data_get($this->pipeline_status, 'rescheduled_unapproved'),
+            'last_error' => data_get($this->pipeline_status, 'last_error'),
             'facts' => $this->whenLoaded('facts', fn () => $this->facts
                 ->sortByDesc(fn ($f) => $f->verification_status === 'verified' ? 1 : 0)
                 ->values()
