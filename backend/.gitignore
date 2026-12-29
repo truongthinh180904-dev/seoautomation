@@ -1,4 +1,5 @@
 *.log
+*.sql
 .DS_Store
 .env
 .env.backup
@@ -19,6 +20,7 @@
 /public/hot
 /public/storage
 /storage/*.key
+/storage/backups/
 /storage/pail
 /vendor
 _ide_helper.php
