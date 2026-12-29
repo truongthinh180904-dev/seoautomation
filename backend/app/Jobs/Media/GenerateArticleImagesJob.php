@@ -83,7 +83,19 @@ class GenerateArticleImagesJob implements ShouldBeUnique, ShouldQueue
                     PublishToWordPressJob::dispatch($article->id, $article->wordpress_site_id)->onQueue('publishing');
                 }
             } else {
-                $pipeline->complete($article, 'media_download', 'Bài viết đã đủ số ảnh theo cấu hình.');
+                $hasAnyImage = \App\Models\MediaAsset::where('article_id', $article->id)->exists()
+                    || str_contains((string) $article->content, '<img');
+
+                if ($hasAnyImage) {
+                    $pipeline->complete($article, 'media_download', 'Bài viết đã đủ số ảnh theo cấu hình.');
+                } else {
+                    $mutationService->appendWarning(
+                        $article->id,
+                        'Chưa tìm/tạo được ảnh minh họa (kiểm tra PEXELS_API_KEY / UNSPLASH_ACCESS_KEY hoặc chuyển chiến lược ảnh sang hybrid).',
+                        'media_degraded'
+                    );
+                    $pipeline->complete($article->fresh(), 'media_download', 'Cảnh báo: Chưa tìm/tạo được ảnh minh họa (0 ảnh).');
+                }
             }
         } catch (Throwable $exception) {
             Log::warning('GenerateArticleImagesJob failed without blocking article generation', [

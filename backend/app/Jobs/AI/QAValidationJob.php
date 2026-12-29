@@ -358,7 +358,7 @@ class QAValidationJob implements ShouldQueue
             ->latest('id')
             ->first();
 
-        if ($task && $task->status !== TaskStatus::COMPLETED) {
+        if ($task && $task->status !== TaskStatus::SUCCESS) {
             $taskService->completeTask($task, [
                 'article_id' => $article->id,
                 'title' => $article->title,

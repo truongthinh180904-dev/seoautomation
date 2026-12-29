@@ -165,23 +165,54 @@ class WritingAgent extends BaseAgent
 
     protected function buildArticleFromRawResponse(string $content, string $keyword): array
     {
-        $content = app(JsonResponseParser::class)->clean($content);
-        $content = trim($content);
+        $raw = app(JsonResponseParser::class)->clean($content);
+        $raw = trim($raw);
 
-        if (! str_contains($content, '<')) {
-            $paragraphs = array_filter(array_map('trim', preg_split('/\R{2,}/', $content) ?: []));
-            $content = '<h1>'.e($keyword).'</h1>'.implode('', array_map(
+        $extractedTitle = null;
+        $extractedExcerpt = null;
+        $htmlContent = $raw;
+
+        // Nếu AI trả chuỗi JSON bị lỗi cú pháp (newline chưa escape hoặc cắt cụt token):
+        // bóc tách riêng title, content, excerpt thay vì giữ nguyên vỏ {"title":...,"content":"...
+        if (preg_match('/^\s*\{[\s\S]*?"content"\s*:\s*"/u', $raw, $prefixMatch)) {
+            if (preg_match('/"title"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/u', $raw, $tm)) {
+                $decodedTitle = json_decode('"'.$tm[1].'"');
+                $extractedTitle = is_string($decodedTitle) ? trim($decodedTitle) : trim(stripcslashes($tm[1]));
+            }
+
+            if (preg_match('/"excerpt"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/u', $raw, $em)) {
+                $decodedExcerpt = json_decode('"'.$em[1].'"');
+                $extractedExcerpt = is_string($decodedExcerpt) ? trim($decodedExcerpt) : trim(stripcslashes($em[1]));
+            }
+
+            $bodyPart = substr($raw, strlen($prefixMatch[0]));
+            // Cắt phần ,"excerpt":...} hoặc "} ở cuối nếu có
+            $bodyPart = (string) preg_replace('/"\s*,\s*"(?:excerpt|meta_description|seo_title|seo_description|faqs|keywords)"\s*:[\s\S]*$/u', '', $bodyPart);
+            $bodyPart = (string) preg_replace('/"\s*\}\s*$/u', '', $bodyPart);
+
+            // Giải mã các ký tự escape JSON (\n, \", \/)
+            if (str_contains($bodyPart, '\\"') || str_contains($bodyPart, '\\n') || str_contains($bodyPart, '\\/')) {
+                $decodedBody = json_decode('"'.str_replace(["\r", "\n"], ['', '\\n'], $bodyPart).'"');
+                $bodyPart = is_string($decodedBody) ? $decodedBody : stripcslashes($bodyPart);
+            }
+
+            $htmlContent = trim($bodyPart);
+        }
+
+        if (! str_contains($htmlContent, '<')) {
+            $paragraphs = array_filter(array_map('trim', preg_split('/\R{2,}/', $htmlContent) ?: []));
+            $htmlContent = '<h1>'.e($extractedTitle ?: $keyword).'</h1>'.implode('', array_map(
                 fn (string $paragraph) => '<p>'.nl2br(e($paragraph)).'</p>',
                 $paragraphs
             ));
         }
 
-        $title = $this->extractTitle($content) ?: $keyword;
-        $excerpt = mb_substr(trim(strip_tags($content)), 0, 220);
+        $title = $extractedTitle ?: ($this->extractTitle($htmlContent) ?: $keyword);
+        $excerpt = $extractedExcerpt ?: mb_substr(trim(strip_tags($htmlContent)), 0, 220);
 
         return [
             'title' => $title,
-            'content' => $content,
+            'content' => $htmlContent,
             'excerpt' => $excerpt,
         ];
     }
