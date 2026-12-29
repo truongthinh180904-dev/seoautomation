@@ -269,11 +269,31 @@ class BrandKnowledgeService
         if (! empty($bp['service_area'])) {
             $verifiedFacts['service_area'] = $bp['service_area'];
         }
-        if (! empty($kb->unique_selling_points)) {
-            $verifiedFacts['unique_selling_points'] = $kb->unique_selling_points;
-        }
+        // Lưu ý: unique_selling_points (USP) KHÔNG mặc nhiên là dữ liệu đã xác minh.
+        // Mọi claim/USP chỉ được tính là đã xác minh khi có bằng chứng (evidence) và người xác nhận (verified_by) trong eeat_credentials.verified_claims.
         if (! empty($kb->product_catalog)) {
             $verifiedFacts['product_catalog'] = $kb->product_catalog;
+        }
+
+        $verifiedClaims = [];
+        foreach ((array) ($eeat['verified_claims'] ?? []) as $claimItem) {
+            if (! is_array($claimItem)) {
+                continue;
+            }
+            $claimText = trim((string) ($claimItem['claim'] ?? ''));
+            $evidence = trim((string) ($claimItem['evidence'] ?? $claimItem['evidence_url'] ?? ''));
+            $verifiedBy = trim((string) ($claimItem['verified_by'] ?? ''));
+            if ($claimText !== '' && $evidence !== '' && $verifiedBy !== '') {
+                $verifiedClaims[] = [
+                    'claim' => $claimText,
+                    'evidence' => $evidence,
+                    'verified_by' => $verifiedBy,
+                    'verified_at' => trim((string) ($claimItem['verified_at'] ?? '')),
+                ];
+            }
+        }
+        if (! empty($verifiedClaims)) {
+            $verifiedFacts['verified_claims'] = $verifiedClaims;
         }
 
         $verifiableChecks = [
@@ -284,6 +304,7 @@ class BrandKnowledgeService
             'partners_certifications' => $eeat['partners_certifications'] ?? [],
             'reference_sources' => $eeat['reference_sources'] ?? [],
             'content_reviewer' => $eeat['content_reviewer'] ?? '',
+            'pricing_info' => $bp['pricing_info'] ?? '',
             'sales_policy' => $bp['sales_policy'] ?? '',
             'warranty_policy' => $bp['warranty_policy'] ?? '',
             'contact_info' => $bp['contact_info'] ?? '',
@@ -402,7 +423,7 @@ class BrandKnowledgeService
         if (! empty($kb->unique_selling_points) && is_array($kb->unique_selling_points)) {
             $usps = implode('; ', array_filter($kb->unique_selling_points));
             if ($usps !== '') {
-                $lines[] = '- Unique Selling Points (USPs): '.$usps;
+                $lines[] = '- Unique Selling Points (USPs — tham khảo định hướng, KHÔNG tự động là claim đã xác minh nếu chưa có bằng chứng & người xác nhận trong verified_claims): '.$usps;
             }
         }
 
@@ -692,6 +713,28 @@ class BrandKnowledgeService
             } else {
                 $mergedEeat[$eeatArrField] = [];
             }
+        }
+
+        if (isset($mergedEeat['verified_claims']) && is_array($mergedEeat['verified_claims'])) {
+            $cleanClaims = [];
+            foreach ($mergedEeat['verified_claims'] as $claimItem) {
+                if (! is_array($claimItem)) {
+                    continue;
+                }
+                $claimText = trim((string) ($claimItem['claim'] ?? ''));
+                if ($claimText === '') {
+                    continue;
+                }
+                $cleanClaims[] = [
+                    'claim' => $claimText,
+                    'evidence' => trim((string) ($claimItem['evidence'] ?? $claimItem['evidence_url'] ?? '')),
+                    'verified_by' => trim((string) ($claimItem['verified_by'] ?? '')),
+                    'verified_at' => trim((string) ($claimItem['verified_at'] ?? '')),
+                ];
+            }
+            $mergedEeat['verified_claims'] = $cleanClaims;
+        } else {
+            $mergedEeat['verified_claims'] = [];
         }
 
         // Chuẩn hóa Brand Orientation (3.4)

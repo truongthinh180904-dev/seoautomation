@@ -98,14 +98,20 @@ class WordPressPublishAdapter implements ChatToolInterface
             throw new RuntimeException('Chưa cấu hình tài khoản kết nối WordPress Site nào trong Workspace này.');
         }
 
-        // Gán site id và duyệt trạng thái bài viết sang APPROVED để đủ điều kiện PushToWordPressAction
-        $article->update([
+        // Gán site id và duyệt trạng thái bài viết sang APPROVED (kèm dấu duyệt của người phê duyệt) để đủ điều kiện PushToWordPressAction
+        $updateApproval = [
             'wordpress_site_id' => $site->id,
             'status' => ArticleStatus::APPROVED,
-        ]);
+        ];
+        if ($actor) {
+            $updateApproval['reviewed_by'] = $actor->id;
+            $updateApproval['approved_at'] = now();
+            $updateApproval['approved_content_hash'] = $article->computeContentApprovalHash();
+        }
+        $article->forceFill($updateApproval)->save();
 
         // Đẩy tác vụ vào Queue xuất bản WordPress
-        PushToWordPressAction::run($article);
+        PushToWordPressAction::run($article->fresh());
 
         return [
             'tool' => $this->getName(),

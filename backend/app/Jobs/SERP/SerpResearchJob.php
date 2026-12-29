@@ -216,6 +216,16 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
 
             $pipeline->complete($article->fresh(), 'serp_research', 'Đã thu thập dữ liệu SERP.');
 
+            // Ghi log chi phí thật của bước SERP vào step_costs
+            app(\App\Services\Cost\ArticleCostGuardService::class)->recordStepCost(
+                articleId: $article->id,
+                step: 'serp_research',
+                tokens: (int) ($result->tokensUsed ?? 0),
+                costUsd: (float) config('ai_costs.serper_cost_per_call_usd', 0.001),
+                provider: 'serper',
+                model: 'serper_search'
+            );
+
             // Collect competitor crawling jobs: lấy tối đa 10 nguồn cho bài top/listicle hoặc khi cần bổ sung nguồn, mặc định 3 nguồn
             $isListicleQuery = (bool) preg_match('/\b(top\s*\d*|danh sách|tổng hợp\s+\d+)\b/iu', (string) $this->keyword->keyword);
             $crawlLimit = $isListicleQuery ? 10 : 5;

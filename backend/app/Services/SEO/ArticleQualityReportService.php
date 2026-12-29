@@ -21,7 +21,8 @@ class ArticleQualityReportService
         $blockingErrors = [];
         $autoFixable = [];
 
-        $keyword = mb_strtolower($article->keyword->keyword ?? $article->focus_keyword ?? '');
+        $rawKeyword = mb_strtolower($article->keyword->keyword ?? $article->focus_keyword ?? '');
+        $keyword = $this->resolveEffectiveScoringKeyword($article, $rawKeyword);
         $title = mb_strtolower($article->title ?? '');
         $contentText = mb_strtolower(strip_tags((string) $article->content));
         $wordCount = $article->word_count ?: str_word_count($contentText);
@@ -365,5 +366,36 @@ class ArticleQualityReportService
             'status' => 'pending',
             'message' => 'Chưa có ảnh thật trong bài viết (pending)',
         ];
+    }
+
+    /**
+     * Nếu bài dạng "top" thiếu nguồn kiểm chứng (đang chờ chọn tiêu đề mới hoặc đã bỏ "top"),
+     * bỏ tiền tố "top ..." khỏi từ khóa khi chấm điểm keyword_in_title / keyword_in_first_paragraph
+     * để không phạt bài viết vì đã đổi sang tiêu đề trung thực không dùng chữ "top".
+     */
+    protected function resolveEffectiveScoringKeyword(Article $article, string $rawKeyword): string
+    {
+        if ($rawKeyword === '' || ! preg_match('/^\s*top\s*\d*\s+/iu', $rawKeyword)) {
+            return $rawKeyword;
+        }
+
+        $listicleStatus = data_get($article->outline, 'strategy_analysis.step_4_content_strategy.listicle_verification_status')
+            ?? data_get($article->pipeline_status, 'listicle_verification_status');
+        $awaitingTitle = (bool) data_get($article->pipeline_status, 'awaiting_title_selection', false);
+        $verifiedEntities = (array) (data_get($article->outline, 'strategy_analysis.step_4_content_strategy.verified_listicle_entities')
+            ?? data_get($article->pipeline_status, 'content_brief.verified_entities')
+            ?? []);
+
+        $lacksTopSources = $listicleStatus === 'insufficient_verified_sources'
+            || $awaitingTitle
+            || count($verifiedEntities) < 3;
+
+        if (! $lacksTopSources) {
+            return $rawKeyword;
+        }
+
+        $stripped = trim((string) preg_replace('/^\s*top\s*\d*\s+/iu', '', $rawKeyword));
+
+        return $stripped !== '' ? $stripped : $rawKeyword;
     }
 }

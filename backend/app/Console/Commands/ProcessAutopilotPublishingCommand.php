@@ -8,6 +8,7 @@ use App\Models\Article;
 use App\Models\PublishingChannel;
 use App\Models\WebsiteAutomationRule;
 use App\Services\Publishing\PublishingChannelManager;
+use App\Services\Quality\PublishContentGateService;
 use App\Services\Quality\YmylPolicyService;
 use App\Services\SEO\Automation\AutoIndexingService;
 use Carbon\Carbon;
@@ -157,6 +158,25 @@ class ProcessAutopilotPublishingCommand extends Command
         ?WebsiteAutomationRule $rule = null
     ): bool {
         try {
+            // Bài viết bị qa_degraded (lỗi AI QA) KHÔNG được tự động xuất bản
+            if ((bool) data_get($article->pipeline_status, 'qa_degraded', false)) {
+                Log::warning('[AutopilotPublish] Skipped qa_degraded article requiring manual review', [
+                    'article_id' => $article->id,
+                ]);
+
+                return false;
+            }
+
+            $gateResult = app(PublishContentGateService::class)->evaluate($article, requireSystemApproval: true);
+            if (! $gateResult['passed']) {
+                Log::warning('[AutopilotPublish] Blocked by PublishContentGateService', [
+                    'article_id' => $article->id,
+                    'blocking_errors' => $gateResult['blocking_errors'],
+                ]);
+
+                return false;
+            }
+
             $rule = $rule ?? ($article->workspace_id && $article->website_id
                 ? WebsiteAutomationRule::getOrCreateForWebsite($article->workspace_id, $article->website_id)
                 : null);
@@ -169,20 +189,23 @@ class ProcessAutopilotPublishingCommand extends Command
                 ->first();
 
             if ($channel) {
-                $result = $channelManager->publishArticle($article, $channel, 'publish');
-                if ($result->success) {
+                $result = $channelManager->publish($channel, $article, ['status' => 'publish']);
+                if (! empty($result['success'])) {
+                    $externalUrl = $result['external_url'] ?? null;
                     $article->update([
                         'status' => ArticleStatus::PUBLISHED,
                         'published_at' => now(),
-                        'wordpress_post_url' => $result->externalUrl ?: $article->wordpress_post_url,
+                        'wordpress_post_url' => $externalUrl ?: $article->wordpress_post_url,
                     ]);
 
-                    if (($rule?->auto_ping_index_enabled ?? true) && $result->externalUrl) {
-                        $autoIndexing->pingUrl($result->externalUrl);
+                    if (($rule?->auto_ping_index_enabled ?? true) && $externalUrl) {
+                        $autoIndexing->pingUrl($externalUrl);
                     }
 
                     return true;
                 }
+
+                return false;
             }
 
             // Priority 2: Legacy WordPressSite queue job

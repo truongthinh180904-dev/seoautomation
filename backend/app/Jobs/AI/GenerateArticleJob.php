@@ -254,30 +254,39 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
                 'duplicate_check_hash' => $data['duplicate_check_hash'] ?? null,
             ]);
 
-            // Hậu kiểm tính chính xác & chống bịa đặt ngay sau khi viết xong
+            // Hậu kiểm tính chính xác & chống bịa đặt ngay sau khi viết xong (rớt là đánh dấu chặn đăng)
             try {
                 if (class_exists(\App\Services\Quality\TrustAndFactVerificationService::class)) {
-                    $factCheck = app(\App\Services\Quality\TrustAndFactVerificationService::class)->verify(
-                        $article->fresh(['website', 'brandKnowledge', 'keyword'])
+                    $factCheck = app(\App\Services\Quality\TrustAndFactVerificationService::class)->verifyArticle(
+                        $article->fresh(['website', 'brandKnowledge', 'keyword']),
+                        $strategyAnalysis
                     );
+                    $factPassed = (bool) ($factCheck['is_clean'] ?? false)
+                        && empty($factCheck['claim_violations'] ?? [])
+                        && empty($factCheck['critical_errors'] ?? []);
+
                     $freshStatus = (array) ($article->fresh()->pipeline_status ?? []);
                     $freshStatus['post_writing_fact_check'] = [
-                        'passed' => empty($factCheck['claim_violations'] ?? []),
-                        'score' => $factCheck['trust_score'] ?? null,
+                        'passed' => $factPassed,
+                        'is_clean' => (bool) ($factCheck['is_clean'] ?? false),
+                        'critical_errors' => $factCheck['critical_errors'] ?? [],
                         'claim_violations' => $factCheck['claim_violations'] ?? [],
                         'warnings' => $factCheck['warnings'] ?? [],
                         'checked_at' => now()->toIso8601String(),
                     ];
-                    $article->forceFill(['pipeline_status' => $freshStatus])->save();
 
-                    if (! empty($factCheck['claim_violations'])) {
-                        Log::warning("Post-writing fact verification flagged potential fabrication on Article #{$article->id}", [
-                            'violations' => $factCheck['claim_violations'],
+                    $updateAfterFact = ['pipeline_status' => $freshStatus];
+                    if (! $factPassed) {
+                        $updateAfterFact['status'] = ArticleStatus::REVIEW;
+                        Log::warning("Post-writing fact verification blocked Article #{$article->id}", [
+                            'critical_errors' => $factCheck['critical_errors'] ?? [],
+                            'violations' => $factCheck['claim_violations'] ?? [],
                         ]);
                     }
+                    $article->forceFill($updateAfterFact)->save();
                 }
             } catch (Throwable $factErr) {
-                Log::debug("Post-writing fact verification skipped for Article #{$article->id}: ".$factErr->getMessage());
+                Log::warning("Post-writing fact verification error for Article #{$article->id}: ".$factErr->getMessage());
             }
 
             $pipeline->complete($article->fresh(), 'writing', 'Đã viết nội dung bài và hậu kiểm tính chính xác.');
@@ -298,14 +307,24 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
             }
 
             $costTracking->incrementGeneratedArticle($article->tenant_id);
-            GenerateArticleImagesJob::dispatch($this->articleId)->onQueue('imports');
 
+            // Ghi log token & chi phí thật của bước viết bài vào pipeline_status.step_costs (không cộng đúp cột tổng)
+            app(\App\Services\Cost\ArticleCostGuardService::class)->recordStepCost(
+                articleId: $article->id,
+                step: 'writing',
+                tokens: (int) ($result->tokensUsed ?? 0),
+                costUsd: (float) ($data['ai_cost_usd'] ?? 0.0),
+                provider: $data['ai_provider'] ?? 'openai',
+                model: $data['ai_model'] ?? null,
+                incrementArticleTotals: false
+            );
+
+            // Chạy tuần tự: OptimizeInternalLinksJob -> GenerateArticleImagesJob -> GenerateSeoMetadataJob -> QAValidationJob
+            // Tránh hoàn toàn race condition ghi đè articles.content giữa job ảnh và job internal link.
             if (class_exists('App\Jobs\AI\OptimizeInternalLinksJob')) {
-                OptimizeInternalLinksJob::dispatch($this->articleId)->onQueue('ai-writing');
-            } elseif (class_exists('App\Jobs\AI\GenerateSeoMetadataJob')) {
-                GenerateSeoMetadataJob::dispatch($this->articleId)->onQueue('ai-writing');
+                OptimizeInternalLinksJob::dispatch($this->articleId, continueToImages: true)->onQueue('ai-writing');
             } else {
-                Log::info('SEO Metadata and Internal Linking jobs not found, skipping.');
+                GenerateArticleImagesJob::dispatch($this->articleId, continuePipeline: true)->onQueue('imports');
             }
         } finally {
             BelongsToTenant::setExecutionContext(null);

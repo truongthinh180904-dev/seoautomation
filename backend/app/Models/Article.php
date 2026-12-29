@@ -23,6 +23,8 @@ class Article extends Model
         'wordpress_site_id',
         'user_id',
         'reviewed_by',
+        'medical_reviewed_by',
+        'medical_reviewer_name',
         'published_by',
         'title',
         'slug',
@@ -67,6 +69,8 @@ class Article extends Model
         'pipeline_status',
         'approval_required',
         'approved_at',
+        'medical_approved_at',
+        'approved_content_hash',
         'duplicate_check_hash',
         'last_optimized_at',
         'optimization_notes',
@@ -93,6 +97,7 @@ class Article extends Model
         'scheduled_publish_at' => 'datetime',
         'published_at' => 'datetime',
         'approved_at' => 'datetime',
+        'medical_approved_at' => 'datetime',
         'approval_required' => 'boolean',
         'last_optimized_at' => 'datetime',
         'pre_optimization_score' => 'integer',
@@ -176,6 +181,104 @@ class Article extends Model
     public function qualityReports(): HasMany
     {
         return $this->hasMany(QualityReport::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Article $article) {
+            $isApproved = (filled($article->medical_approved_at) && (filled($article->medical_reviewed_by) || filled($article->medical_reviewer_name)))
+                || (filled($article->reviewed_by) && filled($article->approved_at));
+
+            if ($isApproved && empty($article->approved_content_hash)) {
+                $article->approved_content_hash = $article->computeContentApprovalHash();
+            }
+        });
+
+        static::updating(function (Article $article) {
+            $contentFieldsChanged = $article->isDirty(['title', 'content', 'seo_title', 'seo_description']);
+            $reApprovingNow = $article->isDirty(['approved_at', 'medical_approved_at'])
+                && (filled($article->approved_at) || filled($article->medical_approved_at));
+
+            if ($reApprovingNow) {
+                $article->approved_content_hash = $article->computeContentApprovalHash();
+
+                return;
+            }
+
+            if ($contentFieldsChanged) {
+                $hadApproval = filled($article->getOriginal('medical_approved_at'))
+                    || filled($article->getOriginal('approved_at'))
+                    || filled($article->getOriginal('approved_content_hash'));
+
+                $previousHash = (string) ($article->getOriginal('approved_content_hash') ?? '');
+                $newHash = $article->computeContentApprovalHash();
+
+                if ($hadApproval && ($previousHash === '' || ! hash_equals($previousHash, $newHash))) {
+                    $article->medical_reviewed_by = null;
+                    $article->medical_reviewer_name = null;
+                    $article->medical_approved_at = null;
+                    $article->reviewed_by = null;
+                    $article->approved_at = null;
+                    $article->approved_content_hash = null;
+
+                    if ($article->getOriginal('status') === ArticleStatus::APPROVED->value || $article->status === ArticleStatus::APPROVED) {
+                        $article->status = ArticleStatus::REVIEW;
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * Tính hash nội dung tại thời điểm duyệt để phát hiện mọi thay đổi sau khi duyệt.
+     */
+    public function computeContentApprovalHash(): string
+    {
+        $payload = implode("\n|||\n", [
+            trim((string) ($this->title ?? '')),
+            trim((string) ($this->seo_title ?? '')),
+            trim((string) ($this->seo_description ?? '')),
+            trim((string) ($this->content ?? '')),
+        ]);
+
+        return hash('sha256', $payload);
+    }
+
+    /**
+     * Ghi nhận duyệt y khoa cho riêng bài viết này kèm hash nội dung hiện tại.
+     */
+    public function approveMedicalReview(?int $reviewerUserId, ?string $reviewerName = null): void
+    {
+        $now = now();
+        $this->forceFill([
+            'medical_reviewed_by' => $reviewerUserId,
+            'medical_reviewer_name' => $reviewerName ?: $this->medical_reviewer_name,
+            'medical_approved_at' => $now,
+            'reviewed_by' => $reviewerUserId ?: $this->reviewed_by,
+            'approved_at' => $this->approved_at ?: $now,
+            'approved_content_hash' => $this->computeContentApprovalHash(),
+        ])->save();
+    }
+
+    /**
+     * Kiểm tra bài viết có duyệt y khoa hợp lệ và nội dung chưa bị sửa kể từ lần duyệt gần nhất hay không.
+     */
+    public function hasValidMedicalApproval(): bool
+    {
+        $hasMedicalSignoff = filled($this->medical_approved_at)
+            && (filled($this->medical_reviewed_by) || filled(trim((string) $this->medical_reviewer_name)));
+
+        $hasGeneralSignoff = filled($this->reviewed_by) && filled($this->approved_at);
+
+        if (! $hasMedicalSignoff && ! $hasGeneralSignoff) {
+            return false;
+        }
+
+        if (! filled($this->approved_content_hash)) {
+            return false;
+        }
+
+        return hash_equals((string) $this->approved_content_hash, $this->computeContentApprovalHash());
     }
 
     public function tasks(): HasMany

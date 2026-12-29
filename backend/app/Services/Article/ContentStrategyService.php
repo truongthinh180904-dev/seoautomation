@@ -905,6 +905,16 @@ class ContentStrategyService
         $verified = [];
         $seenUrls = [];
 
+        // Thu thập URL đối thủ để loại bỏ nguồn đối thủ tự quảng cáo (KHÔNG tính trang đối thủ tự quảng cáo là xác minh)
+        $competitorUrls = $this->normalizeStringList($brief['competitor_urls'] ?? []);
+        if ($keyword->id) {
+            $dbCompUrls = \App\Models\CompetitorAnalysis::where('keyword_id', $keyword->id)
+                ->pluck('url')
+                ->filter()
+                ->all();
+            $competitorUrls = array_values(array_unique(array_merge($competitorUrls, array_map('strval', $dbCompUrls))));
+        }
+
         foreach ((array) ($brief['verified_entities'] ?? []) as $item) {
             if (! is_array($item)) {
                 continue;
@@ -912,6 +922,9 @@ class ContentStrategyService
             $name = trim((string) ($item['name'] ?? ''));
             $sourceUrl = trim((string) ($item['source_url'] ?? $item['url'] ?? ''));
             if ($name === '' || ! filter_var($sourceUrl, FILTER_VALIDATE_URL)) {
+                continue;
+            }
+            if (\App\Services\Quality\PublishContentGateService::isCompetitorSelfPromoSource($item, $sourceUrl, $competitorUrls)) {
                 continue;
             }
             $key = strtolower($sourceUrl);
@@ -927,33 +940,6 @@ class ContentStrategyService
             ]);
             if (count($verified) >= 10) {
                 break;
-            }
-        }
-
-        if (count($verified) < 10 && $keyword->id) {
-            $comps = \App\Models\CompetitorAnalysis::where('keyword_id', $keyword->id)
-                ->where('analysis_completed', true)
-                ->limit(10)
-                ->get(['title', 'url']);
-
-            foreach ($comps as $comp) {
-                $url = trim((string) ($comp->url ?? ''));
-                $title = trim((string) ($comp->title ?? ''));
-                if ($title === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
-                    continue;
-                }
-                $key = strtolower($url);
-                if (isset($seenUrls[$key])) {
-                    continue;
-                }
-                $seenUrls[$key] = true;
-                $verified[] = [
-                    'name' => $title,
-                    'source_url' => $url,
-                ];
-                if (count($verified) >= 10) {
-                    break;
-                }
             }
         }
 

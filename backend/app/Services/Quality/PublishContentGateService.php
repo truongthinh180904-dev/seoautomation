@@ -4,22 +4,26 @@ namespace App\Services\Quality;
 
 use App\Models\Article;
 use App\Models\BrandKnowledgeBase;
+use App\Models\CompetitorAnalysis;
 use App\Models\Website;
 use App\Services\Brand\IndustryProfileRegistry;
 
 /**
- * Bộ kiểm tra chặn đăng bằng code (deterministic) trước khi cho phép xuất bản:
- * 1. Hứa giá mà không có số liệu giá thật.
- * 2. Hứa "top" mà không có danh sách đơn vị/phòng khám thực tế.
- * 3. Claim chưa xác minh so với hồ sơ Brand Knowledge (Tier A).
- * 4. Bài y khoa/YMYL healthcare thiếu người duyệt bài y khoa.
+ * Bộ kiểm tra chặn đăng bằng code (deterministic) trước khi cho phép xuất bản trên MỌI kênh:
+ * 1. Giá trong bài phải khớp pricing_info (hoặc product_catalog.price_range) đã nhập; hứa bảng giá phải có giá thật.
+ * 2. Bài "top" phải có danh sách thực thể và MỖI mục phải khớp verified_entities có source_url hợp lệ (không tính trang đối thủ tự quảng cáo).
+ * 3. USP không mặc nhiên là đã xác minh; AI trích claim, code đối chiếu với verified_claims (có bằng chứng + người xác nhận) và dữ liệu xác minh.
+ * 4. Duyệt y khoa theo từng bài; sửa nội dung sau khi duyệt thì phải duyệt lại.
+ * 5. Hậu kiểm post_writing_fact_check rớt thì chặn đăng.
  */
 class PublishContentGateService
 {
     public function __construct(
-        protected ?IndustryProfileRegistry $industryRegistry = null
+        protected ?IndustryProfileRegistry $industryRegistry = null,
+        protected ?ClaimExtractionService $claimExtractor = null
     ) {
         $this->industryRegistry = $this->industryRegistry ?? app(IndustryProfileRegistry::class);
+        $this->claimExtractor = $this->claimExtractor ?? app(ClaimExtractionService::class);
     }
 
     /**
@@ -37,10 +41,11 @@ class PublishContentGateService
             : ($article->website_id ? Website::find($article->website_id) : null);
 
         $checks = [
-            $this->checkPricePromise($article),
+            $this->checkPricePromiseAndAccuracy($article, $brand),
             $this->checkTopListPromise($article),
             $this->checkUnverifiedClaims($article, $brand),
             $this->checkMedicalReviewer($article, $website, $brand, $requireSystemApproval),
+            $this->checkPostWritingFactCheck($article),
         ];
 
         $blockingErrors = [];
@@ -58,9 +63,9 @@ class PublishContentGateService
     }
 
     /**
-     * Gate 1: Hứa giá mà không có giá thật trong nội dung.
+     * Gate 1: Hứa giá mà không có giá thật HOẶC giá nêu trong bài không khớp pricing_info đã nhập.
      */
-    protected function checkPricePromise(Article $article): array
+    protected function checkPricePromiseAndAccuracy(Article $article, ?BrandKnowledgeBase $brand): array
     {
         $metaText = implode(' ', array_filter([
             (string) $article->title,
@@ -69,30 +74,69 @@ class PublishContentGateService
         ]));
 
         $promisesPrice = (bool) preg_match('/bảng\s+giá|bảng\s+chi\s+phí|giá\s+chi\s+tiết|báo\s+giá/iu', $metaText);
-        if (! $promisesPrice) {
+        $plainContent = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $article->content)));
+        $articlePrices = $this->extractPriceValues($plainContent);
+
+        if ($promisesPrice && empty($articlePrices)) {
+            return [
+                'key' => 'price_promise_verified',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Tiêu đề/mô tả hứa hẹn bảng giá hoặc bảng chi phí nhưng nội dung không có số liệu giá thật.',
+            ];
+        }
+
+        if (empty($articlePrices)) {
             return [
                 'key' => 'price_promise_verified',
                 'passed' => true,
                 'status' => 'passed',
-                'message' => 'Không hứa bảng giá hoặc đã có số liệu giá tương ứng',
+                'message' => 'Không hứa bảng giá hoặc không nêu giá cụ thể cần đối chiếu',
             ];
         }
 
-        $plainContent = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $article->content)));
-        $hasNumericPrice = (bool) preg_match('/\b\d+(?:[.,]\d+)?\s*(?:vnđ|vnd|đồng|đ\/|triệu|nghìn|usd|\$)/iu', $plainContent);
+        // Thu thập toàn bộ mức giá / khoảng giá đã khai báo trong pricing_info và product_catalog
+        $declaredPricingText = $this->collectDeclaredPricingText($brand);
+        $declaredRanges = $this->extractPriceRanges($declaredPricingText);
+
+        if (trim($declaredPricingText) === '' || empty($declaredRanges)) {
+            return [
+                'key' => 'price_promise_verified',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Bài viết nêu số liệu giá nhưng hồ sơ thương hiệu chưa khai báo pricing_info để đối chiếu.',
+                'details' => array_map(fn ($p) => $p['raw'], $articlePrices),
+            ];
+        }
+
+        $mismatches = [];
+        foreach ($articlePrices as $priceItem) {
+            if (! $this->priceMatchesDeclaredRanges($priceItem['amount'], $priceItem['currency'], $declaredRanges)) {
+                $mismatches[] = $priceItem['raw'];
+            }
+        }
+
+        if (! empty($mismatches)) {
+            return [
+                'key' => 'price_promise_verified',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Giá nêu trong bài không khớp pricing_info đã nhập: '.implode(', ', array_unique($mismatches)),
+                'details' => array_values(array_unique($mismatches)),
+            ];
+        }
 
         return [
             'key' => 'price_promise_verified',
-            'passed' => $hasNumericPrice,
-            'status' => $hasNumericPrice ? 'passed' : 'failed',
-            'message' => $hasNumericPrice
-                ? 'Bài viết có số liệu giá tương ứng với lời hứa ở tiêu đề/mô tả'
-                : 'Chặn đăng: Tiêu đề/mô tả hứa hẹn bảng giá hoặc bảng chi phí nhưng nội dung không có số liệu giá thật.',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Số liệu giá trong bài khớp với pricing_info đã nhập',
         ];
     }
 
     /**
-     * Gate 2: Hứa "top" mà không có danh sách đơn vị/phòng khám thực tế.
+     * Gate 2: Bài "top" phải có danh sách thực thể và MỖI mục phải khớp verified_entities có source_url.
+     * Trang đối thủ tự quảng cáo không tính là xác minh.
      */
     protected function checkTopListPromise(Article $article): array
     {
@@ -108,84 +152,128 @@ class PublishContentGateService
                 'key' => 'top_list_verified',
                 'passed' => true,
                 'status' => 'passed',
-                'message' => 'Không phải bài dạng Top hoặc có đủ danh sách thực tế',
+                'message' => 'Không phải bài dạng Top hoặc không yêu cầu danh sách thực thể',
             ];
         }
 
-        $html = (string) $article->content;
-        $entityHeadings = 0;
+        $listItems = $this->extractTopListItems((string) $article->content);
+        if (count($listItems) < 3) {
+            return [
+                'key' => 'top_list_verified',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Tiêu đề/mô tả hứa hẹn "Top" nhưng nội dung không có danh sách tối thiểu 3 đơn vị/phòng khám thực tế.',
+            ];
+        }
 
-        if (preg_match_all('/<h[23]\b[^>]*>(.*?)<\/h[23]>/is', $html, $matches)) {
-            foreach ($matches[1] as $rawHeading) {
-                $heading = trim(strip_tags($rawHeading));
-                // Bỏ qua các bước quy trình ("Bước 1: ...") hoặc câu hỏi FAQ
-                if (preg_match('/^bước\s+\d+/iu', $heading) || str_ends_with($heading, '?')) {
-                    continue;
-                }
-                // Đếm heading đánh số mục danh sách thực thể (vd: "1. Nha khoa ...", "2. Phòng khám ...")
-                if (preg_match('/^\d+\.\s+\S+/u', $heading)) {
-                    $entityHeadings++;
-                }
+        $verifiedEntities = $this->resolveVerifiedEntitiesForArticle($article);
+        if (empty($verifiedEntities)) {
+            return [
+                'key' => 'top_list_verified',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Bài dạng "Top" thiếu danh sách verified_entities có source_url hợp lệ để đối chiếu.',
+                'details' => $listItems,
+            ];
+        }
+
+        $unmatchedItems = [];
+        foreach ($listItems as $itemLabel) {
+            if (! $this->matchesAnyVerifiedEntity($itemLabel, $verifiedEntities)) {
+                $unmatchedItems[] = $itemLabel;
             }
         }
 
-        // Hoặc có <ol> chứa >= 3 mục không phải bước quy trình
-        $olItems = 0;
-        if (preg_match_all('/<ol\b[^>]*>(.*?)<\/ol>/is', $html, $olMatches)) {
-            foreach ($olMatches[1] as $olBody) {
-                if (preg_match_all('/<li\b[^>]*>(.*?)<\/li>/is', $olBody, $liMatches)) {
-                    $nonStepItems = array_filter($liMatches[1], fn ($li) => ! preg_match('/^bước\s+\d+/iu', trim(strip_tags($li))));
-                    $olItems = max($olItems, count($nonStepItems));
-                }
-            }
+        if (! empty($unmatchedItems)) {
+            return [
+                'key' => 'top_list_verified',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Các mục trong danh sách Top chưa khớp verified_entities có source_url hợp lệ: '.implode('; ', $unmatchedItems),
+                'details' => $unmatchedItems,
+            ];
         }
-
-        $hasList = max($entityHeadings, $olItems) >= 3;
 
         return [
             'key' => 'top_list_verified',
-            'passed' => $hasList,
-            'status' => $hasList ? 'passed' : 'failed',
-            'message' => $hasList
-                ? 'Bài dạng Top có danh sách thực thể cụ thể'
-                : 'Chặn đăng: Tiêu đề/mô tả hứa hẹn "Top" nhưng nội dung không có danh sách tối thiểu 3 đơn vị/phòng khám thực tế.',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Tất cả mục trong danh sách Top đều khớp verified_entities có source_url hợp lệ',
         ];
     }
 
     /**
-     * Gate 3: Claim chưa xác minh so với hồ sơ Brand Knowledge (Tier A).
+     * Gate 3: USP không mặc nhiên là đã xác minh. Claim cần có bằng chứng và người xác nhận.
+     * AI trích claim, code đối chiếu, không khớp thì chặn.
      */
     protected function checkUnverifiedClaims(Article $article, ?BrandKnowledgeBase $brand): array
     {
-        $plainContent = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $article->content)));
         $bp = $brand && is_array($brand->business_profile) ? $brand->business_profile : [];
         $eeat = $brand && is_array($brand->eeat_credentials) ? $brand->eeat_credentials : [];
 
-        $hasWarrantyPolicy = filled(trim((string) ($bp['warranty_policy'] ?? '')));
-        $hasExpertTeam = ! empty($eeat['expert_team']) && count(array_filter((array) $eeat['expert_team'])) > 0;
-        $hasQualifications = ! empty($eeat['verified_qualifications']) && count(array_filter((array) $eeat['verified_qualifications'])) > 0;
-        $hasOperatingLicense = filled(trim((string) ($eeat['operating_license'] ?? '')));
+        $verifiedClaims = $this->collectValidVerifiedClaims($eeat, $bp);
+        $extractedClaims = $this->claimExtractor->extract($article, $brand, allowAiExtraction: false);
 
         $violations = [];
+        foreach ($extractedClaims as $claim) {
+            $claimText = $claim['text'];
+            $category = $claim['category'];
 
-        // 1. Tuyên bố y khoa tuyệt đối / không đau
-        if (preg_match('/cấy\s+ghép\s+implant\s+không\s+đau|không\s+đau\s+100%|cam\s+kết\s+(?:chữa\s+)?khỏi\s+100%/iu', $plainContent, $m)) {
-            $violations[] = 'Claim y khoa phóng đại/chưa xác minh: "'.$m[0].'"';
-        }
+            // 1. Kiểm tra khớp với verified_claims (BẮT BUỘC có đủ claim + evidence + verified_by)
+            if ($this->claimMatchesVerifiedClaims($claimText, $verifiedClaims)) {
+                continue;
+            }
 
-        // 2. Claim bảo hành cụ thể theo năm/trọn đời nhưng warranty_policy trong hồ sơ thương hiệu rỗng
-        if (! $hasWarrantyPolicy && preg_match('/bảo\s+hành[^.,;\n]{0,40}(?:\d+\s*năm|trọn\s+đời)/iu', $plainContent, $m)) {
-            $violations[] = 'Claim bảo hành chưa có trong hồ sơ xác minh (warranty_policy rỗng): "'.trim($m[0]).'"';
-        }
+            // 2. Các tuyên bố y khoa tuyệt đối (không đau 100%, cam kết khỏi 100%) luôn chặn nếu không có verified_claim
+            if ($category === 'medical_absolute') {
+                $violations[] = 'Claim y khoa phóng đại/chưa xác minh: "'.$claimText.'"';
 
-        // 3. Claim bác sĩ tu nghiệp nước ngoài nhưng expert_team & verified_qualifications đều rỗng
-        if (! $hasExpertTeam && ! $hasQualifications && preg_match('/tu\s+nghiệp[^.,;\n]{0,40}(?:đức|thụy\s+sĩ|mỹ|nhật|châu\s+âu|pháp|hàn\s+quốc)/iu', $plainContent, $m)) {
-            $violations[] = 'Claim bằng cấp/tu nghiệp chưa có trong eeat_credentials: "'.trim($m[0]).'"';
-        }
+                continue;
+            }
 
-        // 4. Nêu số giấy phép cụ thể nhưng operating_license rỗng
-        if (! $hasOperatingLicense && preg_match('/giấy\s+phép[^.,;\n]{0,30}số\s*[:#]?\s*[A-Z0-9\/\-]{3,}/iu', $plainContent, $m)) {
-            $violations[] = 'Số giấy phép nêu trong bài chưa được khai báo trong eeat_credentials.operating_license: "'.trim($m[0]).'"';
+            // 3. USP không mặc nhiên là đã xác minh — bắt buộc phải có trong verified_claims có bằng chứng & người xác nhận
+            if ($category === 'usp') {
+                $violations[] = 'USP chưa có bằng chứng & người xác nhận trong verified_claims: "'.$claimText.'"';
+
+                continue;
+            }
+
+            // 4. Đối chiếu với trường Tier A tương ứng nếu không nằm trong verified_claims
+            if ($category === 'warranty') {
+                $warrantyPolicy = trim((string) ($bp['warranty_policy'] ?? ''));
+                if ($warrantyPolicy !== '' && $this->textMatchesReference($claimText, $warrantyPolicy)) {
+                    continue;
+                }
+                $violations[] = 'Claim bảo hành chưa được xác minh trong warranty_policy hoặc verified_claims: "'.$claimText.'"';
+
+                continue;
+            }
+
+            if ($category === 'license') {
+                $operatingLicense = trim((string) ($eeat['operating_license'] ?? ''));
+                if ($operatingLicense !== '' && $this->licenseMatchesReference($claimText, $operatingLicense)) {
+                    continue;
+                }
+                $violations[] = 'Số giấy phép nêu trong bài chưa khớp eeat_credentials.operating_license: "'.$claimText.'"';
+
+                continue;
+            }
+
+            if ($category === 'qualification') {
+                $qualPool = implode(' ', array_merge(
+                    (array) ($eeat['expert_team'] ?? []),
+                    (array) ($eeat['verified_qualifications'] ?? [])
+                ));
+                if (trim($qualPool) !== '' && $this->textMatchesReference($claimText, $qualPool)) {
+                    continue;
+                }
+                $violations[] = 'Claim bằng cấp/tu nghiệp chưa có trong eeat_credentials hoặc verified_claims: "'.$claimText.'"';
+
+                continue;
+            }
+
+            // Các claim khác (AI trích xuất, chứng nhận, giải thưởng, số liệu thành tựu) không khớp verified_claims -> chặn!
+            $violations[] = 'Claim chưa có bằng chứng & người xác nhận (verified_claims): "'.$claimText.'"';
         }
 
         $passed = empty($violations);
@@ -195,14 +283,15 @@ class PublishContentGateService
             'passed' => $passed,
             'status' => $passed ? 'passed' : 'failed',
             'message' => $passed
-                ? 'Không phát hiện claim chưa xác minh trong nội dung'
+                ? 'Tất cả claim trích xuất đều khớp bằng chứng đã xác minh'
                 : 'Chặn đăng: Phát hiện claim chưa xác minh — '.implode('; ', $violations),
             'details' => $violations,
         ];
     }
 
     /**
-     * Gate 4: Bài y khoa (healthcare) bắt buộc có người duyệt bài y khoa.
+     * Gate 4: Bài y khoa (healthcare) bắt buộc duyệt y khoa theo từng bài;
+     * nếu sửa nội dung sau khi duyệt thì phải duyệt lại.
      */
     protected function checkMedicalReviewer(
         Article $article,
@@ -220,8 +309,8 @@ class PublishContentGateService
         }
 
         $eeat = $brand && is_array($brand->eeat_credentials) ? $brand->eeat_credentials : [];
-        $hasMedicalReviewerProfile = filled(trim((string) ($eeat['content_reviewer'] ?? '')));
-        $hasSystemReviewer = filled($article->reviewed_by) && filled($article->approved_at);
+        $hasMedicalReviewerProfile = filled(trim((string) ($eeat['content_reviewer'] ?? '')))
+            || filled(trim((string) ($article->medical_reviewer_name ?? '')));
 
         if (! $hasMedicalReviewerProfile) {
             return [
@@ -232,12 +321,12 @@ class PublishContentGateService
             ];
         }
 
-        if ($requireSystemApproval && ! $hasSystemReviewer) {
+        if ($requireSystemApproval && ! $article->hasValidMedicalApproval()) {
             return [
                 'key' => 'medical_reviewer_required',
                 'passed' => false,
                 'status' => 'failed',
-                'message' => 'Chặn đăng: Bài viết y khoa chưa được người duyệt phê duyệt trên hệ thống (reviewed_by/approved_at).',
+                'message' => 'Chặn đăng: Bài viết y khoa chưa được duyệt y khoa theo từng bài hoặc nội dung đã bị sửa sau khi duyệt (cần duyệt lại).',
             ];
         }
 
@@ -245,8 +334,491 @@ class PublishContentGateService
             'key' => 'medical_reviewer_required',
             'passed' => true,
             'status' => 'passed',
-            'message' => 'Đã có người duyệt bài y khoa xác thực',
+            'message' => 'Đã có duyệt y khoa hợp lệ cho bài viết này',
         ];
+    }
+
+    /**
+     * Gate 5: Hậu kiểm post_writing_fact_check rớt thì chặn đăng, không chỉ ghi log.
+     */
+    protected function checkPostWritingFactCheck(Article $article): array
+    {
+        $factCheck = data_get($article->pipeline_status, 'post_writing_fact_check');
+        if (! is_array($factCheck)) {
+            return [
+                'key' => 'post_writing_fact_check_passed',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Chưa có cờ lỗi hậu kiểm sau viết bài',
+            ];
+        }
+
+        $passed = (bool) ($factCheck['passed'] ?? true);
+        $violations = (array) ($factCheck['claim_violations'] ?? []);
+        $criticalErrors = (array) ($factCheck['critical_errors'] ?? []);
+
+        if (! $passed || ! empty($violations) || ! empty($criticalErrors)) {
+            $details = [];
+            foreach ($criticalErrors as $err) {
+                $details[] = is_string($err) ? $err : json_encode($err, JSON_UNESCAPED_UNICODE);
+            }
+            foreach ($violations as $v) {
+                $details[] = is_array($v) ? (string) ($v['message'] ?? $v['matched'] ?? 'Vi phạm xác thực') : (string) $v;
+            }
+            $details = array_values(array_unique(array_filter($details)));
+
+            return [
+                'key' => 'post_writing_fact_check_passed',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Hậu kiểm tính chính xác sau khi viết (post_writing_fact_check) thất bại'.(! empty($details) ? ' — '.implode('; ', $details) : '.'),
+                'details' => $details,
+            ];
+        }
+
+        return [
+            'key' => 'post_writing_fact_check_passed',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Hậu kiểm tính chính xác sau khi viết đạt yêu cầu',
+        ];
+    }
+
+    /**
+     * Trích xuất các mục thực thể trong bài dạng Top (từ heading đánh số hoặc <ol><li>).
+     *
+     * @return array<int, string>
+     */
+    protected function extractTopListItems(string $html): array
+    {
+        $headingItems = [];
+
+        if (preg_match_all('/<h[23]\b[^>]*>(.*?)<\/h[23]>/is', $html, $matches)) {
+            foreach ($matches[1] as $rawHeading) {
+                $heading = trim(strip_tags($rawHeading));
+                if (preg_match('/^bước\s+\d+/iu', $heading) || str_ends_with($heading, '?')) {
+                    continue;
+                }
+                if (preg_match('/^\d+\.\s+(.+)$/u', $heading, $numMatch)) {
+                    $headingItems[] = trim($numMatch[1]);
+                }
+            }
+        }
+
+        if (count($headingItems) >= 3) {
+            return $headingItems;
+        }
+
+        $bestOlItems = [];
+        if (preg_match_all('/<ol\b[^>]*>(.*?)<\/ol>/is', $html, $olMatches)) {
+            foreach ($olMatches[1] as $olBody) {
+                if (preg_match_all('/<li\b[^>]*>(.*?)<\/li>/is', $olBody, $liMatches)) {
+                    $items = [];
+                    foreach ($liMatches[1] as $li) {
+                        $text = trim(strip_tags($li));
+                        if ($text !== '' && ! preg_match('/^bước\s+\d+/iu', $text)) {
+                            $items[] = $text;
+                        }
+                    }
+                    if (count($items) > count($bestOlItems)) {
+                        $bestOlItems = $items;
+                    }
+                }
+            }
+        }
+
+        return count($headingItems) >= count($bestOlItems) ? $headingItems : $bestOlItems;
+    }
+
+    /**
+     * Lấy danh sách verified_entities hợp lệ (có source_url, không phải trang đối thủ tự quảng cáo).
+     *
+     * @return array<int, array{name: string, source_url: string}>
+     */
+    protected function resolveVerifiedEntitiesForArticle(Article $article): array
+    {
+        $rawSources = array_merge(
+            (array) data_get($article->outline, 'strategy_analysis.step_4_content_strategy.verified_listicle_entities', []),
+            (array) data_get($article->outline, 'content_brief.verified_entities', []),
+            (array) data_get($article->pipeline_status, 'content_brief.verified_entities', [])
+        );
+
+        $competitorUrls = $this->collectCompetitorUrls($article);
+        $valid = [];
+        $seen = [];
+
+        foreach ($rawSources as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $name = trim((string) ($item['name'] ?? ''));
+            $url = trim((string) ($item['source_url'] ?? $item['url'] ?? ''));
+            if ($name === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
+                continue;
+            }
+            if (self::isCompetitorSelfPromoSource($item, $url, $competitorUrls)) {
+                continue;
+            }
+            $key = mb_strtolower($name.'|'.$url, 'UTF-8');
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $valid[] = ['name' => $name, 'source_url' => $url];
+        }
+
+        return $valid;
+    }
+
+    /**
+     * Kiểm tra một nguồn entity có phải là trang đối thủ tự quảng cáo hay không.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  array<int, string>  $competitorUrls
+     */
+    public static function isCompetitorSelfPromoSource(array $item, string $sourceUrl, array $competitorUrls = []): bool
+    {
+        $sourceType = strtolower(trim((string) ($item['source_type'] ?? '')));
+        if (in_array($sourceType, ['competitor_self_promo', 'self_promo', 'competitor'], true)) {
+            return true;
+        }
+        if (! empty($item['is_competitor_self_promo']) || ! empty($item['is_self_promotional'])) {
+            return true;
+        }
+
+        $normalizedUrl = rtrim(strtolower(trim($sourceUrl)), '/');
+        $sourceHost = strtolower((string) parse_url($normalizedUrl, PHP_URL_HOST));
+
+        // Cổng thông tin cơ quan nhà nước / danh bạ chính thức không bị coi là tự quảng cáo
+        if ($sourceHost !== '' && (str_ends_with($sourceHost, '.gov.vn') || str_contains($sourceHost, 'dichvucong'))) {
+            return false;
+        }
+
+        foreach ($competitorUrls as $compUrl) {
+            $normComp = rtrim(strtolower(trim($compUrl)), '/');
+            if ($normComp === '') {
+                continue;
+            }
+            if ($normalizedUrl === $normComp) {
+                return true;
+            }
+            $compHost = strtolower((string) parse_url($normComp, PHP_URL_HOST));
+            if ($compHost !== '' && $sourceHost === $compHost) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function collectCompetitorUrls(Article $article): array
+    {
+        $urls = array_merge(
+            (array) data_get($article->outline, 'content_brief.competitor_urls', []),
+            (array) data_get($article->pipeline_status, 'content_brief.competitor_urls', [])
+        );
+
+        if ($article->keyword_id) {
+            $compUrls = CompetitorAnalysis::where('keyword_id', $article->keyword_id)
+                ->pluck('url')
+                ->filter()
+                ->all();
+            $urls = array_merge($urls, $compUrls);
+        }
+
+        return array_values(array_unique(array_filter(array_map('strval', $urls))));
+    }
+
+    /**
+     * @param  array<int, array{name: string, source_url: string}>  $verifiedEntities
+     */
+    protected function matchesAnyVerifiedEntity(string $itemLabel, array $verifiedEntities): bool
+    {
+        $normLabel = $this->normalizeText($itemLabel);
+        if ($normLabel === '') {
+            return false;
+        }
+
+        foreach ($verifiedEntities as $entity) {
+            $normEntity = $this->normalizeText($entity['name']);
+            if ($normEntity === '') {
+                continue;
+            }
+            if (str_contains($normLabel, $normEntity) || str_contains($normEntity, $normLabel)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Trích xuất toàn bộ giá trị tiền tệ nêu trong văn bản.
+     *
+     * @return array<int, array{raw: string, amount: float, currency: string}>
+     */
+    protected function extractPriceValues(string $text): array
+    {
+        if ($text === '') {
+            return [];
+        }
+
+        $results = [];
+
+        // Khớp dạng khoảng giá: "3.500.000 - 4.500.000 VNĐ" hoặc "15 - 25 triệu"
+        $rangePattern = '/\b(\d+(?:[.,]\d+)*)\s*(?:-|–|—|đến|tới)\s*(\d+(?:[.,]\d+)*)\s*(triệu(?:\s*đồng)?|nghìn(?:\s*đồng)?|ngàn(?:\s*đồng)?|vnđ|vnd|đồng|đ(?=\/|\s|$|[.,;])|usd|\$)/iu';
+        $maskedText = preg_replace_callback($rangePattern, function (array $m) use (&$results) {
+            $unit = $m[3];
+            $p1 = $this->parsePriceNumber($m[1], $unit);
+            $p2 = $this->parsePriceNumber($m[2], $unit);
+            if ($p1 !== null) {
+                $results[] = ['raw' => trim($m[0]), 'amount' => $p1['amount'], 'currency' => $p1['currency']];
+            }
+            if ($p2 !== null) {
+                $results[] = ['raw' => trim($m[0]), 'amount' => $p2['amount'], 'currency' => $p2['currency']];
+            }
+
+            return str_repeat(' ', strlen($m[0]));
+        }, $text) ?? $text;
+
+        // Khớp giá đơn lẻ: "15.000.000 VNĐ", "3,5 triệu", "500.000đ", "$500"
+        $singlePattern = '/(?:\$\s*(\d+(?:[.,]\d+)*)|\b(\d+(?:[.,]\d+)*)\s*(triệu(?:\s*đồng)?|nghìn(?:\s*đồng)?|ngàn(?:\s*đồng)?|vnđ|vnd|đồng|đ(?=\/|\s|$|[.,;])|usd|\$))/iu';
+        if (preg_match_all($singlePattern, $maskedText, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $m) {
+                $numStr = ! empty($m[1]) ? $m[1] : ($m[2] ?? '');
+                $unit = ! empty($m[1]) ? '$' : ($m[3] ?? '');
+                $parsed = $this->parsePriceNumber($numStr, $unit);
+                if ($parsed !== null) {
+                    $results[] = [
+                        'raw' => trim($m[0]),
+                        'amount' => $parsed['amount'],
+                        'currency' => $parsed['currency'],
+                    ];
+                }
+            }
+        }
+
+        return $results;
+    }
+
+    /**
+     * Trích xuất các giá trị/khoảng giá [min, max] đã khai báo từ pricing_info & product_catalog.
+     *
+     * @return array<int, array{min: float, max: float, currency: string}>
+     */
+    protected function extractPriceRanges(string $text): array
+    {
+        if (trim($text) === '') {
+            return [];
+        }
+
+        $ranges = [];
+
+        $rangePattern = '/\b(\d+(?:[.,]\d+)*)\s*(?:-|–|—|đến|tới)\s*(\d+(?:[.,]\d+)*)\s*(triệu(?:\s*đồng)?|nghìn(?:\s*đồng)?|ngàn(?:\s*đồng)?|vnđ|vnd|đồng|đ(?=\/|\s|$|[.,;])|usd|\$)/iu';
+        $maskedText = preg_replace_callback($rangePattern, function (array $m) use (&$ranges) {
+            $unit = $m[3];
+            $p1 = $this->parsePriceNumber($m[1], $unit);
+            $p2 = $this->parsePriceNumber($m[2], $unit);
+            if ($p1 !== null && $p2 !== null && $p1['currency'] === $p2['currency']) {
+                $ranges[] = [
+                    'min' => min($p1['amount'], $p2['amount']),
+                    'max' => max($p1['amount'], $p2['amount']),
+                    'currency' => $p1['currency'],
+                ];
+            }
+
+            return str_repeat(' ', strlen($m[0]));
+        }, $text) ?? $text;
+
+        foreach ($this->extractPriceValues($maskedText) as $single) {
+            $ranges[] = [
+                'min' => $single['amount'],
+                'max' => $single['amount'],
+                'currency' => $single['currency'],
+            ];
+        }
+
+        return $ranges;
+    }
+
+    /**
+     * @return array{amount: float, currency: string}|null
+     */
+    protected function parsePriceNumber(string $numStr, string $unit): ?array
+    {
+        $unitLower = mb_strtolower(trim($unit), 'UTF-8');
+        $currency = (str_contains($unitLower, 'usd') || str_contains($unitLower, '$')) ? 'USD' : 'VND';
+
+        $multiplier = 1.0;
+        if (str_contains($unitLower, 'triệu')) {
+            $multiplier = 1_000_000.0;
+        } elseif (str_contains($unitLower, 'nghìn') || str_contains($unitLower, 'ngàn')) {
+            $multiplier = 1_000.0;
+        }
+
+        // Xử lý dấu phân cách hàng nghìn (vd: 3.500.000 hoặc 3,500,000) vs thập phân (vd: 3,5 triệu hoặc 3.5 triệu)
+        if ($multiplier > 1.0) {
+            $normalized = str_replace(',', '.', $numStr);
+        } elseif (preg_match('/^\d{1,3}(?:[.,]\d{3})+$/', $numStr)) {
+            $normalized = str_replace(['.', ','], '', $numStr);
+        } else {
+            $normalized = str_replace(',', '.', $numStr);
+        }
+
+        if (! is_numeric($normalized)) {
+            return null;
+        }
+
+        $amount = (float) $normalized * $multiplier;
+        if ($amount <= 0) {
+            return null;
+        }
+
+        return ['amount' => $amount, 'currency' => $currency];
+    }
+
+    /**
+     * @param  array<int, array{min: float, max: float, currency: string}>  $declaredRanges
+     */
+    protected function priceMatchesDeclaredRanges(float $amount, string $currency, array $declaredRanges): bool
+    {
+        foreach ($declaredRanges as $range) {
+            if ($range['currency'] !== $currency) {
+                continue;
+            }
+            if ($amount >= ($range['min'] - 0.01) && $amount <= ($range['max'] + 0.01)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function collectDeclaredPricingText(?BrandKnowledgeBase $brand): string
+    {
+        if (! $brand) {
+            return '';
+        }
+
+        $parts = [];
+        $bp = is_array($brand->business_profile) ? $brand->business_profile : [];
+        if (! empty($bp['pricing_info'])) {
+            $parts[] = (string) $bp['pricing_info'];
+        }
+
+        foreach ((array) ($brand->product_catalog ?? []) as $prod) {
+            if (is_array($prod) && ! empty($prod['price_range'])) {
+                $parts[] = (string) $prod['price_range'];
+            }
+        }
+
+        return implode("\n", $parts);
+    }
+
+    /**
+     * Chỉ chấp nhận verified_claims có ĐẦY ĐỦ claim + evidence + verified_by.
+     *
+     * @param  array<string, mixed>  $eeat
+     * @param  array<string, mixed>  $bp
+     * @return array<int, array{claim: string, evidence: string, verified_by: string}>
+     */
+    protected function collectValidVerifiedClaims(array $eeat, array $bp): array
+    {
+        $raw = array_merge(
+            (array) ($eeat['verified_claims'] ?? []),
+            (array) ($bp['verified_claims'] ?? [])
+        );
+
+        $valid = [];
+        foreach ($raw as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $claim = trim((string) ($item['claim'] ?? ''));
+            $evidence = trim((string) ($item['evidence'] ?? $item['evidence_url'] ?? ''));
+            $verifiedBy = trim((string) ($item['verified_by'] ?? ''));
+            if ($claim !== '' && $evidence !== '' && $verifiedBy !== '') {
+                $valid[] = [
+                    'claim' => $claim,
+                    'evidence' => $evidence,
+                    'verified_by' => $verifiedBy,
+                ];
+            }
+        }
+
+        return $valid;
+    }
+
+    /**
+     * @param  array<int, array{claim: string, evidence: string, verified_by: string}>  $verifiedClaims
+     */
+    protected function claimMatchesVerifiedClaims(string $claimText, array $verifiedClaims): bool
+    {
+        foreach ($verifiedClaims as $verified) {
+            if ($this->textMatchesReference($claimText, $verified['claim'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function textMatchesReference(string $claimText, string $referenceText): bool
+    {
+        $normClaim = $this->normalizeText($claimText);
+        $normRef = $this->normalizeText($referenceText);
+
+        if ($normClaim === '' || $normRef === '') {
+            return false;
+        }
+
+        // Nếu claim có số liệu cụ thể (vd: "15 năm", "10 năm"), số đó bắt buộc phải xuất hiện trong reference
+        if (preg_match_all('/\b\d+\b/', $normClaim, $claimNums) && ! empty($claimNums[0])) {
+            foreach ($claimNums[0] as $num) {
+                if (! preg_match('/\b'.preg_quote($num, '/').'\b/', $normRef)) {
+                    return false;
+                }
+            }
+        }
+
+        if (str_contains($normRef, $normClaim) || str_contains($normClaim, $normRef)) {
+            return true;
+        }
+
+        // So khớp theo tỷ lệ token có nghĩa (>= 60% từ khóa của claim xuất hiện trong reference)
+        $claimTokens = array_values(array_filter(explode(' ', $normClaim), fn ($w) => mb_strlen($w, 'UTF-8') >= 2));
+        if (empty($claimTokens)) {
+            return false;
+        }
+
+        $matched = 0;
+        foreach ($claimTokens as $token) {
+            if (str_contains($normRef, $token)) {
+                $matched++;
+            }
+        }
+
+        return ($matched / count($claimTokens)) >= 0.6;
+    }
+
+    protected function licenseMatchesReference(string $claimText, string $operatingLicense): bool
+    {
+        if (preg_match('/số\s*[:#]?\s*([A-Z0-9\/\-]{3,})/iu', $claimText, $m)) {
+            return mb_stripos($operatingLicense, trim($m[1]), 0, 'UTF-8') !== false;
+        }
+
+        return $this->textMatchesReference($claimText, $operatingLicense);
+    }
+
+    protected function normalizeText(string $text): string
+    {
+        $lower = mb_strtolower(trim($text), 'UTF-8');
+        $clean = (string) preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $lower);
+
+        return trim((string) preg_replace('/\s+/u', ' ', $clean));
     }
 
     protected function resolveBrand(Article $article): ?BrandKnowledgeBase

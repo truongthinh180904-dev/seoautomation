@@ -548,6 +548,15 @@ class SeoToolCallingTest extends TestCase
             'status' => ArticleStatus::DRAFT,
         ]);
 
+        \App\Models\BrandKnowledgeBase::create([
+            'workspace_id' => $this->workspaceA->id,
+            'website_id' => $this->websiteA->id,
+            'brand_name' => 'Nha Khoa Smile',
+            'industry_key' => 'healthcare',
+            'eeat_credentials' => ['content_reviewer' => 'BS.CKI Nguyễn Văn An'],
+            'is_default' => true,
+        ]);
+
         $adapter = $this->registry->get('wordpress_publish');
         $this->assertInstanceOf(WordPressPublishAdapter::class, $adapter);
         $this->assertTrue($adapter->isSensitive(), 'WordPress Publish bắt buộc phải là hành động nhạy cảm.');

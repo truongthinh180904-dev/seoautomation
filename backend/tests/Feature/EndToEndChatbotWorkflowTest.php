@@ -169,6 +169,13 @@ class EndToEndChatbotWorkflowTest extends TestCase
             'usp' => 'Công nghệ bọc sứ Nano Bio không mài nhỏ răng, bảo tồn tủy 99%',
             'target_audience' => 'Khách hàng có nhu cầu thẩm mỹ răng từ 22-45 tuổi',
             'taboo_words' => ['răng giả giá rẻ', 'chữa bừa', 'đau nhức'],
+            'business_profile' => [
+                'pricing_info' => 'Bọc răng sứ thẩm mỹ: 1.500.000 - 8.000.000 VNĐ/răng',
+                'warranty_policy' => 'Bảo hành điện tử chính hãng từ 7 đến 15 năm.',
+            ],
+            'eeat_credentials' => [
+                'content_reviewer' => 'BS.CKI Nguyễn Văn An',
+            ],
             'is_default' => true,
         ]);
 

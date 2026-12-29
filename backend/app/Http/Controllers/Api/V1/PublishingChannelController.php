@@ -220,6 +220,7 @@ class PublishingChannelController extends Controller
         return response()->json([
             'success' => $result['success'],
             'message' => $result['message'],
+            'blocking_errors' => $result['blocking_errors'] ?? [],
             'data' => [
                 'external_id' => $result['external_id'] ?? null,
                 'external_url' => $result['external_url'] ?? null,

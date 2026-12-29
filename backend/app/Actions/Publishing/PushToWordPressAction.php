@@ -5,6 +5,7 @@ namespace App\Actions\Publishing;
 use App\Enums\ArticleStatus;
 use App\Jobs\Publishing\PublishToWordPressJob;
 use App\Models\Article;
+use App\Services\Quality\PublishContentGateService;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 class PushToWordPressAction
@@ -15,6 +16,11 @@ class PushToWordPressAction
     {
         if ($article->status !== ArticleStatus::APPROVED) {
             throw new \InvalidArgumentException('Article status must be approved before publishing.');
+        }
+
+        $gateResult = app(PublishContentGateService::class)->evaluate($article, requireSystemApproval: true);
+        if (! $gateResult['passed']) {
+            throw new \DomainException(implode(' ', $gateResult['blocking_errors']));
         }
 
         $wordpressSiteId = $article->wordpress_site_id;

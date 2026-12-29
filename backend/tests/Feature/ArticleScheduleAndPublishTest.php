@@ -78,6 +78,15 @@ class ArticleScheduleAndPublishTest extends TestCase
             'url' => 'https://nhakhoasmile.vn',
         ]);
 
+        \App\Models\BrandKnowledgeBase::create([
+            'workspace_id' => $this->workspace->id,
+            'website_id' => $this->website->id,
+            'brand_name' => 'Nha Khoa Smile Luxury',
+            'industry_key' => 'healthcare',
+            'eeat_credentials' => ['content_reviewer' => 'BS.CKI Nguyễn Văn An'],
+            'is_default' => true,
+        ]);
+
         $this->keyword = Keyword::create([
             'tenant_id' => $this->tenant->id,
             'workspace_id' => $this->workspace->id,

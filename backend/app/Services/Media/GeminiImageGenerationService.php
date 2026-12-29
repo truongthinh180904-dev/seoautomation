@@ -6,7 +6,9 @@ use App\Jobs\Media\DownloadImageJob;
 use App\Models\Article;
 use App\Models\MediaAsset;
 use App\Services\AI\WorkspaceAIConfigService;
+use App\Services\Article\ArticleMutationService;
 use App\Services\Billing\CreditLedgerService;
+use App\Services\Cost\ArticleCostGuardService;
 use App\Services\Cost\CostTrackingService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -25,7 +27,7 @@ class GeminiImageGenerationService
         $this->creditLedger = $this->creditLedger ?? app(CreditLedgerService::class);
     }
 
-    public function ensureInlineImages(Article $article): int
+    public function ensureInlineImages(Article $article, bool $attachToContent = true): int
     {
         $target = $this->targetImageCount($article);
         if ($target <= 0) {
@@ -53,20 +55,20 @@ class GeminiImageGenerationService
         $strategy = $this->sourceStrategy($article);
 
         if (in_array($strategy, ['stock', 'hybrid'], true)) {
-            $created += $this->createStockAssets($article, $missing);
+            $created += $this->createStockAssets($article, $missing, $attachToContent);
             $missing = max(0, $target - ($existing + $created));
         }
 
         if ($missing > 0 && in_array($strategy, ['ai', 'hybrid'], true) && config('ai.image_generation.enabled', true)) {
             foreach ($this->imagePrompts($article, $missing) as $prompt) {
-                $created += $this->generateAndStore($article, $prompt);
+                $created += $this->generateAndStore($article, $prompt, $attachToContent);
             }
         }
 
         return $created;
     }
 
-    protected function createStockAssets(Article $article, int $missing): int
+    protected function createStockAssets(Article $article, int $missing, bool $attachToContent = true): int
     {
         $query = $this->stockQuery($article);
         $created = 0;
@@ -97,12 +99,14 @@ class GeminiImageGenerationService
 
             if ($asset->wasRecentlyCreated) {
                 DownloadImageJob::dispatch($asset->id)->onQueue('imports');
-                $this->attachImageToArticleHtml(
-                    $article,
-                    (string) $image['url'],
-                    (string) ($image['alt'] ?: ($article->focus_keyword ?: $article->title)),
-                    (string) ($image['caption'] ?? ($article->focus_keyword ?: $article->title))
-                );
+                if ($attachToContent) {
+                    $this->attachImageToArticleHtml(
+                        $article,
+                        (string) $image['url'],
+                        (string) ($image['alt'] ?: ($article->focus_keyword ?: $article->title)),
+                        (string) ($image['caption'] ?? ($article->focus_keyword ?: $article->title))
+                    );
+                }
                 $created++;
             }
         }
@@ -110,7 +114,7 @@ class GeminiImageGenerationService
         return $created;
     }
 
-    protected function generateAndStore(Article $article, string $prompt): int
+    protected function generateAndStore(Article $article, string $prompt, bool $attachToContent = true): int
     {
         $apiKey = config('ai.providers.gemini.api_key');
         if (! $apiKey) {
@@ -270,8 +274,19 @@ class GeminiImageGenerationService
             ],
         ]);
 
-        // Attach featured image & inject inline <figure> into article HTML for immediate preview
-        $this->attachImageToArticleHtml($article, $publicUrl, (string) $altText, (string) $captionText, $plannedItem['target_h2_index'] ?? null);
+        // Khi chạy trong pipeline, việc chèn ảnh vào HTML được gom về bước assemble tuần tự để tránh race condition
+        if ($attachToContent) {
+            $this->attachImageToArticleHtml($article, $publicUrl, (string) $altText, (string) $captionText, $plannedItem['target_h2_index'] ?? null);
+        }
+
+        app(ArticleCostGuardService::class)->recordStepCost(
+            articleId: $article->id,
+            step: 'image_generation',
+            tokens: 0,
+            costUsd: 0.03,
+            provider: $usedProvider,
+            model: $usedModel
+        );
 
         $imageCredits = (int) config('ai_costs.credits.image_generation', 5);
 
@@ -311,33 +326,34 @@ class GeminiImageGenerationService
         string $caption,
         ?int $targetH2Index = null
     ): void {
-        $article->refresh();
-        $updates = [];
+        app(ArticleMutationService::class)->mutate($article->id, function (Article $locked) use ($imageUrl, $alt, $caption, $targetH2Index) {
+            $updates = [];
 
-        if (empty($article->featured_image_url)) {
-            $updates['featured_image_url'] = $imageUrl;
-        }
-
-        $content = (string) $article->content;
-        if ($content !== '' && ! str_contains($content, $imageUrl)) {
-            $safeUrl = e($imageUrl);
-            $safeAlt = e($alt);
-            $safeCaption = e($caption);
-            $figure = "\n<figure class=\"wp-block-image size-large\"><img src=\"{$safeUrl}\" alt=\"{$safeAlt}\" loading=\"lazy\" /><figcaption>{$safeCaption}</figcaption></figure>\n";
-
-            if (preg_match_all('/<\/h2>/i', $content, $matches, PREG_OFFSET_CAPTURE)) {
-                $existingImgs = substr_count($content, '<img');
-                $idx = $targetH2Index !== null ? min($targetH2Index, count($matches[0]) - 1) : min($existingImgs, count($matches[0]) - 1);
-                $pos = $matches[0][$idx][1] + strlen($matches[0][$idx][0]);
-                $updates['content'] = substr($content, 0, $pos).$figure.substr($content, $pos);
-            } else {
-                $updates['content'] = $figure.$content;
+            if (empty($locked->featured_image_url)) {
+                $updates['featured_image_url'] = $imageUrl;
             }
-        }
 
-        if (! empty($updates)) {
-            $article->forceFill($updates)->save();
-        }
+            $content = (string) $locked->content;
+            if ($content !== '' && ! str_contains($content, $imageUrl)) {
+                $safeUrl = e($imageUrl);
+                $safeAlt = e($alt);
+                $safeCaption = e($caption);
+                $figure = "\n<figure class=\"wp-block-image size-large\"><img src=\"{$safeUrl}\" alt=\"{$safeAlt}\" loading=\"lazy\" /><figcaption>{$safeCaption}</figcaption></figure>\n";
+
+                if (preg_match_all('/<\/h2>/i', $content, $matches, PREG_OFFSET_CAPTURE)) {
+                    $existingImgs = substr_count($content, '<img');
+                    $idx = $targetH2Index !== null ? min($targetH2Index, count($matches[0]) - 1) : min($existingImgs, count($matches[0]) - 1);
+                    $pos = $matches[0][$idx][1] + strlen($matches[0][$idx][0]);
+                    $updates['content'] = substr($content, 0, $pos).$figure.substr($content, $pos);
+                } else {
+                    $updates['content'] = $figure.$content;
+                }
+            }
+
+            if (! empty($updates)) {
+                $locked->forceFill($updates)->save();
+            }
+        });
     }
 
     protected function targetImageCount(Article $article): int

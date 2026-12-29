@@ -449,6 +449,7 @@ class ContentStudioTest extends TestCase
             'tagline' => 'Chuyên gia nội dung chuẩn y khoa',
             'tone_of_voice' => 'authoritative',
             'unique_selling_points' => ['Nghiên cứu lâm sàng minh bạch', 'Đội ngũ bác sĩ cố vấn'],
+            'eeat_credentials' => ['expert_team' => ['BS.CKI Nguyễn Văn An']],
             'taboo_words' => ['rẻ tiền', 'kém chất lượng'],
             'is_default' => true,
         ]);

@@ -3,6 +3,9 @@
 return [
     'serper_cost_per_call_usd' => 0.001,
 
+    // Trần chi phí tối đa (USD) cho mỗi bài viết để tránh đội chi phí AI khi chạy nhiều bước / auto-fix
+    'max_cost_per_article_usd' => (float) env('MAX_AI_COST_PER_ARTICLE_USD', 0.50),
+
     // Unified Credit pricing table across ALL AI features (1 single currency: Credit)
     'credits' => [
         'standard_article' => 20,

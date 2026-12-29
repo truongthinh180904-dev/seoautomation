@@ -85,6 +85,11 @@ class BrandKnowledgeRequest extends FormRequest
             'eeat_credentials.reference_sources.*' => 'string|max:500',
             'eeat_credentials.content_reviewer' => 'nullable|string|max:255',
             'eeat_credentials.content_reviewer_credentials' => 'nullable|string|max:500',
+            'eeat_credentials.verified_claims' => 'nullable|array',
+            'eeat_credentials.verified_claims.*.claim' => 'required_with:eeat_credentials.verified_claims|string|max:500',
+            'eeat_credentials.verified_claims.*.evidence' => 'nullable|string|max:1000',
+            'eeat_credentials.verified_claims.*.verified_by' => 'nullable|string|max:255',
+            'eeat_credentials.verified_claims.*.verified_at' => 'nullable|string|max:64',
 
             // 3.4: Brand Orientation (Định hướng thương hiệu)
             'brand_orientation' => 'nullable|array',

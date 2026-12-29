@@ -4,8 +4,11 @@ namespace App\Jobs\AI;
 
 use App\Agents\InternalLinkingAgent;
 use App\Enums\ArticleStatus;
+use App\Jobs\Media\GenerateArticleImagesJob;
 use App\Models\Article;
 use App\Models\InternalLink;
+use App\Services\Article\ArticleMutationService;
+use App\Services\Cost\ArticleCostGuardService;
 use App\Services\SEO\InternalLinkingService;
 use App\Traits\BelongsToTenant;
 use App\Traits\BelongsToWorkspace;
@@ -34,13 +37,21 @@ class OptimizeInternalLinksJob implements ShouldBeUnique, ShouldQueue
         return 'optimize_internal_links_'.$this->articleId;
     }
 
-    public function __construct(public int $articleId)
-    {
+    public function __construct(
+        public int $articleId,
+        public bool $continueToImages = true
+    ) {
         $this->onQueue('ai-writing');
     }
 
-    public function handle(InternalLinkingAgent $agent, InternalLinkingService $linkingService): void
-    {
+    public function handle(
+        InternalLinkingAgent $agent,
+        InternalLinkingService $linkingService,
+        ?ArticleMutationService $mutationService = null,
+        ?ArticleCostGuardService $costGuard = null
+    ): void {
+        $mutationService = $mutationService ?? app(ArticleMutationService::class);
+        $costGuard = $costGuard ?? app(ArticleCostGuardService::class);
         $article = Article::with(['keyword', 'wordpressSite'])->find($this->articleId);
 
         if (! $article) {
@@ -57,7 +68,13 @@ class OptimizeInternalLinksJob implements ShouldBeUnique, ShouldQueue
             BelongsToTenant::setExecutionContext($article->tenant_id);
             BelongsToWorkspace::setExecutionContext($article->workspace_id);
 
-            if ($article->wordpressSite) {
+            if ($costGuard->isOverBudget($article)) {
+                $mutationService->appendWarning(
+                    $article->id,
+                    'Bỏ qua tối ưu Internal Link bằng AI do chi phí bài viết đã đạt trần cho phép.',
+                    'internal_links_skipped_budget'
+                );
+            } elseif ($article->wordpressSite) {
                 $relatedPostsRaw = $linkingService->fetchRelatedPosts($article->wordpressSite, $article->keyword->keyword ?? '');
 
                 if (! empty($relatedPostsRaw)) {
@@ -78,13 +95,17 @@ class OptimizeInternalLinksJob implements ShouldBeUnique, ShouldQueue
                         'keyword_id' => $article->keyword_id,
                     ];
 
+                    // Gọi AI hoàn toàn NGOÀI lock để không giữ lock khi chờ API
                     $result = $agent->execute($context);
 
                     if ($result->success) {
                         $data = $result->data;
                         if (! empty($data['content']) && $data['content'] !== $article->content) {
-                            $article->content = $data['content'];
-                            $article->save();
+                            $newContent = (string) $data['content'];
+                            $mutationService->mutate($article->id, function (Article $locked) use ($newContent) {
+                                $locked->content = $newContent;
+                                $locked->save();
+                            });
                         }
 
                         if (! empty($data['links_added'])) {
@@ -100,11 +121,33 @@ class OptimizeInternalLinksJob implements ShouldBeUnique, ShouldQueue
                                 ]);
                             }
                         }
+
+                        if (($result->tokensUsed ?? 0) > 0 || ! empty($data['ai_cost_usd'])) {
+                            $costGuard->recordStepCost(
+                                articleId: $article->id,
+                                step: 'internal_links',
+                                tokens: (int) ($result->tokensUsed ?? 0),
+                                costUsd: (float) ($data['ai_cost_usd'] ?? 0.0),
+                                provider: $data['ai_provider'] ?? null,
+                                model: $data['ai_model'] ?? null
+                            );
+                        }
+                    } else {
+                        $mutationService->appendWarning(
+                            $article->id,
+                            'Tối ưu Internal Link không thành công ('.($result->error ?? 'unknown').'), bài viết tiếp tục đi qua các bước tiếp theo.',
+                            'internal_links_degraded'
+                        );
                     }
                 }
             }
         } catch (\Throwable $e) {
             Log::warning('OptimizeInternalLinksJob failed: '.$e->getMessage());
+            $mutationService->appendWarning(
+                $article->id,
+                'Tối ưu Internal Link gặp lỗi, bài viết vẫn tiếp tục xử lý: '.$e->getMessage(),
+                'internal_links_degraded'
+            );
         } finally {
             BelongsToTenant::setExecutionContext(null);
             BelongsToWorkspace::setExecutionContext(null);
@@ -114,8 +157,12 @@ class OptimizeInternalLinksJob implements ShouldBeUnique, ShouldQueue
                 || data_get($freshArticle->pipeline_status, 'current') === 'cancelled'
                 || $freshArticle->status === ArticleStatus::FAILED;
 
-            if (! $isCancelled && class_exists(GenerateSeoMetadataJob::class)) {
-                GenerateSeoMetadataJob::dispatch($this->articleId)->onQueue('ai-writing');
+            if (! $isCancelled) {
+                if ($this->continueToImages && class_exists(GenerateArticleImagesJob::class)) {
+                    GenerateArticleImagesJob::dispatch($this->articleId, continuePipeline: true)->onQueue('imports');
+                } elseif (class_exists(GenerateSeoMetadataJob::class)) {
+                    GenerateSeoMetadataJob::dispatch($this->articleId)->onQueue('ai-writing');
+                }
             }
         }
     }

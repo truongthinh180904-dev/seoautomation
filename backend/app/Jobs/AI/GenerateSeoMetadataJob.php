@@ -5,12 +5,10 @@ namespace App\Jobs\AI;
 use App\Agents\SEOOptimizationAgent;
 use App\Enums\ArticleStatus;
 use App\Enums\KeywordStatus;
-use App\Enums\TaskStatus;
-use App\Events\ArticleGenerated;
 use App\Models\Article;
-use App\Models\Task;
+use App\Services\Article\ArticleMutationService;
 use App\Services\Article\ArticlePipelineService;
-use App\Services\Queue\TaskService;
+use App\Services\Cost\ArticleCostGuardService;
 use App\Services\SEO\ArticleQualityReportService;
 use App\Services\SEO\SEOScoreService;
 use App\Traits\BelongsToTenant;
@@ -52,8 +50,12 @@ class GenerateSeoMetadataJob implements ShouldBeUnique, ShouldQueue
         SEOScoreService $seoScoreService,
         ArticleQualityReportService $qualityReportService,
         ArticlePipelineService $pipeline,
-        TaskService $taskService
+        ?ArticleMutationService $mutationService = null,
+        ?ArticleCostGuardService $costGuard = null
     ): void {
+        $mutationService = $mutationService ?? app(ArticleMutationService::class);
+        $costGuard = $costGuard ?? app(ArticleCostGuardService::class);
+
         $article = Article::with('keyword')->find($this->articleId);
 
         if (! $article || ! $article->keyword) {
@@ -76,6 +78,10 @@ class GenerateSeoMetadataJob implements ShouldBeUnique, ShouldQueue
             BelongsToTenant::setExecutionContext($article->tenant_id);
             BelongsToWorkspace::setExecutionContext($article->workspace_id);
 
+            // Đảm bảo ảnh đã sẵn sàng được chèn nguyên tử vào HTML trước khi tối ưu SEO & QA
+            $mutationService->assemblePendingImagesIntoContent($article->id);
+            $article->refresh();
+
             $pipeline->start($article, 'seo_metadata', 'AI đang tối ưu tiêu đề, mô tả và FAQ.');
 
             $context = [
@@ -87,6 +93,7 @@ class GenerateSeoMetadataJob implements ShouldBeUnique, ShouldQueue
                 'article_id' => $this->articleId,
             ];
 
+            // Gọi AI hoàn toàn NGOÀI lock
             $result = $agent->execute($context);
 
             if (! $result->success) {
@@ -95,42 +102,35 @@ class GenerateSeoMetadataJob implements ShouldBeUnique, ShouldQueue
 
             $data = $result->data;
 
-            $article->seo_title = $data['seo_title'];
-            $article->seo_description = $data['seo_description'];
+            // Lưu SEO metadata bằng khóa ngắn hạn; GIỮ nguyên status DRAFT cho đến khi QAValidationJob + Auto-Fix hoàn tất
+            $mutationService->mutate($article->id, function (Article $locked) use ($data) {
+                $locked->seo_title = $data['seo_title'];
+                $locked->seo_description = $data['seo_description'];
+                if (! empty($data['faqs'])) {
+                    $locked->faqs = $data['faqs'];
+                }
+                $locked->save();
+            });
 
-            if (! empty($data['faqs'])) {
-                $article->faqs = $data['faqs'];
+            if (($result->tokensUsed ?? 0) > 0 || ! empty($data['ai_cost_usd'])) {
+                $costGuard->recordStepCost(
+                    articleId: $article->id,
+                    step: 'seo_metadata',
+                    tokens: (int) ($result->tokensUsed ?? 0),
+                    costUsd: (float) ($data['ai_cost_usd'] ?? 0.0),
+                    provider: $data['ai_provider'] ?? null,
+                    model: $data['ai_model'] ?? null
+                );
             }
 
-            $article->status = ArticleStatus::REVIEW;
-            $article->generateReviewToken();
-            $article->save();
-            $pipeline->complete($article->fresh(), 'seo_metadata', 'Đã tối ưu SEO metadata.');
+            $pipeline->complete($article->fresh(), 'seo_metadata', 'Đã tối ưu SEO metadata. Chuyển sang kiểm tra QA & Auto-Fix trước khi duyệt.');
             $article->keyword->update([
                 'status' => KeywordStatus::COMPLETED,
                 'processed_at' => now(),
             ]);
 
-            $pipeline->start($article->fresh(), 'quality_check', 'Đang tạo báo cáo SEO QA và tính điểm chính thức.');
-            $qualityReportService->generate($article->fresh(['keyword', 'wordpressSite']));
-            $pipeline->complete($article->fresh(), 'quality_check', 'Đã tạo báo cáo SEO QA.');
-            $pipeline->complete($article->fresh(), 'done', 'Bài viết đã sẵn sàng để duyệt.');
-
-            // Settle Task and reserved credits
-            $task = Task::where('article_id', $this->articleId)
-                ->where('status', '!=', TaskStatus::CANCELLED)
-                ->latest('id')
-                ->first();
-
-            if ($task) {
-                $taskService->completeTask($task, [
-                    'article_id' => $article->id,
-                    'title' => $article->title,
-                    'status' => $article->status->value,
-                ]);
-            }
-
-            ArticleGenerated::dispatch($article->fresh(['keyword']));
+            // Chuyển sang QAValidationJob (chạy QA + Auto-Fix TRƯỚC khi đổi trạng thái sang review)
+            QAValidationJob::dispatch($this->articleId)->onQueue('ai-writing');
         } finally {
             BelongsToTenant::setExecutionContext(null);
             BelongsToWorkspace::setExecutionContext(null);

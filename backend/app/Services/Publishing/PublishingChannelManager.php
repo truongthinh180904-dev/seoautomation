@@ -5,6 +5,7 @@ namespace App\Services\Publishing;
 use App\Models\Article;
 use App\Models\PublishingChannel;
 use App\Services\Publishing\Contracts\PublishingDriverInterface;
+use App\Services\Quality\PublishContentGateService;
 use App\Services\Publishing\Drivers\CustomWebhookDriver;
 use App\Services\Publishing\Drivers\GhostDriver;
 use App\Services\Publishing\Drivers\HaravanDriver;
@@ -125,6 +126,16 @@ class PublishingChannelManager
      */
     public function publish(PublishingChannel $channel, Article $article, array $options = []): array
     {
+        $gateResult = app(PublishContentGateService::class)->evaluate($article, requireSystemApproval: true);
+        if (! $gateResult['passed']) {
+            return [
+                'success' => false,
+                'message' => implode(' ', $gateResult['blocking_errors']),
+                'blocking_errors' => $gateResult['blocking_errors'],
+                'gate_result' => $gateResult,
+            ];
+        }
+
         $result = $this->driver($channel->platform)->publish($channel, $article, $options);
 
         if ($result['success']) {

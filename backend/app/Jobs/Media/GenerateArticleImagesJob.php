@@ -3,8 +3,10 @@
 namespace App\Jobs\Media;
 
 use App\Enums\ArticleStatus;
+use App\Jobs\AI\GenerateSeoMetadataJob;
 use App\Jobs\Publishing\PublishToWordPressJob;
 use App\Models\Article;
+use App\Services\Article\ArticleMutationService;
 use App\Services\Article\ArticlePipelineService;
 use App\Services\Media\GeminiImageGenerationService;
 use App\Traits\BelongsToTenant;
@@ -35,13 +37,19 @@ class GenerateArticleImagesJob implements ShouldBeUnique, ShouldQueue
         return 'article_images_'.$this->articleId;
     }
 
-    public function __construct(public int $articleId)
-    {
+    public function __construct(
+        public int $articleId,
+        public bool $continuePipeline = false
+    ) {
         $this->onQueue('imports');
     }
 
-    public function handle(GeminiImageGenerationService $generator, ArticlePipelineService $pipeline): void
-    {
+    public function handle(
+        GeminiImageGenerationService $generator,
+        ArticlePipelineService $pipeline,
+        ?ArticleMutationService $mutationService = null
+    ): void {
+        $mutationService = $mutationService ?? app(ArticleMutationService::class);
         $article = Article::with('keyword')->find($this->articleId);
         if (! $article) {
             return;
@@ -58,13 +66,20 @@ class GenerateArticleImagesJob implements ShouldBeUnique, ShouldQueue
             BelongsToWorkspace::setExecutionContext($article->workspace_id);
 
             $pipeline->start($article, 'media_download', 'AI đang tạo ảnh minh họa còn thiếu.');
-            $created = $generator->ensureInlineImages($article);
+
+            // Trong pipeline: không ghi đè articles.content trực tiếp khi sinh ảnh (tránh race condition),
+            // sau khi sinh xong toàn bộ asset sẽ chèn nguyên tử tại 1 điểm duy nhất.
+            $created = $generator->ensureInlineImages($article, attachToContent: ! $this->continuePipeline);
+
+            if ($this->continuePipeline) {
+                $mutationService->assemblePendingImagesIntoContent($article->id);
+            }
 
             $article = $article->fresh();
             if ($created > 0) {
-                $pipeline->complete($article, 'media_download', "Đã tạo {$created} ảnh AI cho bài viết.");
+                $pipeline->complete($article, 'media_download', "Đã tạo {$created} ảnh cho bài viết.");
 
-                if ($article->wordpress_site_id && $article->status === ArticleStatus::APPROVED) {
+                if (! $this->continuePipeline && $article->wordpress_site_id && $article->status === ArticleStatus::APPROVED) {
                     PublishToWordPressJob::dispatch($article->id, $article->wordpress_site_id)->onQueue('publishing');
                 }
             } else {
@@ -76,10 +91,26 @@ class GenerateArticleImagesJob implements ShouldBeUnique, ShouldQueue
                 'error' => $exception->getMessage(),
             ]);
 
-            $pipeline->fail($article, 'media_download', 'AI image generation failed: '.$exception->getMessage());
+            $mutationService->appendWarning(
+                $article->id,
+                'Tạo ảnh minh họa gặp lỗi, bài viết vẫn tiếp tục xử lý: '.$exception->getMessage(),
+                'media_degraded'
+            );
+            $pipeline->complete($article->fresh(), 'media_download', 'Cảnh báo: Tạo ảnh gặp lỗi, tiếp tục pipeline không chặn bài.');
         } finally {
             BelongsToTenant::setExecutionContext(null);
             BelongsToWorkspace::setExecutionContext(null);
+
+            if ($this->continuePipeline) {
+                $freshArticle = Article::find($this->articleId);
+                $isCancelled = ! $freshArticle
+                    || data_get($freshArticle->pipeline_status, 'current') === 'cancelled'
+                    || $freshArticle->status === ArticleStatus::FAILED;
+
+                if (! $isCancelled && class_exists(GenerateSeoMetadataJob::class)) {
+                    GenerateSeoMetadataJob::dispatch($this->articleId)->onQueue('ai-writing');
+                }
+            }
         }
     }
 }

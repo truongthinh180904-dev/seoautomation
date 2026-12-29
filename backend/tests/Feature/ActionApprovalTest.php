@@ -124,6 +124,15 @@ class ActionApprovalTest extends TestCase
             'url' => 'https://nhakhoasmile.vn',
         ]);
 
+        \App\Models\BrandKnowledgeBase::create([
+            'workspace_id' => $this->workspaceA->id,
+            'website_id' => $this->websiteA->id,
+            'brand_name' => 'Nha Khoa Smile Official',
+            'industry_key' => 'healthcare',
+            'eeat_credentials' => ['content_reviewer' => 'BS.CKI Nguyễn Văn An'],
+            'is_default' => true,
+        ]);
+
         $this->wpSiteA = WordPressSite::create([
             'tenant_id' => $this->tenantA->id,
             'workspace_id' => $this->workspaceA->id,

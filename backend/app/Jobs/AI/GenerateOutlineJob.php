@@ -108,6 +108,33 @@ class GenerateOutlineJob implements ShouldBeUnique, ShouldQueue
             $strategyAnalysis = $website
                 ? $strategyService->analyzeBeforeWriting($website, $keyword, $brief)
                 : [];
+
+            // Nếu là bài "top" / listicle nhưng thiếu nguồn kiểm chứng và người dùng chưa chọn tiêu đề thay thế:
+            // dừng pipeline và chuyển bài sang chờ người chọn tiêu đề mới (không tự viết bài Top thiếu nguồn).
+            $listicleStatus = data_get($strategyAnalysis, 'step_4_content_strategy.listicle_verification_status');
+            if ($listicleStatus === 'insufficient_verified_sources' && empty($brief['selected_title_override'])) {
+                $alternatives = (array) data_get($strategyAnalysis, 'step_4_content_strategy.suggested_title_alternatives', []);
+                $currentPipelineStatus = (array) ($article->pipeline_status ?? []);
+                $currentPipelineStatus['awaiting_title_selection'] = true;
+                $currentPipelineStatus['listicle_verification_status'] = 'insufficient_verified_sources';
+                $currentPipelineStatus['suggested_title_alternatives'] = $alternatives;
+
+                $outlineDraft = is_array($article->outline) ? $article->outline : [];
+                $outlineDraft['content_brief'] = $brief;
+                $outlineDraft['strategy_analysis'] = $strategyAnalysis;
+
+                $article->forceFill([
+                    'status' => ArticleStatus::REVIEW,
+                    'outline' => $outlineDraft,
+                    'pipeline_status' => $currentPipelineStatus,
+                    'review_notes' => 'Thiếu nguồn kiểm chứng cho bài dạng "Top". Vui lòng chọn tiêu đề mới trước khi tiếp tục tạo nội dung.',
+                ])->save();
+
+                $pipeline->complete($article->fresh(), 'outline', 'Thiếu nguồn bài Top — đang chờ người dùng chọn tiêu đề mới.');
+
+                return;
+            }
+
             $strategyBlock = ! empty($strategyAnalysis)
                 ? $strategyService->buildStrategyPromptBlock($strategyAnalysis)
                 : '';
@@ -177,6 +204,17 @@ class GenerateOutlineJob implements ShouldBeUnique, ShouldQueue
             }
 
             $article->update($updatePayload);
+
+            // Ghi log token & chi phí thật của bước tạo dàn ý vào step_costs
+            app(\App\Services\Cost\ArticleCostGuardService::class)->recordStepCost(
+                articleId: $article->id,
+                step: 'outline',
+                tokens: (int) ($result->tokensUsed ?? 0),
+                costUsd: (float) ($result->data['ai_cost_usd'] ?? 0.0),
+                provider: $result->data['ai_provider'] ?? null,
+                model: $result->data['ai_model'] ?? null
+            );
+
             $pipeline->complete($article->fresh(), 'outline', 'Đã hoàn thành phân tích chiến lược 5 bước & lập dàn ý.');
 
             // Nếu người dùng yêu cầu dừng lại để duyệt dàn ý trước khi viết (require_outline_approval = true)

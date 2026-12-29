@@ -114,8 +114,8 @@ class TrustAndFactVerificationService
         if (! empty($tierAFacts['service_area'])) {
             $tierAUsed[] = 'Khu vực phục vụ khai báo: '.$tierAFacts['service_area'];
         }
-        if (! empty($tierAFacts['unique_selling_points']) && is_array($tierAFacts['unique_selling_points'])) {
-            $tierAUsed[] = 'USP doanh nghiệp ('.count($tierAFacts['unique_selling_points']).' điểm)';
+        if (! empty($tierAFacts['verified_claims']) && is_array($tierAFacts['verified_claims'])) {
+            $tierAUsed[] = 'Tuyên bố đã xác minh có bằng chứng ('.count($tierAFacts['verified_claims']).' mục)';
         }
         if (! empty($tierAFacts['expert_team']) && is_array($tierAFacts['expert_team'])) {
             $tierAUsed[] = 'Đội ngũ chuyên gia đã xác minh ('.count($tierAFacts['expert_team']).' nhân sự)';

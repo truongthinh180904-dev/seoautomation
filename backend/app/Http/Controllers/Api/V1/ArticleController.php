@@ -114,6 +114,15 @@ class ArticleController extends Controller
             abort(404);
         }
 
+        $gateResult = app(\App\Services\Quality\PublishContentGateService::class)->evaluate($article, requireSystemApproval: true);
+        if (! $gateResult['passed']) {
+            return response()->json([
+                'message' => implode(' ', $gateResult['blocking_errors']),
+                'blocking_errors' => $gateResult['blocking_errors'],
+                'checks' => $gateResult['checks'],
+            ], 422);
+        }
+
         $this->repository->updateStatus($article->id, ArticleStatus::APPROVED);
 
         if ($article->wordpress_site_id) {
@@ -205,7 +214,19 @@ class ArticleController extends Controller
             'status' => ArticleStatus::APPROVED,
             'approved_at' => now(),
             'reviewed_by' => $request->user()->id,
-        ])->save();
+            'approved_content_hash' => $article->computeContentApprovalHash(),
+        ]);
+
+        $gateResult = app(\App\Services\Quality\PublishContentGateService::class)->evaluate($article, requireSystemApproval: true);
+        if (! $gateResult['passed']) {
+            return response()->json([
+                'message' => implode(' ', $gateResult['blocking_errors']),
+                'blocking_errors' => $gateResult['blocking_errors'],
+                'checks' => $gateResult['checks'],
+            ], 422);
+        }
+
+        $article->save();
 
         ArticleApproved::dispatch($article->fresh(['keyword', 'wordpressSite', 'user']));
 
@@ -266,7 +287,19 @@ class ArticleController extends Controller
             'status' => ArticleStatus::APPROVED,
             'approved_at' => now(),
             'reviewed_by' => $request->user()->id,
-        ])->save();
+            'approved_content_hash' => $article->computeContentApprovalHash(),
+        ]);
+
+        $gateResult = app(\App\Services\Quality\PublishContentGateService::class)->evaluate($article, requireSystemApproval: true);
+        if (! $gateResult['passed']) {
+            return response()->json([
+                'message' => implode(' ', $gateResult['blocking_errors']),
+                'blocking_errors' => $gateResult['blocking_errors'],
+                'checks' => $gateResult['checks'],
+            ], 422);
+        }
+
+        $article->save();
 
         if ($article->wordpress_site_id) {
             \App\Jobs\Publishing\PublishToWordPressJob::dispatch($article->id, $article->wordpress_site_id);
