@@ -54,7 +54,11 @@ class GeminiImageGenerationService
         $created = 0;
         $strategy = $this->sourceStrategy($article);
 
-        if (in_array($strategy, ['stock', 'hybrid'], true)) {
+        // Ưu tiên số 1: Thư viện ảnh thật của chính doanh nghiệp (Brand Knowledge brand_media_library)
+        $created += $this->createBrandLibraryAssets($article, $missing, $attachToContent);
+        $missing = max(0, $target - ($existing + $created));
+
+        if ($missing > 0 && in_array($strategy, ['stock', 'hybrid'], true)) {
             $created += $this->createStockAssets($article, $missing, $attachToContent);
             $missing = max(0, $target - ($existing + $created));
         }
@@ -62,6 +66,131 @@ class GeminiImageGenerationService
         if ($missing > 0 && in_array($strategy, ['ai', 'hybrid'], true) && config('ai.image_generation.enabled', true)) {
             foreach ($this->imagePrompts($article, $missing) as $prompt) {
                 $created += $this->generateAndStore($article, $prompt, $attachToContent);
+            }
+        }
+
+        return $created;
+    }
+
+    /**
+     * Ưu tiên sử dụng kho ảnh thật của doanh nghiệp (đã nén WebP lưu trong business_profile.brand_media_library).
+     */
+    protected function createBrandLibraryAssets(Article $article, int $missing, bool $attachToContent = true): int
+    {
+        if ($missing <= 0) {
+            return 0;
+        }
+
+        $brand = $article->brandKnowledge;
+        if (! $brand && $article->website_id) {
+            $brand = \App\Models\BrandKnowledgeBase::query()
+                ->where('website_id', $article->website_id)
+                ->orderByDesc('is_default')
+                ->first();
+        }
+
+        $library = (array) data_get($brand?->business_profile, 'brand_media_library', []);
+        if (empty($library)) {
+            return 0;
+        }
+
+        $topicTokens = array_values(array_unique(array_filter(
+            preg_split('/\s+/u', mb_strtolower(trim((string) ($article->focus_keyword.' '.$article->title)), 'UTF-8')) ?: [],
+            static fn (string $t): bool => mb_strlen($t, 'UTF-8') >= 2
+        )));
+
+        // Xếp hạng ảnh theo độ khớp từ khóa chủ đề bài viết với alt/caption/slug của ảnh
+        $scored = [];
+        foreach ($library as $idx => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $localPath = ltrim((string) ($item['local_path'] ?? ''), '/');
+            $sourceUrl = trim((string) ($item['source_url'] ?? ''));
+            if ($localPath === '' && $sourceUrl === '') {
+                continue;
+            }
+            if ($localPath !== '' && ! Storage::disk('public')->exists($localPath)) {
+                continue;
+            }
+
+            $searchable = mb_strtolower(trim(implode(' ', [
+                (string) ($item['alt'] ?? ''),
+                (string) ($item['caption'] ?? ''),
+                $localPath,
+            ])), 'UTF-8');
+
+            $score = 0;
+            foreach ($topicTokens as $tok) {
+                if (str_contains($searchable, $tok)) {
+                    $score++;
+                }
+            }
+
+            $scored[] = ['idx' => $idx, 'score' => $score, 'item' => $item];
+        }
+
+        if (empty($scored)) {
+            return 0;
+        }
+
+        usort($scored, static function (array $a, array $b): int {
+            if ($a['score'] !== $b['score']) {
+                return $b['score'] <=> $a['score'];
+            }
+
+            return $a['idx'] <=> $b['idx'];
+        });
+
+        $created = 0;
+        foreach (array_slice($scored, 0, $missing) as $entry) {
+            $item = $entry['item'];
+            $localPath = ltrim((string) ($item['local_path'] ?? ''), '/');
+            $publicUrl = $localPath !== '' ? '/storage/'.$localPath : trim((string) ($item['public_url'] ?? $item['source_url'] ?? ''));
+            $sourceUrl = trim((string) ($item['source_url'] ?? $publicUrl));
+
+            $asset = MediaAsset::firstOrCreate(
+                [
+                    'tenant_id' => $article->tenant_id,
+                    'article_id' => $article->id,
+                    'source_url' => $sourceUrl,
+                ],
+                [
+                    'workspace_id' => $article->workspace_id,
+                    'campaign_id' => $article->campaign_id,
+                    'source_type' => 'brand_library',
+                    'local_path' => $localPath !== '' ? $localPath : null,
+                    'alt_text' => trim((string) ($item['alt'] ?? '')) ?: ($article->focus_keyword ?: $article->title),
+                    'caption' => trim((string) ($item['caption'] ?? '')) ?: null,
+                    'credit' => $sourceUrl,
+                    'status' => $localPath !== '' ? 'downloaded' : 'pending',
+                    'metadata' => [
+                        'role' => 'inline',
+                        'keyword' => $article->focus_keyword,
+                        'provider' => 'brand_library',
+                        'public_url' => $publicUrl,
+                        'mime_type' => $item['mime_type'] ?? 'image/webp',
+                        'size_bytes' => $item['size_bytes'] ?? ($localPath !== '' ? Storage::disk('public')->size($localPath) : null),
+                        'width' => $item['width'] ?? null,
+                        'height' => $item['height'] ?? null,
+                        'optimized' => true,
+                    ],
+                ]
+            );
+
+            if ($asset->wasRecentlyCreated) {
+                if ($localPath === '') {
+                    DownloadImageJob::dispatch($asset->id)->onQueue('imports');
+                }
+                if ($attachToContent) {
+                    $this->attachImageToArticleHtml(
+                        $article,
+                        $publicUrl,
+                        (string) $asset->alt_text,
+                        (string) ($asset->caption ?? '')
+                    );
+                }
+                $created++;
             }
         }
 
@@ -441,6 +570,7 @@ class GeminiImageGenerationService
             (bool) preg_match('/bất\s+động\s+sản|căn\s+hộ|chung\s+cư|nhà\s+đất/u', $text) => 'modern apartment architecture',
             (bool) preg_match('/luật|pháp\s+lý|doanh\s+nghiệp/u', $text) => 'law office consultation',
             (bool) preg_match('/tài\s+chính|ngân\s+hàng|đầu\s+tư|chứng\s+khoán/u', $text) => 'financial planning office',
+            (bool) preg_match('/bảo\s+vệ|an\s+ninh|vệ\s+sĩ|tuần\s+tra|camera\s+giám\s+sát/u', $text) => 'security guard officer building',
             (bool) preg_match('/công\s+nghệ|phần\s+mềm|cloud|seo|marketing/u', $text) => 'software engineering office',
             default => '',
         };

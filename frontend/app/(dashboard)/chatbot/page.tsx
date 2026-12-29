@@ -1845,10 +1845,10 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
                       </div>
                       <div className="pt-1">
                         <p className="font-semibold text-[#172B4D] text-sm truncate">
-                          {activeWebsite?.name || 'Nha Khoa Thẩm Mỹ Smile Luxury'}
+                          {activeWebsite?.name || 'Chưa chọn website'}
                         </p>
                         <p className="text-[11px] text-[#2583E9] truncate">
-                          {activeWebsite?.url || 'https://nhakhoasmile.vn'}
+                          {activeWebsite?.url || '—'}
                         </p>
                       </div>
                     </div>
@@ -1932,7 +1932,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
           messages={currentMessages}
           isLoading={isAiLoading}
           userName={user?.name || 'Bạn'}
-          websiteName={activeWebsite?.name || 'Nha Khoa Thẩm Mỹ Smile Luxury'}
+          websiteName={activeWebsite?.name || 'Website đang chọn'}
           conversationId={activeConversation?.uuid || activeConversationId}
           onSelectPrompt={(prompt) => handleSendMessage(prompt, [])}
           onApproveAction={handleApproveAction}
@@ -1944,7 +1944,7 @@ Bạn có thể chọn thực hiện ngay một trong các tác vụ nhanh dư�
           <ChatInputBox
             onSendMessage={handleSendMessage}
             isLoading={isAiLoading}
-            placeholder='Nhắn tự nhiên với Aura (VD: "Viết bài nha khoa quận 1", "Traffic tuần này sao rồi?")...'
+            placeholder='Nhắn tự nhiên với Aura (VD: "Viết bài dịch vụ bảo vệ nhà máy", "Traffic tuần này sao rồi?")...'
           />
         </div>
       </div>

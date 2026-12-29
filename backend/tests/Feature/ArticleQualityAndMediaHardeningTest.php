@@ -1133,4 +1133,62 @@ class ArticleQualityAndMediaHardeningTest extends TestCase
         $this->assertStringContainsString('Mở bài trả lời thẳng', $writingBlock);
         $this->assertStringContainsString('KHÔNG MỞ MỤC BẰNG CÂU ĐỆM', $writingBlock);
     }
+
+    public function test_image_generator_prioritizes_real_brand_media_library_photos_over_stock(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('media/brand/anninhanthienlong/bao-ve-khu-cong-nghiep-pccc.webp', 'RIFFxxxxWEBPVP8 ');
+        Storage::disk('public')->put('media/brand/anninhanthienlong/huan-luyen-nghiep-vu-bao-ve.webp', 'RIFFxxxxWEBPVP8 ');
+
+        $bp = $this->brand->business_profile ?? [];
+        $bp['brand_media_library'] = [
+            [
+                'local_path' => 'media/brand/anninhanthienlong/bao-ve-khu-cong-nghiep-pccc.webp',
+                'public_url' => '/storage/media/brand/anninhanthienlong/bao-ve-khu-cong-nghiep-pccc.webp',
+                'source_url' => 'https://www.anninhanthienlong.com/_next/static/media/2.5636a84b.jpg',
+                'alt' => 'Nhân viên bảo vệ diễn tập PCCC tại khu công nghiệp',
+                'caption' => 'Bảo vệ khu công nghiệp — An Ninh An Thiên Long',
+                'mime_type' => 'image/webp',
+            ],
+            [
+                'local_path' => 'media/brand/anninhanthienlong/huan-luyen-nghiep-vu-bao-ve.webp',
+                'public_url' => '/storage/media/brand/anninhanthienlong/huan-luyen-nghiep-vu-bao-ve.webp',
+                'source_url' => 'https://www.anninhanthienlong.com/_next/static/media/1.d3cf3f0b.jpg',
+                'alt' => 'Huấn luyện nghiệp vụ bảo vệ chuyên nghiệp',
+                'caption' => 'Huấn luyện nghiệp vụ — An Ninh An Thiên Long',
+                'mime_type' => 'image/webp',
+            ],
+        ];
+        $this->brand->update(['business_profile' => $bp]);
+
+        $kw = $this->makeKeyword('dịch vụ bảo vệ khu công nghiệp chuyên nghiệp');
+        $article = Article::create([
+            'tenant_id' => $this->tenant->id,
+            'workspace_id' => $this->workspace->id,
+            'website_id' => $this->website->id,
+            'brand_knowledge_id' => $this->brand->id,
+            'keyword_id' => $kw->id,
+            'user_id' => $this->user->id,
+            'title' => 'Dịch vụ bảo vệ khu công nghiệp chuyên nghiệp',
+            'slug' => 'dich-vu-bao-ve-khu-cong-nghiep',
+            'focus_keyword' => 'dịch vụ bảo vệ khu công nghiệp',
+            'status' => ArticleStatus::DRAFT,
+            'media_plan' => ['inline_image_count' => 2],
+            'content' => '<h2>Tiêu chuẩn bảo vệ khu công nghiệp</h2><p>Nội dung 1.</p><h2>Quy trình đào tạo nghiệp vụ</h2><p>Nội dung 2.</p>',
+        ]);
+
+        // Không được gọi stock API khi brand_media_library đã đủ ảnh thật
+        Http::fake(fn () => Http::response([], 500));
+
+        $created = app(\App\Services\Media\GeminiImageGenerationService::class)->ensureInlineImages($article, attachToContent: true);
+
+        $this->assertSame(2, $created);
+        $assets = MediaAsset::where('article_id', $article->id)->get();
+        $this->assertCount(2, $assets);
+        $this->assertTrue($assets->every(fn ($a) => $a->status->value === 'downloaded' && data_get($a->metadata, 'provider') === 'brand_library'));
+
+        $article->refresh();
+        $this->assertStringContainsString('/storage/media/brand/anninhanthienlong/bao-ve-khu-cong-nghiep-pccc.webp', (string) $article->content);
+        $this->assertStringContainsString('/storage/media/brand/anninhanthienlong/huan-luyen-nghiep-vu-bao-ve.webp', (string) $article->content);
+    }
 }
