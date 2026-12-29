@@ -160,7 +160,7 @@ export function ChatSidebar({
             <DropdownMenuTrigger className="flex items-center gap-2 rounded-[9px] border border-[#E8EDF3] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium text-[#172B4D] hover:bg-[#F1F5F9] transition-colors w-full justify-between cursor-pointer">
               <div className="flex items-center gap-2 truncate">
                 <Building2 className="h-3.5 w-3.5 text-[#2583E9] shrink-0" />
-                <span className="truncate">{activeWorkspace.name}</span>
+                <span className="truncate" suppressHydrationWarning>{activeWorkspace.name}</span>
               </div>
               <ChevronDown className="h-3 w-3 text-[#98A2B3] shrink-0" />
             </DropdownMenuTrigger>

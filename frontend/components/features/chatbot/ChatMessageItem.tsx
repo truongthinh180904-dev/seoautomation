@@ -822,8 +822,8 @@ export function ChatMessageItem({
             </div>
           )}
 
-          {/* Rich Metadata Card: Article Preview */}
-          {message.metadata?.articleTitle && (
+          {/* Rich Metadata Card: Article Preview (chỉ hiện khi bài đã ở chế độ preview, KHÔNG hiện khi đang queued) */}
+          {message.metadata?.articleTitle && message.metadata?.actionType !== 'article_queued' && (
             <div className="mt-3 rounded-[14px] border border-[#E8EDF3] bg-[#F8FAFC] p-4 text-[#172B4D]">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div className="space-y-1.5 flex-1">
