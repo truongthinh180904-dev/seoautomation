@@ -62,7 +62,7 @@ class WorkspaceKnowledgeMemoryService
             ->whereNotNull('title')
             ->orderByDesc('id')
             ->limit(120)
-            ->get(['id', 'title', 'slug', 'wp_slug', 'wp_url', 'focus_keyword', 'excerpt']);
+            ->get(['id', 'title', 'slug', 'wp_slug', 'wordpress_post_url', 'canonical_url', 'focus_keyword', 'excerpt']);
 
         if ($candidates->isEmpty()) {
             return [];
@@ -73,7 +73,7 @@ class WorkspaceKnowledgeMemoryService
 
         $scored = [];
         foreach ($candidates as $cand) {
-            $candUrl = trim((string) ($cand->wp_url ?? ''));
+            $candUrl = trim((string) ($cand->wordpress_post_url ?: $cand->canonical_url ?: ''));
             if ($candUrl === '' && $baseUrl !== '' && filled($cand->wp_slug ?: $cand->slug)) {
                 $candUrl = $baseUrl.'/'.ltrim((string) ($cand->wp_slug ?: $cand->slug), '/');
             }
