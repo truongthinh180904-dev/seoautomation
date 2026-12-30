@@ -133,6 +133,29 @@ class ArticleFactVerificationService
         $sources = [];
         $serpUrls = [];
 
+        $website = $article->relationLoaded('website')
+            ? $article->website
+            : ($article->website_id ? Website::find($article->website_id) : null);
+        $ownUrl = (string) ($website?->domain ?: $website?->url ?: '');
+        $websiteNiche = (string) ($website?->niche ?? '');
+        $primaryIndustry = (string) data_get($brand?->business_profile, 'primary_industry', '');
+        $productCatalog = is_array($brand?->product_catalog) ? $brand->product_catalog : [];
+
+        // Thu thập danh sách domain đối thủ để CÁCH LY khỏi article_facts (chỉ dùng đối thủ ở bước Strategy/Outline)
+        $benchmarkCompetitors = array_merge(
+            (array) data_get($brand?->business_profile, 'benchmark_competitor_urls', []),
+            (array) data_get($article->outline, 'content_brief.competitor_urls', []),
+            (array) data_get($article->pipeline_status, 'content_brief.competitor_urls', [])
+        );
+        $benchmarkDomains = [];
+        foreach ($benchmarkCompetitors as $compUrl) {
+            $d = $this->authorityPolicy->extractDomain((string) $compUrl);
+            if ($d !== '') {
+                $benchmarkDomains[] = $d;
+            }
+        }
+        $benchmarkDomains = array_values(array_unique($benchmarkDomains));
+
         if ($explicitSources !== null) {
             foreach ($explicitSources as $src) {
                 if (! empty($src['url'])) {
@@ -144,7 +167,26 @@ class ArticleFactVerificationService
                 }
             }
         } else {
-            // 1. Lấy Top 10 SERP của keyword
+            // Lớp 2A (Ưu tiên cao nhất): Nguồn uy tín theo ngành do doanh nghiệp cấu hình (trusted_industry_sources)
+            $trustedIndustrySources = (array) data_get($brand?->eeat_credentials, 'trusted_industry_sources', []);
+            foreach ($trustedIndustrySources as $trustedRaw) {
+                $trustedUrl = trim((string) $trustedRaw);
+                if ($trustedUrl === '') {
+                    continue;
+                }
+                if (! str_starts_with($trustedUrl, 'http')) {
+                    $trustedUrl = 'https://'.ltrim($trustedUrl, '/');
+                }
+                if (filter_var($trustedUrl, FILTER_VALIDATE_URL)) {
+                    $sources[] = [
+                        'url' => $trustedUrl,
+                        'title' => $this->authorityPolicy->extractDomain($trustedUrl),
+                        'origin' => ArticleFact::ORIGIN_GEMINI_SEARCH,
+                    ];
+                }
+            }
+
+            // Lớp 2B: Lấy Top 10 SERP nhưng CHỈ giữ nguồn chính thống (Tier 1/2), CÁCH LY đối thủ thương mại khỏi article_facts
             if ($article->keyword_id) {
                 $serpRows = SerpResult::query()
                     ->where('keyword_id', $article->keyword_id)
@@ -153,23 +195,34 @@ class ArticleFactVerificationService
                     ->get();
 
                 foreach ($serpRows as $row) {
-                    if ($row->url) {
-                        $serpUrls[] = $row->url;
-                        $sources[] = [
-                            'url' => $row->url,
-                            'title' => (string) ($row->title ?? ''),
-                            'origin' => ArticleFact::ORIGIN_SERP,
-                        ];
+                    if (! $row->url) {
+                        continue;
                     }
+                    $serpUrls[] = $row->url;
+                    $rowDomain = $this->authorityPolicy->extractDomain((string) $row->url);
+                    $isCompetitor = in_array($rowDomain, $benchmarkDomains, true)
+                        || $this->authorityPolicy->isIndustryCompetitor(
+                            (string) $row->url,
+                            (string) ($row->title ?? ''),
+                            $ownUrl,
+                            $websiteNiche,
+                            $primaryIndustry,
+                            $productCatalog
+                        );
+                    // Chỉ nạp vào article_facts nếu là nguồn uy tín Tier 1/2 và KHÔNG phải đối thủ cùng ngành
+                    if ($isCompetitor || $this->authorityPolicy->authorityTier((string) $row->url) >= 3) {
+                        continue;
+                    }
+                    $sources[] = [
+                        'url' => $row->url,
+                        'title' => (string) ($row->title ?? ''),
+                        'origin' => ArticleFact::ORIGIN_SERP,
+                    ];
                 }
             }
 
-            // 2. Gemini tìm thêm tối đa 10 nguồn độc lập
+            // Lớp 2C: Gemini tìm thêm tối đa 10 nguồn độc lập uy tín (loại đối thủ cùng ngành)
             if ($useGeminiDiscovery && ! $this->costGuard->isOverBudget($article)) {
-                $website = $article->relationLoaded('website')
-                    ? $article->website
-                    : ($article->website_id ? Website::find($article->website_id) : null);
-
                 $keywordText = (string) ($article->focus_keyword ?: $article->keyword?->keyword ?: $article->title);
                 $geminiSources = $this->geminiDiscovery->discoverIndependentSources(
                     article: $article,
@@ -180,9 +233,18 @@ class ArticleFactVerificationService
                 );
 
                 foreach ($geminiSources as $gSrc) {
+                    $gUrl = (string) ($gSrc['url'] ?? '');
+                    $gTitle = (string) ($gSrc['title'] ?? '');
+                    $gDomain = $this->authorityPolicy->extractDomain($gUrl);
+                    if (
+                        in_array($gDomain, $benchmarkDomains, true)
+                        || $this->authorityPolicy->isIndustryCompetitor($gUrl, $gTitle, $ownUrl, $websiteNiche, $primaryIndustry, $productCatalog)
+                    ) {
+                        continue;
+                    }
                     $sources[] = [
-                        'url' => $gSrc['url'],
-                        'title' => $gSrc['title'],
+                        'url' => $gUrl,
+                        'title' => $gTitle,
                         'origin' => ArticleFact::ORIGIN_GEMINI_SEARCH,
                     ];
                 }
@@ -1116,17 +1178,17 @@ class ArticleFactVerificationService
                 continue;
             }
 
-            // Lọc đúng chủ đề bài viết (tránh nạp tin đấu giá, thời trang, diễn đàn ngoại giao... từ trang danh mục .gov/.org)
+            // Lọc đúng chủ đề bài viết chặt hơn (tránh nạp tin lạc đề như ra mắt xe iCAUR từ trang tổng hợp)
             if (! empty($topicTokens)) {
                 $lowerClean = mb_strtolower($clean, 'UTF-8');
-                $matched = false;
+                $matchedTokens = 0;
                 foreach ($topicTokens as $tok) {
                     if (str_contains($lowerClean, $tok)) {
-                        $matched = true;
-                        break;
+                        $matchedTokens++;
                     }
                 }
-                if (! $matched) {
+                $requiredMatches = count($topicTokens) >= 3 ? 2 : 1;
+                if ($matchedTokens < $requiredMatches) {
                     continue;
                 }
             }

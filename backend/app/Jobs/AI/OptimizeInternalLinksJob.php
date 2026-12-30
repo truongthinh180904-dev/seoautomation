@@ -74,18 +74,37 @@ class OptimizeInternalLinksJob implements ShouldBeUnique, ShouldQueue
                     'Bỏ qua tối ưu Internal Link bằng AI do chi phí bài viết đã đạt trần cho phép.',
                     'internal_links_skipped_budget'
                 );
-            } elseif ($article->wordpressSite) {
-                $relatedPostsRaw = $linkingService->fetchRelatedPosts($article->wordpressSite, $article->keyword->keyword ?? '');
+            } else {
+                $relatedPosts = [];
 
-                if (! empty($relatedPostsRaw)) {
-                    $relatedPosts = array_map(function ($post) {
-                        return [
-                            'id' => $post['id'] ?? '',
-                            'title' => is_array($post['title']) ? ($post['title']['rendered'] ?? '') : ($post['title'] ?? ''),
-                            'url' => $post['link'] ?? '',
-                        ];
-                    }, $relatedPostsRaw);
+                if ($article->wordpressSite) {
+                    $relatedPostsRaw = $linkingService->fetchRelatedPosts($article->wordpressSite, $article->keyword->keyword ?? '');
+                    if (! empty($relatedPostsRaw)) {
+                        $relatedPosts = array_map(function ($post) {
+                            return [
+                                'id' => $post['id'] ?? '',
+                                'title' => is_array($post['title']) ? ($post['title']['rendered'] ?? '') : ($post['title'] ?? ''),
+                                'url' => $post['link'] ?? '',
+                            ];
+                        }, $relatedPostsRaw);
+                    }
+                }
 
+                // Fallback Light RAG Memory (Giai đoạn 4): lấy bài liên quan từ chính kho bài viết Workspace khi chưa gắn WP hoặc WP trống
+                if (empty($relatedPosts)) {
+                    $memoryLinks = app(\App\Services\Memory\WorkspaceKnowledgeMemoryService::class)
+                        ->findRelatedArticlesForInternalLinks($article, 4);
+
+                    if (! empty($memoryLinks)) {
+                        $relatedPosts = array_map(static fn (array $item): array => [
+                            'id' => $item['article_id'],
+                            'title' => $item['title'],
+                            'url' => $item['url'],
+                        ], $memoryLinks);
+                    }
+                }
+
+                if (! empty($relatedPosts)) {
                     $context = [
                         'article_content' => $article->content,
                         'related_posts' => $relatedPosts,

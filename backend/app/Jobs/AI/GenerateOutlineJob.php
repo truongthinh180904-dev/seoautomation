@@ -206,6 +206,9 @@ class GenerateOutlineJob implements ShouldBeUnique, ShouldQueue
                 ?: ($keyword->search_intent ?: 'informational')
             );
 
+            $memoryBlock = app(\App\Services\Memory\WorkspaceKnowledgeMemoryService::class)
+                ->buildMemoryPromptBlock($article, $brandModel);
+
             $context = [
                 'keyword' => $keyword->keyword,
                 'search_intent' => $resolvedIntent,
@@ -214,6 +217,7 @@ class GenerateOutlineJob implements ShouldBeUnique, ShouldQueue
                 'brand_context' => $brandContext,
                 'strategy_block' => $strategyBlock,
                 'verified_facts_block' => $verifiedFactsBlock,
+                'memory_block' => $memoryBlock,
                 'strategy_analysis' => $strategyAnalysis,
                 'keyword_id' => $this->keywordId,
                 'tenant_id' => $article->tenant_id,

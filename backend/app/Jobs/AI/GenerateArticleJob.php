@@ -217,6 +217,16 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
                 || ! empty(trim((string) ($brandModel->eeat_credentials['content_reviewer'] ?? '')))
             );
 
+            $resolvedContentType = (string) ($brief['content_type']
+                ?? data_get($strategyAnalysis, 'step_4_content_strategy.content_type')
+                ?? '');
+            $playbookRegistry = app(\App\Services\Brand\EditorialStylePlaybookRegistry::class);
+            $editorialPlaybookBlock = $playbookRegistry->buildPromptBlock(
+                $playbookRegistry->resolveForBrand($brandModel, $resolvedContentType !== '' ? $resolvedContentType : null)
+            );
+            $memoryService = app(\App\Services\Memory\WorkspaceKnowledgeMemoryService::class);
+            $memoryBlock = $memoryService->buildMemoryPromptBlock($article, $brandModel);
+
             $context = [
                 'keyword' => $keyword->keyword,
                 'outline' => $article->outline,
@@ -228,8 +238,11 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
                 'strategy_block' => $strategyBlock,
                 'fact_sheet_block' => $factSheetBlock,
                 'style_blueprint_block' => $styleBlueprintBlock,
+                'editorial_playbook_block' => $editorialPlaybookBlock,
+                'memory_block' => $memoryBlock,
                 'has_verified_author' => $hasVerifiedAuthor,
                 'quality_tier' => $brief['quality_tier'] ?? null,
+                'content_type' => $resolvedContentType !== '' ? $resolvedContentType : null,
                 'article_id' => $this->articleId,
                 'keyword_id' => $this->keywordId,
                 'tenant_id' => $article->tenant_id,
@@ -248,9 +261,24 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
 
             $data = $result->data;
             $content = $formatter->normalize($data['content'], $data['title']);
+
+            // Giai đoạn 2 — Editorial Polish Pass (chỉ chạy cho bài Pillar/Premium/Commercial, khóa cứng số liệu & schema)
+            if (! app()->environment('testing')) {
+                $polishService = app(\App\Services\Quality\EditorialPolishService::class);
+                if ($polishService->shouldPolish($article, $brief['quality_tier'] ?? null, $resolvedContentType !== '' ? $resolvedContentType : null)) {
+                    $polished = $polishService->polish($article, $content, $brandModel, $resolvedContentType !== '' ? $resolvedContentType : null);
+                    if ($polished['applied']) {
+                        $content = $polished['html'];
+                    }
+                }
+            }
+
             $rawInternalLinks = $keyword->meta['internal_links'] ?? null;
             if (empty($rawInternalLinks)) {
                 $opps = (array) data_get($strategyAnalysis, 'step_4_content_strategy.internal_link_opportunities', []);
+                if (empty($opps)) {
+                    $opps = $memoryService->findRelatedArticlesForInternalLinks($article, 3);
+                }
                 if (! empty($opps)) {
                     $pairs = [];
                     foreach ($opps as $opp) {

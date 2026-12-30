@@ -26,6 +26,7 @@ class OutlineAgent extends BaseAgent
         $brandContext = (string) ($context['brand_context'] ?? '');
         $strategyBlock = (string) ($context['strategy_block'] ?? '');
         $verifiedFactsBlock = (string) ($context['verified_facts_block'] ?? '');
+        $memoryBlock = (string) ($context['memory_block'] ?? '');
         $strategyAnalysis = is_array($context['strategy_analysis'] ?? null) ? $context['strategy_analysis'] : [];
 
         if (! $keyword || ! $tenantId) {
@@ -61,6 +62,9 @@ class OutlineAgent extends BaseAgent
         }
         if ($verifiedFactsBlock !== '') {
             $userPrompt .= "\n\n".$verifiedFactsBlock;
+        }
+        if ($memoryBlock !== '') {
+            $userPrompt .= "\n\n".$memoryBlock;
         }
 
         $preferredModel = config('ai.task_routing.enabled', true)

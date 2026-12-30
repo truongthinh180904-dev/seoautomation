@@ -78,9 +78,14 @@ class AnthropicProvider implements AIProviderInterface
         $lastResponse = null;
         $usedModel = $candidateModels[0] ?? 'claude-sonnet-4-6';
         $isOfficialEndpoint = str_contains(strtolower($baseUrl), 'api.anthropic.com');
-        $usePromptCaching = $isOfficialEndpoint
-            && (bool) config('ai.providers.anthropic.prompt_caching', true)
-            && mb_strlen($request->systemPrompt) >= 1500;
+        $usePromptCaching = (bool) config('ai.providers.anthropic.prompt_caching', true)
+            && mb_strlen($request->systemPrompt) >= 1500
+            && ($isOfficialEndpoint || (bool) config('ai.providers.anthropic.gateway_prompt_caching', false));
+
+        $thinkingBudget = $request->thinkingBudgetTokens !== null && $request->thinkingBudgetTokens >= 1024
+            && ($isOfficialEndpoint || (bool) config('ai.providers.anthropic.gateway_extended_thinking', false))
+            ? min(8192, $request->thinkingBudgetTokens)
+            : null;
 
         $systemPayload = $usePromptCaching
             ? [[
@@ -93,20 +98,39 @@ class AnthropicProvider implements AIProviderInterface
         try {
             foreach ($candidateModels as $index => $candidateModel) {
                 $usedModel = $candidateModel;
+                $effectiveMaxTokens = $thinkingBudget !== null
+                    ? max($maxTokens, $thinkingBudget + 2048)
+                    : $maxTokens;
+
                 $payload = [
                     'model' => $candidateModel,
                     'system' => $systemPayload,
                     'messages' => [
                         ['role' => 'user', 'content' => $request->userPrompt],
                     ],
-                    'max_tokens' => $maxTokens,
+                    'max_tokens' => min(16000, $effectiveMaxTokens),
                 ];
 
-                if ($request->temperature !== null) {
+                if ($thinkingBudget !== null) {
+                    $payload['thinking'] = [
+                        'type' => 'enabled',
+                        'budget_tokens' => $thinkingBudget,
+                    ];
+                } elseif ($request->temperature !== null) {
                     $payload['temperature'] = max(0.0, min(1.0, (float) $request->temperature));
                 }
 
                 $response = $this->sendRequest($endpoint, $apiKey, $payload);
+
+                // Fallback an toàn nếu model/gateway không hỗ trợ thinking -> gọi lại không có thinking
+                if ($thinkingBudget !== null && $response->status() === 400 && str_contains(strtolower($response->body()), 'thinking')) {
+                    unset($payload['thinking']);
+                    if ($request->temperature !== null) {
+                        $payload['temperature'] = max(0.0, min(1.0, (float) $request->temperature));
+                    }
+                    $response = $this->sendRequest($endpoint, $apiKey, $payload);
+                }
+
                 $lastResponse = $response;
 
                 if ($response->successful()) {

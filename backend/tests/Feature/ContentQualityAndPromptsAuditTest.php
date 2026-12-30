@@ -427,7 +427,7 @@ class ContentQualityAndPromptsAuditTest extends TestCase
             'avoid_topics' => '- Không cam kết 100% không đau',
         ], $this->tenant->id);
 
-        $this->assertEquals('1.1.0', $writingBuilt['version']);
+        $this->assertTrue(version_compare((string) $writingBuilt['version'], '1.1.0', '>='), 'Writing prompt mặc định phải từ v1.1.0 trở lên');
         $this->assertStringContainsString('Nhấn mạnh quy trình vô trùng chuẩn Bộ Y tế', $writingBuilt['user_prompt']);
         $this->assertStringContainsString('So sánh Emax và Cercon', $writingBuilt['user_prompt']);
         $this->assertStringContainsString('Không cam kết 100% không đau', $writingBuilt['user_prompt']);

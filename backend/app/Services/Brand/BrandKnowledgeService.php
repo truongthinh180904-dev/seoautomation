@@ -712,11 +712,19 @@ class BrandKnowledgeService
             ? trim((string) $data['business_model'])
             : (! empty($mergedBp['business_model']) ? trim((string) $mergedBp['business_model']) : 'B2C');
 
+        if (isset($mergedBp['benchmark_competitor_urls'])) {
+            if (is_string($mergedBp['benchmark_competitor_urls'])) {
+                $mergedBp['benchmark_competitor_urls'] = array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $mergedBp['benchmark_competitor_urls']) ?: [])));
+            } elseif (is_array($mergedBp['benchmark_competitor_urls'])) {
+                $mergedBp['benchmark_competitor_urls'] = array_values(array_filter(array_map(fn ($v) => is_string($v) ? trim($v) : '', $mergedBp['benchmark_competitor_urls'])));
+            }
+        }
+
         // Chuẩn hóa E-E-A-T Credentials (3.3)
         $existingEeat = $existing ? $existing->eeat_credentials : [];
         $incomingEeat = isset($data['eeat_credentials']) && is_array($data['eeat_credentials']) ? $data['eeat_credentials'] : [];
         $mergedEeat = array_merge($existingEeat, $incomingEeat);
-        foreach (['expert_team', 'verified_qualifications', 'verified_achievements', 'partners_certifications', 'reference_sources'] as $eeatArrField) {
+        foreach (['expert_team', 'verified_qualifications', 'verified_achievements', 'partners_certifications', 'reference_sources', 'trusted_industry_sources'] as $eeatArrField) {
             if (isset($mergedEeat[$eeatArrField])) {
                 if (is_string($mergedEeat[$eeatArrField])) {
                     $mergedEeat[$eeatArrField] = array_values(array_filter(array_map('trim', explode("\n", $mergedEeat[$eeatArrField]))));
@@ -748,6 +756,40 @@ class BrandKnowledgeService
             $mergedEeat['verified_claims'] = $cleanClaims;
         } else {
             $mergedEeat['verified_claims'] = [];
+        }
+
+        if (isset($mergedEeat['real_case_studies']) && is_array($mergedEeat['real_case_studies'])) {
+            $cleanCases = [];
+            foreach ($mergedEeat['real_case_studies'] as $caseItem) {
+                if (is_string($caseItem) && trim($caseItem) !== '') {
+                    $cleanCases[] = [
+                        'title' => '',
+                        'scenario' => trim($caseItem),
+                        'outcome' => '',
+                        'service_type' => '',
+                        'verified_by' => '',
+                    ];
+
+                    continue;
+                }
+                if (! is_array($caseItem)) {
+                    continue;
+                }
+                $scenario = trim((string) ($caseItem['scenario'] ?? $caseItem['description'] ?? ''));
+                if ($scenario === '') {
+                    continue;
+                }
+                $cleanCases[] = [
+                    'title' => trim((string) ($caseItem['title'] ?? '')),
+                    'scenario' => $scenario,
+                    'outcome' => trim((string) ($caseItem['outcome'] ?? $caseItem['result'] ?? '')),
+                    'service_type' => trim((string) ($caseItem['service_type'] ?? '')),
+                    'verified_by' => trim((string) ($caseItem['verified_by'] ?? '')),
+                ];
+            }
+            $mergedEeat['real_case_studies'] = $cleanCases;
+        } else {
+            $mergedEeat['real_case_studies'] = [];
         }
 
         // Chuẩn hóa Brand Orientation (3.4)

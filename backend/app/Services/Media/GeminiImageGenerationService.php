@@ -95,12 +95,29 @@ class GeminiImageGenerationService
             return 0;
         }
 
+        $topicText = mb_strtolower(trim((string) ($article->focus_keyword.' '.$article->title)), 'UTF-8');
         $topicTokens = array_values(array_unique(array_filter(
-            preg_split('/\s+/u', mb_strtolower(trim((string) ($article->focus_keyword.' '.$article->title)), 'UTF-8')) ?: [],
+            preg_split('/\s+/u', $topicText) ?: [],
             static fn (string $t): bool => mb_strlen($t, 'UTF-8') >= 2
         )));
 
-        // Xếp hạng ảnh theo độ khớp từ khóa chủ đề bài viết với alt/caption/slug của ảnh
+        // Nhận diện cụm loại dịch vụ để TRỪ ĐIỂM ảnh lệch ngữ cảnh (vd: bài chung cư không lấy ảnh khu công nghiệp khi còn ảnh tòa nhà/kiểm soát cổng)
+        $serviceClusters = [
+            'chung_cu' => '/chung\s+cư|khu\s+dân\s+cư|căn\s+hộ|tòa\s+nhà|toa-nha/u',
+            'nha_may_kcn' => '/nhà\s+máy|khu\s+công\s+nghiệp|khu-cong-nghiep|\bkcn\b|nhà\s+xưởng/u',
+            'kho_bai' => '/kho\s+bãi|kho-bai|bến\s+cảng/u',
+            'cong_truong' => '/công\s+trường|cong-truong/u',
+            'su_kien' => '/sự\s+kiện|su-kien/u',
+            'ngan_hang' => '/ngân\s+hàng|ngan-hang/u',
+        ];
+        $articleClusters = [];
+        foreach ($serviceClusters as $cKey => $cPattern) {
+            if (preg_match($cPattern, $topicText)) {
+                $articleClusters[] = $cKey;
+            }
+        }
+
+        // Xếp hạng ảnh theo độ khớp từ khóa chủ đề bài viết + độ khớp loại dịch vụ với alt/caption/slug của ảnh
         $scored = [];
         foreach ($library as $idx => $item) {
             if (! is_array($item)) {
@@ -128,11 +145,34 @@ class GeminiImageGenerationService
                 }
             }
 
+            if (! empty($articleClusters)) {
+                $imageClusters = [];
+                foreach ($serviceClusters as $cKey => $cPattern) {
+                    if (preg_match($cPattern, $searchable)) {
+                        $imageClusters[] = $cKey;
+                    }
+                }
+                if (! empty($imageClusters)) {
+                    if (! empty(array_intersect($articleClusters, $imageClusters))) {
+                        $score += 6;
+                    } else {
+                        // Ảnh gắn đích danh 1 loại dịch vụ khác (vd: khu công nghiệp cho bài chung cư) -> trừ điểm mạnh
+                        $score -= 10;
+                    }
+                }
+            }
+
             $scored[] = ['idx' => $idx, 'score' => $score, 'item' => $item];
         }
 
         if (empty($scored)) {
             return 0;
+        }
+
+        // Nếu kho ảnh có ít nhất 1 ảnh hợp ngữ cảnh (score >= 0), loại bỏ hẳn ảnh thuộc dịch vụ xung đột (score < 0)
+        $nonConflicting = array_values(array_filter($scored, static fn (array $row): bool => $row['score'] >= 0));
+        if (! empty($nonConflicting)) {
+            $scored = $nonConflicting;
         }
 
         usort($scored, static function (array $a, array $b): int {

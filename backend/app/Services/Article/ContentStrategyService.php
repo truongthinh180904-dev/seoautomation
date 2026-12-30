@@ -584,19 +584,22 @@ class ContentStrategyService
         }
 
         $lines[] = '';
-        $lines[] = '[STEP 3: TARGET AUDIENCE & TRUST ANALYSIS]';
+        $lines[] = '[STEP 3: TARGET AUDIENCE & READER DECISION CONTEXT]';
         $lines[] = '- Target Reader Persona: '.($s3['searcher_persona'] ?? '');
         $lines[] = '- Core Problem & Information Need: '.($s3['information_need'] ?? '');
         $lines[] = '- Evidence Needed by Reader: '.($s3['required_evidence'] ?? '');
-        $lines[] = '- Decision Barriers to Address: '.($s3['decision_barriers'] ?? '');
+        $lines[] = '- Decision Barriers / Biggest Fears to Address: '.($s3['decision_barriers'] ?? '');
 
         $lines[] = '';
-        $lines[] = '[STEP 4: CONTENT TYPE & EXECUTION STRATEGY]';
+        $lines[] = '[STEP 4: CONTENT TYPE, EDITORIAL ANGLE & EXECUTION STRATEGY]';
         $lines[] = '- Selected Content Type: '.($s4['content_type_label'] ?? $s4['content_type'] ?? 'informational_article');
         $lines[] = '- Target Length Tier: '.($s4['length_tier'] ?? 'standard').' ('.($s4['target_word_count_range'][0] ?? 1200).' - '.($s4['target_word_count_range'][1] ?? 1800).' words)';
         $lines[] = '- Article Goal: '.($s4['article_goal'] ?? '');
-        $lines[] = '- Differentiated Angle: '.($s4['differentiated_angle'] ?? '');
-        $lines[] = '- Recommended CTA: '.($s4['recommended_cta'] ?? '');
+        $lines[] = '- Editorial Angle (Luận điểm trung tâm tạo khác biệt với Top 5 SERP): '.($s4['differentiated_angle'] ?? '');
+        $lines[] = '- Recommended CTA (gắn ở mục kết định hướng hành động, không cần đặt tiêu đề khô "Kết luận"): '.($s4['recommended_cta'] ?? '');
+        if (! empty($s4['existing_angles_to_avoid']) && is_array($s4['existing_angles_to_avoid'])) {
+            $lines[] = '- Existing Articles on Same Website (KHÔNG viết trùng góc độ/tiêu đề các bài đã có): '.implode(' | ', $s4['existing_angles_to_avoid']);
+        }
         if (! empty($s4['special_requirements'])) {
             $lines[] = '- Special Editorial Requirements: '.$s4['special_requirements'];
         }

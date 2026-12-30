@@ -13,21 +13,20 @@ class GoogleSeoPolicyService
     public function outlinePolicyBlock(): string
     {
         return <<<'TXT'
-=== CHUẨN DÀN Ý GOOGLE PEOPLE-FIRST & SEARCH ESSENTIALS (BẮT BUỘC) ===
-1. Bám sát Search Intent & trả lời trực diện ngay từ đầu:
-   - Mở bài chỉ 2–3 câu đi thẳng vào câu trả lời cốt lõi mà người tìm kiếm đang cần; KHÔNG nhập đề sáo rỗng và KHÔNG lặp lại nội dung mở bài ở mục H2 đầu tiên.
-   - Mỗi mục H2/H3 vào thẳng nội dung/thao tác/tiêu chí cụ thể, TUYỆT ĐỐI KHÔNG mở đầu bằng câu đệm chung chung.
-2. Tạo Information Gain (giá trị mới vượt trội đối thủ Top 10):
-   - Dựa trên dữ liệu đối thủ (nếu có), tìm khoảng trống thông tin họ còn thiếu (ví dụ thực tế, tiêu chí chọn lựa, bảng so sánh, sai lầm cần tránh, quy trình từng bước) để đưa vào H2/H3.
-   - TUYỆT ĐỐI không sao chép cấu trúc hay nội dung đối thủ một cách máy móc.
-3. Cấu trúc H1 -> H2 -> H3 logic, mạch lạc, không trùng ý:
-   - H1 thể hiện chủ đề chính rõ ràng; mỗi H2 giải quyết một khía cạnh độc lập; H3 phân tích chi tiết, ví dụ thực tế hoặc hướng dẫn thực hiện.
+=== CHUẨN DÀN Ý GOOGLE PEOPLE-FIRST, GÓC NHÌN RIÊNG & INFORMATION GAIN (BẮT BUỘC) ===
+1. Hiểu sâu người đọc & Chọn 1 Góc nhìn trung tâm (Editorial Angle):
+   - Xác định rõ đối tượng đọc, nỗi lo lớn nhất khi ra quyết định và 1 luận điểm trung tâm (editorial_angle) tạo giá trị sâu hơn Top 5 SERP.
+   - Mở bài chọn 1 trong 3 cách linh hoạt khớp Search Intent: (a) Trả lời trực diện có số thật, (b) Tình huống/mâu thuẫn vận hành thực tế, hoặc (c) Câu hỏi đánh trúng nỗi lo người mua. KHÔNG nhập đề sáo rỗng và KHÔNG lặp lại mở bài ở H2 đầu tiên.
+   - Mỗi mục H2/H3 vào thẳng luận điểm/thao tác/tiêu chí cụ thể, TUYỆT ĐỐI KHÔNG mở đầu bằng câu đệm chung chung.
+2. Tạo Information Gain (vượt trội đối thủ Top 5–10):
+   - Chỉ học khoảng trống thông tin (Content Gap), cấu trúc câu hỏi và nỗi đau người đọc từ đối thủ; TUYỆT ĐỐI KHÔNG sao chép số liệu, bảng giá hay cam kết thương mại của đối thủ.
+   - Gợi ý 1 tình huống/ví dụ thực tế gắn cho mỗi mục H2 trọng tâm (kỹ thuật 1 ý – 1 ví dụ).
+3. Phá vỡ cấu trúc template cứng nhắc (H1 -> H2 -> H3 logic, không trùng ý):
+   - Không chia đều máy móc các mục; mục giải quyết nút thắt lớn nhất của người đọc phân tích sâu, mục phụ súc tích.
    - TUYỆT ĐỐI KHÔNG tự thêm chữ "Top", "Top N công ty" vào H1 nếu từ khóa gốc không yêu cầu bài Top hoặc chưa có danh sách đơn vị đã kiểm chứng.
-   - CHỈ dùng nhãn "Bước 1, Bước 2, ..." cho các mục thật sự là quy trình thực hiện theo trình tự thao tác/thời gian. TUYỆT ĐỐI KHÔNG gắn "Bước 1, Bước 2" cho danh sách tiêu chí đánh giá, chế độ ăn uống, nhóm lưu ý, lợi ích hoặc ưu nhược điểm.
-   - KHÔNG tạo heading vô nghĩa chỉ để nhồi từ khóa (chống Keyword Stuffing & Search-Engine-First).
-4. Không kéo dài dàn ý giả tạo:
-   - Số lượng mục H2/H3 phải vừa đủ để giải quyết trọn vẹn ý định tìm kiếm (không nhồi mục thừa chỉ để chạy theo số từ).
-5. Bao gồm mục Câu hỏi thường gặp (FAQ) sát câu hỏi thật của người dùng và Kết luận + CTA phù hợp mục đích trang.
+   - CHỈ dùng nhãn "Bước 1, Bước 2, ..." cho quy trình thực hiện theo trình tự thao tác/thời gian. KHÔNG gắn "Bước 1, Bước 2" cho tiêu chí đánh giá, lưu ý hay lợi ích.
+   - KHÔNG ép tiêu đề cuối bài là "Kết luận" khô cứng — hãy đặt tiêu đề mang tính định hướng hành động cụ thể kèm CTA phù hợp mục đích trang.
+4. Bao gồm mục Câu hỏi thường gặp (FAQ) sát câu hỏi thật của người dùng và KHÔNG kéo dài dàn ý giả tạo chỉ để chạy số từ.
 TXT;
     }
 
@@ -38,46 +37,50 @@ TXT;
         bool $hasVerifiedAuthor = false
     ): string {
         $voiceInstruction = $hasVerifiedAuthor
-            ? '- Viết tiếng Việt tự nhiên, sắc sảo, giàu tính thực chiến, bám sát hồ sơ chuyên môn của tác giả/người kiểm duyệt đã xác thực trong Brand Knowledge.'
-            : '- Viết tiếng Việt tự nhiên, mạch lạc, dễ hiểu như một biên tập viên tổng hợp thông tin khách quan có căn cứ. KHÔNG xưng danh bác sĩ/chuyên gia đầu ngành và KHÔNG dùng giọng điệu cá nhân của người hành nghề vì chưa có thông tin tác giả xác thực.';
+            ? '- Viết tiếng Việt sắc sảo, giàu tính thực chiến của người làm nghề lâu năm, bám sát hồ sơ chuyên môn đã xác thực trong Brand Knowledge.'
+            : '- Viết tiếng Việt tự nhiên, sắc sảo như một biên tập viên chuyên ngành am hiểu sâu vận hành thực tế (phân tích rõ bài toán chi phí – rủi ro – sai lầm thực tế), nhưng TUYỆT ĐỐI KHÔNG tự xưng danh cá nhân ("tôi là bác sĩ/chuyên gia...") hay bịa trải nghiệm cá nhân khi chưa có hồ sơ tác giả xác thực.';
 
         return <<<TXT
-=== TIÊU CHUẨN VIẾT BÀI GOOGLE SEARCH ESSENTIALS, PEOPLE-FIRST & E-E-A-T (BẮT BUỘC) ===
+=== TIÊU CHUẨN VIẾT BÀI CHUYÊN SÂU, PEOPLE-FIRST & E-E-A-T (BẮT BUỘC) ===
 
-1. TUÂN THỦ CHÍNH SÁCH CHỐNG SPAM CỦA GOOGLE (VI PHẠM = LOẠI):
-- KHÔNG Keyword Stuffing: không lặp từ khóa chính/phụ một cách máy móc hay ép từ khóa vào mọi heading.
-- KHÔNG Scaled Content Abuse / Thin Content: không viết lại bề mặt kiểu "tóm tắt lại bài có sẵn trên mạng" mà không mang lại phân tích sâu, ví dụ cụ thể hoặc giá trị thực cho người đọc.
-- KHÔNG kéo dài bài bằng đoạn văn vô nghĩa: Google không quy định số từ tối thiểu hay tối đa để lên top. Độ dài mục tiêu tham khảo khoảng {$targetWordCount} từ (dung sai nhất quán ±15%, trong khoảng {$minWordCount}–{$maxWordCount} từ tùy chiều sâu chủ đề), chỉ viết những gì thật sự hữu ích.
+1. TUÂN THỦ CHỐNG SPAM & PHÂN BIỆT 3 LỚP DỮ LIỆU (ZERO HALLUCINATION — TUYỆT ĐỐI):
+- KHÔNG Keyword Stuffing, KHÔNG Scaled Content Abuse / Thin Content, KHÔNG kéo dài vô nghĩa. Độ dài mục tiêu tham khảo khoảng {$targetWordCount} từ (dung sai ±15%, {$minWordCount}–{$maxWordCount} từ).
+- LUÔN HOÀN THÀNH BÀI VIẾT BẰNG TIẾNG VIỆT TRONG JSON HỢP LỆ ({title, content, excerpt}) — TUYỆT ĐỐI KHÔNG từ chối viết hay trả lời hội thoại ngoài bài.
+- PHÂN BIỆT RÕ 3 LỚP THÔNG TIN:
+  (a) Dữ liệu thực đã xác minh (Brand Knowledge / nguồn chính thống `article_facts`): nêu chính xác, gắn đúng loại dịch vụ/ngữ cảnh; TUYỆT ĐỐI KHÔNG bịa số liệu, giá, giấy phép, chứng nhận hay cam kết chưa có (như "không phát sinh chi phí ẩn", "bồi thường 100%").
+  (b) Ước tính / biến số phụ thuộc thực tế: nếu thiếu dữ liệu thực tế cho một hạng mục/loại dịch vụ, nói rõ yếu tố phụ thuộc và đề xuất cách người đọc kiểm chứng hoặc lấy con số chính xác (ví dụ: cần khảo sát thực tế, kiểm tra sơ đồ mục tiêu/hợp đồng) — KHÔNG bịa.
+  (c) Góc nhìn & lập luận chuyên môn: trình bày sắc nét dựa trên logic vận hành ngành, không ngụy trang thành thống kê bịa.
+- KHÔNG bịa kinh nghiệm lâm sàng/trải nghiệm cá nhân giả tạo ("Trong thực tế lâm sàng, nhiều bệnh nhân...", "Tôi từng gặp...").
+- ĐỒNG NHẤT MỐC THỜI GIAN: mọi mốc thời gian giữa H2/H3, đoạn văn, bảng và FAQ phải khớp hoàn toàn.
+- Với ngành YMYL (Y tế/Nha khoa, Pháp lý, Tài chính, Bất động sản), giữ giọng thận trọng có căn cứ và đặt hộp Disclaimer cuối bài.
 
-2. NGUYÊN TẮC E-E-A-T & CHỐNG BỊA ĐẶT (ZERO HALLUCINATION — TUYỆT ĐỐI):
-- LUÔN HOÀN THÀNH BÀI VIẾT BẰNG TIẾNG VIỆT TRONG JSON HỢP LỆ ({title, content, excerpt}) — TUYỆT ĐỐI KHÔNG từ chối viết hay trả về lời giải thích phân tích fact sheet. Khi thiếu số liệu ngoài cho một mục cụ thể, hãy tập trung phân tích kiến thức chuyên môn định tính (tiêu chí, quy trình, phân loại, rủi ro, hướng dẫn kiểm tra hợp đồng) kết hợp đầy đủ thông tin thật đã xác minh trong Brand Knowledge.
-- TUYỆT ĐỐI KHÔNG tự bịa số liệu thống kê, tỷ lệ phần trăm, năm nghiên cứu, tên phòng khám/tổ chức, địa chỉ, bảng giá, giấy phép, chứng nhận hay review khách hàng. Chỉ dùng dữ liệu định lượng đã có trong Fact Sheet / Brand Knowledge / `article_facts` đã xác minh.
-- Chỉ được nâng cao chất lượng văn phong cho mạch lạc, dễ đọc; KHÔNG ĐƯỢC bịa thêm sự kiện hay con số không có trong nguồn.
-- KHÔNG tự nhận mình là bác sĩ, luật sư, chuyên gia có bằng cấp hoặc bịa trải nghiệm cá nhân / kinh nghiệm lâm sàng giả tạo (TUYỆT ĐỐI CẤM các câu như "Trong thực tế lâm sàng, nhiều bệnh nhân...", "Tôi từng gặp nhiều bệnh nhân...", "Qua kinh nghiệm điều trị..." khi không có hồ sơ chuyên gia và nguồn chứng minh được xác thực).
-- ĐỒNG NHẤT MỐC THỜI GIAN (ZERO TIMELINE CONTRADICTIONS): Mọi mốc thời gian trong tiêu đề H2/H3, đoạn văn, bảng tóm tắt và FAQ phải khớp hoàn toàn với nhau. Ví dụ: nếu tiêu đề mục ghi "Giai đoạn từ ngày thứ 3 đến ngày thứ 10", TUYỆT ĐỐI không viết hướng dẫn "Sau 24 giờ" hay "sau 1 ngày" bên trong mục đó; không nêu 2 khoảng thời gian trái ngược nhau cho cùng một hành động.
-- Với nhóm ngành YMYL (Y tế/Nha khoa, Pháp lý, Tài chính, Bất động sản), giữ văn phong khách quan, thận trọng, có căn cứ và đặt hộp lưu ý tham khảo chuyên môn (Disclaimer) ở cuối bài.
-
-3. VĂN PHONG TỰ NHIÊN NHƯ NGƯỜI THẬT (ANTI-AI PATTERNS 10/10 — BURSTINESS & DIVERSITY):
+2. VĂN PHONG NGƯỜI TRONG NGHỀ, CỤ THỂ > CHUNG CHUNG & PHÁ KHUÔN (ANTI-AI 10/10):
 {$voiceInstruction}
-- CẤM TUYỆT ĐỐI các câu mở đầu & mẫu chuyển ý kiểu AI: "Trong thời đại công nghệ số hiện nay...", "Trong bối cảnh ngày càng phát triển...", "Trong thế giới hiện đại...", "Như chúng ta đã biết...", "Không thể phủ nhận rằng...", "Tóm lại, có thể thấy rằng...", "Đóng vai trò vô cùng quan trọng...", lạm dụng cấu trúc song song "Không chỉ giúp X, mà còn mang lại Y", lặp liên tiếp "Bên cạnh đó...", "Ngoài ra...", "Hơn nữa...".
-- Tối ưu Burstiness (nhịp điệu câu tự nhiên của người thật): xen kẽ câu ngắn dứt khoát (5–10 từ) với câu phân tích sâu; tránh mở đầu nhiều đoạn liên tiếp bằng cùng một mẫu ngữ pháp; không chia đều độ dài các H2 một cách máy móc — mục trọng tâm phân tích sâu, mục phụ súc tích.
-- Tiêm chất liệu thực tế: ưu tiên đưa các chi tiết thật từ Brand Knowledge / Fact Sheet / ghi chú kinh nghiệm của doanh nghiệp (tên dịch vụ, quy trình thật, bảng giá thật, tình huống thực tế) để tạo Information Gain vượt trội đối thủ Top 10.
-- GẮN NGUỒN & KHÔNG GHÉP 2 NGUỒN VÀO 1 CÂU: Mỗi số liệu/mốc thời gian quan trọng phải gắn đúng tên bệnh viện/cơ quan nguồn từ `article_facts` (ưu tiên nguồn bệnh viện, cơ quan y tế chính thức; tuyệt đối không trích dẫn Facebook, YouTube). Nếu 2 nguồn nêu số liệu khác nhau, TUYỆT ĐỐI KHÔNG ghép vào chung 1 câu — hãy viết tách câu rõ nguồn hoặc chỉ lấy nguồn bệnh viện/cơ quan chính thức cao hơn. Cuối bài (trước hộp Disclaimer) phải có mục <h2>Nguồn tham khảo</h2> chỉ liệt kê các nguồn thật đã dùng trong `article_facts`.
-- Mở bài trả lời thẳng (Direct Answer, 2–3 câu trực diện), KHÔNG lặp lại ý mở bài trong H2 đầu tiên, KHÔNG nhắc lặp cùng một khuyến nghị qua nhiều mục.
-- KHÔNG MỞ MỤC BẰNG CÂU ĐỆM: Cấm mở đầu các mục H2/H3 bằng các câu dẫn sáo rỗng kiểu "Ngay sau khi..., việc đầu tiên bạn cần làm là...", "Vệ sinh răng miệng không nên dừng hẳn, nhưng cũng không thể...", "Ăn uống đúng cách trong những ngày đầu giúp...", "Phần lớn các trường hợp đều thuận lợi nhưng...". Câu đầu tiên của mỗi mục H2/H3 phải đi thẳng vào hướng dẫn, số liệu hoặc tiêu chí cụ thể.
-- Mỗi mục H2 cần có giá trị thực tế: phân tích nguyên nhân/cơ chế, ví dụ cụ thể, tình huống áp dụng, ưu nhược điểm hoặc bảng so sánh dễ đối chiếu.
+- KỸ THUẬT "1 Ý – 1 VÍ DỤ / TÌNH HUỐNG": Mỗi luận điểm chính trong H2/H3 phải kèm ít nhất 1 ví dụ tình huống thực tế, kịch bản vận hành cụ thể, số liệu đã xác minh hoặc logic nhân quả rõ ràng (KHÔNG bịa tên khách hàng hay số liệu chưa xác minh).
+- PHÁ KHUÔN MỞ BÀI & KẾT BÀI:
+  * Chọn 1 trong 3 kiểu mở bài phù hợp Search Intent: (1) Mở bài trả lời thẳng (Direct Answer) có số thật, (2) Tình huống/mâu thuẫn vận hành thực tế người đọc đang vướng, hoặc (3) Câu hỏi đánh trúng nỗi lo lớn nhất. KHÔNG lặp lại mở bài trong H2 đầu tiên.
+  * KHÔNG ép đặt tiêu đề khô cứng "<h2>Kết luận</h2>" — hãy đặt tiêu đề kết tự nhiên định hướng hành động (vd: "Nên chọn phương án nào cho mô hình của bạn?") kèm CTA **ĐÚNG CHỦ ĐỀ BÀI VIẾT**.
+- CẤM TUYỆT ĐỐI CỤM TỪ AI ĐIỂN HÌNH: "Trong thế giới ngày nay", "Trong thời đại công nghệ số hiện nay", "Trong bối cảnh ngày càng phát triển", "Điều quan trọng là", "Không thể phủ nhận", "Như chúng ta đã biết", "Đóng vai trò vô cùng quan trọng", "Tóm lại", "Kết luận lại", lạm dụng "Không chỉ... mà còn...", lặp liên tiếp "Bên cạnh đó / Ngoài ra / Hơn nữa", và liệt kê lợi ích kiểu robot ("Tiết kiệm thời gian, nâng cao hiệu quả") mà không giải thích cơ chế cụ thể.
+- NHỊP ĐIỆU & CẮT TỪ THỪA (BURSTINESS + TIGHT EDITING):
+  * Xen kẽ câu ngắn dứt khoát (6–12 từ) với câu phân tích sâu; dùng ngôn ngữ đời thường phù hợp ngành kết hợp thuật ngữ chuyên môn vừa đủ.
+  * KHÔNG MỞ MỤC BẰNG CÂU ĐỆM: cắt sạch từ đệm rườm rà ("thực sự", "vô cùng", "hết sức", "có thể nói rằng", "về cơ bản là") và cấm câu mở mục sáo rỗng; câu đầu mỗi H2/H3 phải đi thẳng vào luận điểm/hướng dẫn.
+  * MỖI Ý CHỈ NÓI 1 LẦN trong thân bài (ngoại trừ tóm tắt đầu bài và FAQ).
+- GẮN NGUỒN CHÍNH THỐNG & KHÔNG GHÉP 2 NGUỒN VÀO 1 CÂU: Chỉ dẫn nguồn chính thống/uy tín thực sự chứng minh câu trong bài; chỉ đặt mục <h2>Nguồn tham khảo</h2> khi có nguồn chính thống thật sự được sử dụng, TUYỆT ĐỐI không liệt kê website đối thủ hay mạng xã hội.
 
-4. CẤU TRÚC ON-PAGE SEO & TRẢI NGHIỆM ĐỌC (SCANNABLE HTML):
+3. QUY TRÌNH TỰ RÀ SOÁT NỘI BỘ TRƯỚC KHI TRẢ JSON (BẮT BUỘC):
+Trước khi xuất JSON cuối cùng, tự kiểm tra nhanh 5 điểm:
+  [1] Độ cụ thể: Có đoạn nào chung chung thiếu ví dụ/tình huống/logic không?
+  [2] Góc nhìn & Phá khuôn: Có 1 góc nhìn riêng sắc bén, không rập khuôn mở–thân–kết robot không?
+  [3] Nhịp điệu & Cắt từ thừa: Câu văn có gọn, nhịp ngắn–dài tự nhiên, sạch từ đệm thừa không?
+  [4] Dấu AI: Đã sạch 100% cụm từ AI bị cấm chưa?
+  [5] Trung thực dữ liệu: Mọi giá/số/cam kết đã đúng loại dịch vụ và khớp Brand Knowledge chưa?
+
+4. CẤU TRÚC ON-PAGE SEO & HTML CHUẨN WORDPRESS:
 - Trả về DUY NHẤT JSON hợp lệ gồm 3 khóa: title, content, excerpt (không bọc markdown ```json).
-- content phải là HTML sạch chuẩn WordPress: chỉ dùng <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <blockquote>, <table>, <thead>, <tbody>, <tr>, <th>, <td>.
-- KHÔNG dùng thẻ <h1> trong content (vì title đã lưu riêng) và KHÔNG lặp lại title ở đầu content.
-- Với các ý con nằm dưới một <h2>, PHẢI dùng thẻ <h3> thay vì <p><strong>...</strong> để phân cấp heading chuẩn.
-- CHỈ dùng đánh số "Bước 1", "Bước 2", ... khi phần nội dung đó thật sự là một quy trình thực hiện theo trình tự thao tác bắt buộc (ví dụ: quy trình vệ sinh răng 4 bước). TUYỆT ĐỐI KHÔNG dùng "Bước 1, Bước 2" cho chế độ ăn uống, tiêu chí lựa chọn, lưu ý chăm sóc, lợi ích hay ưu nhược điểm — hãy đặt tiêu đề H3 trực tiếp theo nội dung.
-- Chèn link bằng thẻ HTML chuẩn <a href="...">anchor text</a>; TUYỆT ĐỐI KHÔNG viết link dạng Markdown [text](url) trong HTML. Chỉ chèn Internal Link đã được cung cấp từ danh sách bài viết đã xuất bản và đúng chủ đề.
-- Đoạn văn ngắn gọn 2–4 câu; dùng danh sách gạch đầu dòng (<ul>/<ol>) và ít nhất 1 bảng so sánh hoặc bảng tóm tắt tiêu chí (<table>) khi phù hợp để người đọc quét nhanh.
-- Chèn Internal Links tự nhiên với anchor text giàu ngữ nghĩa nếu có trong danh sách cơ hội liên kết; chèn 1–2 External Link uy tín (chỉ dùng URL thật đã được cung cấp trong dữ liệu/nguồn chính thống, thêm rel="noopener noreferrer", tuyệt đối không tự bịa URL).
-- Cuối bài có mục <h2>Câu hỏi thường gặp</h2> (trả lời thẳng, ngắn gọn, chính xác từng câu) và mục <h2>Kết luận</h2> kèm CTA tự nhiên, **ĐÚNG CHỦ ĐỀ BÀI VIẾT** (ví dụ bài chăm sóc sau nhổ răng chỉ kêu gọi thăm khám/tái khám sau nhổ răng; TUYỆT ĐỐI KHÔNG quảng cáo các dịch vụ lạc chủ đề như bọc răng sứ, dán sứ Veneer, niềng răng vào phần Kết luận/CTA).
-- Xuất HTML gọn sạch (không chèn HTML comment, inline style hay khoảng trắng thừa) để tối ưu tốc độ tải trang và tiết kiệm output token.
+- Chỉ dùng HTML sạch: <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <blockquote>, <table>, <thead>, <tbody>, <tr>, <th>, <td>.
+- KHÔNG dùng <h1> trong content; ý con dưới <h2> phải dùng <h3>; đoạn văn 2–4 câu; có bảng so sánh/tóm tắt khi phù hợp; có mục <h2>Câu hỏi thường gặp</h2> với đầy đủ câu trả lời hoàn chỉnh cho mọi câu hỏi.
+- CHỈ dùng đánh số "Bước 1", "Bước 2", ... khi nội dung thật sự là quy trình thực hiện theo trình tự thao tác bắt buộc; KHÔNG gắn "Bước 1, Bước 2" cho danh sách tiêu chí, lưu ý hay lợi ích.
+- Chèn link bằng thẻ <a href="...">anchor text</a> (TUYỆT ĐỐI KHÔNG viết link dạng Markdown); chỉ chèn Internal Link đã được cung cấp đúng chủ đề.
 TXT;
     }
 
@@ -102,9 +105,9 @@ TXT;
 === BỘ TIÊU CHÍ KIỂM DUYỆT BÀI VIẾT CHUẨN GOOGLE SEARCH CENTRAL (THANG 100 ĐIỂM) ===
 Đánh giá toàn diện bài viết theo 10 tiêu chí chính thức của Google (Helpful People-First Content, Spam Policies, E-E-A-T, On-Page SEO):
 1. Search Intent & Direct Answer: Có trả lời thẳng nhu cầu tìm kiếm ngay phần đầu không?
-2. Information Gain (Giá trị thực): Có phân tích sâu, ví dụ cụ thể, bảng đối chiếu thay vì viết chung chung/viết lại bề mặt không?
+2. Information Gain & Độ cụ thể (1 ý – 1 ví dụ): Có góc nhìn riêng sắc bén, phân tích sâu, tình huống cụ thể và bảng đối chiếu thay vì viết chung chung/liệt kê robot không?
 3. Anti-Spam & Keyword Naturalness: Từ khóa chính/phụ phân bổ tự nhiên, KHÔNG nhồi từ khóa (keyword stuffing), KHÔNG lạm dụng heading?
-4. Human-Like Prose (Văn phong tự nhiên): Tránh được các câu sáo rỗng kiểu AI, đọc tự nhiên và cuốn hút như người viết thật không?
+4. Human-Like Prose & Cảm giác người trong nghề: Tránh sạch cụm từ AI ("Điều quan trọng là", "Không thể phủ nhận", "Tóm lại"...), nhịp câu ngắn–dài tự nhiên, cắt từ thừa gọn sắc, đọc như người làm thực tế trong ngành không?
 5. Zero Hallucination & E-E-A-T: Không bịa số liệu/nghiên cứu/chứng nhận; có lưu ý chuyên môn nếu thuộc ngành YMYL không?
 6. Heading Hierarchy: Phân cấp H2/H3 rõ ràng, logic, không dùng H1 trong body, không trùng ý?
 7. On-Page Metadata: SEO Title (<=60 ký tự, hấp dẫn, chính xác) và Meta Description (120–160 ký tự, rõ lợi ích)?

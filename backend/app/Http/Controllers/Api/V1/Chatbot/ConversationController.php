@@ -1291,8 +1291,19 @@ HTML;
                 (int) ($lengthSpec['min'] ?? 1500),
                 (int) ($lengthSpec['max'] ?? 2200)
             );
+            $playbookRegistry = app(\App\Services\Brand\EditorialStylePlaybookRegistry::class);
+            $brandForPlaybook = $workspaceId
+                ? \App\Models\BrandKnowledgeBase::where('workspace_id', $workspaceId)->orderByDesc('is_default')->first()
+                : null;
+            $playbookBlock = $playbookRegistry->buildPromptBlock($playbookRegistry->resolveForBrand($brandForPlaybook));
+
+            $coreSystem = "Bạn là chuyên gia viết nội dung chuyên sâu bằng tiếng Việt, có tư duy thực chiến của người làm nghề trong ngành.\n"
+                ."Ưu tiên cụ thể > chung chung (1 ý – 1 tình huống thực tế), tránh cấu trúc template cứng nhắc, cấm cụm từ AI điển hình, phân biệt rõ dữ liệu thực / ước tính / phân tích chuyên môn, thiếu dữ liệu thì nói rõ cần khảo sát/kiểm chứng và không bịa.\n\n"
+                .$playbookBlock."\n\n"
+                .$policy."\nChỉ trả JSON thuần {\"title\":..., \"content\":...}.";
+
             $response = app(\App\Services\AI\AIProviderService::class)->complete(new \App\DTOs\AIRequestDTO(
-                systemPrompt: "Bạn là biên tập viên SEO tiếng Việt cấp cao. Tuân thủ nghiêm chính sách sau:\n".$policy."\nChỉ trả JSON thuần {\"title\":..., \"content\":...}.",
+                systemPrompt: $coreSystem,
                 userPrompt: $prompt,
                 model: (string) config('ai.providers.anthropic.writing_model', config('ai.providers.anthropic.default_model', 'claude-sonnet-4-6')),
                 agentType: \App\Enums\AgentType::WRITING,

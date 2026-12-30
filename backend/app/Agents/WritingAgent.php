@@ -27,7 +27,10 @@ class WritingAgent extends BaseAgent
         $strategyBlock = (string) ($context['strategy_block'] ?? '');
         $factSheetBlock = (string) ($context['fact_sheet_block'] ?? '');
         $styleBlueprintBlock = (string) ($context['style_blueprint_block'] ?? '');
+        $editorialPlaybookBlock = (string) ($context['editorial_playbook_block'] ?? '');
+        $memoryBlock = (string) ($context['memory_block'] ?? '');
         $qualityTier = isset($context['quality_tier']) ? (string) $context['quality_tier'] : null;
+        $contentType = isset($context['content_type']) ? (string) $context['content_type'] : null;
 
         if (! $keyword || empty($outline) || ! $tenantId) {
             throw new \InvalidArgumentException('Missing required context fields.');
@@ -65,7 +68,13 @@ class WritingAgent extends BaseAgent
         if ($brandContext !== '') {
             $systemPrompt .= "\n\n".$brandContext;
         }
-        // Keep static editorial policy in system prompt to maximize Anthropic/OpenAI prompt cache hits
+        if ($editorialPlaybookBlock !== '') {
+            $systemPrompt .= "\n\n".$editorialPlaybookBlock;
+        }
+        if ($styleBlueprintBlock !== '') {
+            $systemPrompt .= "\n\n".$styleBlueprintBlock;
+        }
+        // Keep static editorial policy & playbooks in system prompt to maximize Anthropic Prompt Cache hits
         $systemPrompt .= "\n\n".app(GoogleSeoPolicyService::class)->writingPolicyBlock(
             $targetWordCount,
             $minWordCount,
@@ -80,8 +89,8 @@ class WritingAgent extends BaseAgent
         if ($factSheetBlock !== '') {
             $userPrompt .= "\n\n".$factSheetBlock;
         }
-        if ($styleBlueprintBlock !== '') {
-            $userPrompt .= "\n\n".$styleBlueprintBlock;
+        if ($memoryBlock !== '') {
+            $userPrompt .= "\n\n".$memoryBlock;
         }
 
         $preferredModel = config('ai.task_routing.enabled', true)
@@ -90,6 +99,13 @@ class WritingAgent extends BaseAgent
 
         // Scale output token budget to target word count (Vietnamese HTML + JSON ~3.5-4.0 tokens/word)
         $dynamicMaxTokens = max(4096, min(14000, (int) round($targetWordCount * 3.8) + 1200));
+
+        // Bật Extended Thinking cho bài Pillar / Money Page khi được bật cấu hình
+        $isPillarTier = in_array(strtolower((string) $qualityTier), ['pillar', 'premium', 'advanced'], true)
+            || $contentType === 'pillar_page';
+        $thinkingBudget = ($isPillarTier && (bool) config('ai.providers.anthropic.extended_thinking_enabled', true))
+            ? (int) config('ai.providers.anthropic.thinking_budget_tokens', 2048)
+            : null;
 
         $request = new AIRequestDTO(
             systemPrompt: $systemPrompt,
@@ -104,6 +120,7 @@ class WritingAgent extends BaseAgent
             promptVersion: $promptData['version'],
             workspaceId: $context['workspace_id'] ?? null,
             qualityTier: $qualityTier,
+            thinkingBudgetTokens: $thinkingBudget,
         );
 
         $response = $this->callAI($request);
