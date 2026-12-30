@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import ArticlePipelineStatus from './ArticlePipelineStatus';
+import ArticleGeneratingState from './ArticleGeneratingState';
 import { ensureRenderableHtml } from '@/lib/utils/html';
 
 interface ArticlePreviewProps {
@@ -10,8 +11,10 @@ export default function ArticlePreview({ article }: ArticlePreviewProps) {
   const quality = article.quality_report;
 
   const sanitizedContent = useMemo(() => {
-    return ensureRenderableHtml(article.content || '') || '<p>No content generated yet.</p>';
+    return ensureRenderableHtml(article.content || '').trim();
   }, [article.content]);
+
+  const hasContent = sanitizedContent.length > 0;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
@@ -40,10 +43,19 @@ export default function ArticlePreview({ article }: ArticlePreviewProps) {
           )}
         </div>
         
-        <div 
-          className="p-8 font-sans prose prose-slate max-w-none prose-headings:font-semibold prose-headings:text-[#172B4D] prose-a:text-[#2583E9] prose-p:leading-8 prose-p:text-[#172B4D]/90" 
-          dangerouslySetInnerHTML={{ __html: sanitizedContent }} 
-        />
+        {hasContent ? (
+          <div
+            className="p-8 font-sans prose prose-slate max-w-none prose-headings:font-semibold prose-headings:text-[#172B4D] prose-a:text-[#2583E9] prose-p:leading-8 prose-p:text-[#172B4D]/90"
+            dangerouslySetInnerHTML={{ __html: sanitizedContent }}
+          />
+        ) : (
+          <ArticleGeneratingState
+            title={article.title}
+            keyword={article.keyword?.keyword}
+            status={article.status}
+            pipeline={article.pipeline_status}
+          />
+        )}
       </div>
 
       <aside className="space-y-4">
