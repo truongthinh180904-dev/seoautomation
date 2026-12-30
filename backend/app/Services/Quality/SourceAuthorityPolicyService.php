@@ -151,4 +151,114 @@ class SourceAuthorityPolicyService
 
         return array_map(static fn (array $row) => $row['item'], $filtered);
     }
+
+    /**
+     * Nhận diện website đối thủ theo NGÀNH NGHỀ của website/doanh nghiệp (không phụ thuộc danh sách SERP).
+     *
+     * Nguyên tắc:
+     * - KHÔNG bao giờ đánh dấu nguồn Tier 1 chính thức (.gov, .gov.vn, .edu, .org, chinhphu.vn, bệnh viện công) là đối thủ.
+     * - KHÔNG đánh dấu chính domain của doanh nghiệp.
+     * - Kiểm tra tín hiệu ngành nghề từ website.niche, brand.primary_industry, product_catalog so với domain/URL/title nguồn.
+     */
+    public function isIndustryCompetitor(
+        string $url,
+        string $title = '',
+        ?string $ownDomainOrUrl = null,
+        ?string $websiteNiche = null,
+        ?string $primaryIndustry = null,
+        array $productCatalog = []
+    ): bool {
+        $domain = $this->extractDomain($url);
+        if ($domain === '') {
+            return false;
+        }
+
+        // Không đánh dấu chính website của doanh nghiệp
+        $ownDomain = $ownDomainOrUrl ? $this->extractDomain($ownDomainOrUrl) : '';
+        if ($ownDomain !== '' && $domain === $ownDomain) {
+            return false;
+        }
+
+        // Cơ quan nhà nước, cổng pháp luật chính thức, trường học, tổ chức quốc tế (Tier 1) không phải đối thủ
+        if ($this->authorityTier($url) === 1 || in_array($domain, ['chinhphu.vn', 'tphcm.chinhphu.vn', 'luatvietnam.vn', 'thuvienphapluat.vn'], true)) {
+            return false;
+        }
+
+        $industryCorpus = mb_strtolower(trim(implode(' ', array_filter([
+            (string) $websiteNiche,
+            (string) $primaryIndustry,
+            ...array_map(static fn ($p) => is_array($p) ? (string) ($p['name'] ?? '') : (string) $p, $productCatalog),
+        ]))), 'UTF-8');
+
+        if ($industryCorpus === '') {
+            return false;
+        }
+
+        $targetText = mb_strtolower(trim($domain.' '.(string) parse_url($url, PHP_URL_PATH).' '.$title), 'UTF-8');
+
+        // Bộ nhận diện đối thủ theo từng nhóm ngành phổ biến
+        $industryRules = [
+            'security' => [
+                'niche_pattern' => '/bảo\s+vệ|an\s+ninh|vệ\s+sĩ|security/u',
+                'competitor_domain_or_path' => '/baove|bao-ve|vesi|ve-si|security|securitas|anninh|an-ninh|canhve|canh-ve/i',
+                'competitor_title' => '/(?:công\s+ty|dịch\s+vụ|bảng\s+giá|báo\s+giá|cho\s+thuê)\s+(?:dịch\s+vụ\s+)?(?:bảo\s+vệ|vệ\s+sĩ)/u',
+            ],
+            'dental' => [
+                'niche_pattern' => '/nha\s+khoa|răng\s+hàm\s+mặt|niềng\s+răng|implant|dental/u',
+                'competitor_domain_or_path' => '/nhakhoa|nha-khoa|dental|rangsu|rang-su|niengrang|nieng-rang|implant/i',
+                'competitor_title' => '/(?:nha\s+khoa|phòng\s+khám\s+răng|bảng\s+giá\s+(?:niềng\s+răng|bọc\s+răng\s+sứ|implant))/u',
+            ],
+            'beauty_spa' => [
+                'niche_pattern' => '/thẩm\s+mỹ|spa|làm\s+đẹp|da\s+liễu/u',
+                'competitor_domain_or_path' => '/thammy|tham-my|spa|beauty|skincare|dalieu/i',
+                'competitor_title' => '/(?:thẩm\s+mỹ\s+viện|bệnh\s+viện\s+thẩm\s+mỹ|bảng\s+giá\s+spa)/u',
+            ],
+            'logistics_moving' => [
+                'niche_pattern' => '/vận\s+tải|logistics|chuyển\s+nhà|giao\s+nhận/u',
+                'competitor_domain_or_path' => '/vantai|van-tai|logistics|chuyennha|chuyen-nha|vanchuyen/i',
+                'competitor_title' => '/(?:công\s+ty|dịch\s+vụ|báo\s+giá)\s+(?:vận\s+tải|chuyển\s+nhà|logistics)/u',
+            ],
+            'construction_interior' => [
+                'niche_pattern' => '/xây\s+dựng|nội\s+thất|kiến\s+trúc|sửa\s+nhà/u',
+                'competitor_domain_or_path' => '/xaydung|xay-dung|noithat|noi-that|kientruc|suanha/i',
+                'competitor_title' => '/(?:công\s+ty|dịch\s+vụ|báo\s+giá)\s+(?:xây\s+dựng|thiết\s+kế\s+nội\s+thất|sửa\s+nhà)/u',
+            ],
+            'cleaning_pest' => [
+                'niche_pattern' => '/vệ\s+sinh\s+công\s+nghiệp|giúp\s+việc|diệt\s+côn\s+trùng|diệt\s+mối/u',
+                'competitor_domain_or_path' => '/vesinh|ve-sinh|dietmoi|diet-moi|pestcontrol|giupviec/i',
+                'competitor_title' => '/(?:dịch\s+vụ|bảng\s+giá)\s+(?:vệ\s+sinh\s+công\s+nghiệp|diệt\s+mối|diệt\s+côn\s+trùng)/u',
+            ],
+        ];
+
+        foreach ($industryRules as $rule) {
+            if (! preg_match($rule['niche_pattern'], $industryCorpus)) {
+                continue;
+            }
+            if (
+                preg_match($rule['competitor_domain_or_path'], $domain.' '.(string) parse_url($url, PHP_URL_PATH))
+                || ($title !== '' && preg_match($rule['competitor_title'], mb_strtolower($title, 'UTF-8')))
+            ) {
+                return true;
+            }
+        }
+
+        // Fallback động cho mọi ngành khác: nếu domain thương mại (Tier 3) có trang báo giá/dịch vụ trùng cụm từ ngành của trang
+        if ($this->authorityTier($url) >= 3) {
+            $isCommercialServicePage = (bool) preg_match('/bao-gia|bang-gia|dich-vu|cong-ty|cho-thue|pricing|service/i', $targetText);
+            if ($isCommercialServicePage) {
+                $nichePhrases = array_values(array_filter(
+                    preg_split('/[&,|\/\-]+/u', $industryCorpus) ?: [],
+                    static fn (string $p): bool => mb_strlen(trim($p), 'UTF-8') >= 6
+                ));
+                foreach ($nichePhrases as $phrase) {
+                    $p = trim($phrase);
+                    if ($p !== '' && str_contains($targetText, $p)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
 }

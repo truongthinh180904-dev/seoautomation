@@ -465,6 +465,7 @@ class BrandKnowledgeService
         if (! empty($bp['pricing_info'])) {
             $lines[] = '- Verified Pricing Information (MỖI GIÁ GẮN CHẶT VỚI LOẠI DỊCH VỤ ĐƯỢC GHI RÕ): '.$bp['pricing_info'];
             $lines[] = '  * QUY TẮC BẮT BUỘC VỀ GIÁ THEO LOẠI DỊCH VỤ: Mỗi mức giá chỉ áp dụng cho ĐÚNG loại dịch vụ được gắn kèm (ví dụ: giá bảo vệ chung cư KHÔNG được áp dụng cho bài viết bảo vệ nhà máy / khu công nghiệp). Nếu loại dịch vụ mục tiêu của bài viết chưa có mức giá riêng trong dữ liệu trên, TUYỆT ĐỐI KHÔNG lấy giá của dịch vụ khác và KHÔNG lập bảng giá tiền; hãy ghi rõ "chi phí thực tế tùy quy mô và yêu cầu mục tiêu, cần khảo sát trực tiếp để báo giá chính xác".';
+            $lines[] = '  * QUY TẮC CHỐNG BỊA CAM KẾT & CHỐNG LẶP Ý: TUYỆT ĐỐI KHÔNG tự thêm cam kết không có trong dữ liệu doanh nghiệp (ví dụ: "không phát sinh chi phí ẩn", "bồi thường 100%", "giá rẻ nhất thị trường"). Mỗi ý/chính sách/mức giá chỉ trình bày 1 LẦN trong thân bài (ngoại trừ phần tóm tắt mở đầu và mục FAQ).';
         }
         if (! empty($bp['sales_policy'])) {
             $lines[] = '- Verified Sales Policy: '.$bp['sales_policy'];

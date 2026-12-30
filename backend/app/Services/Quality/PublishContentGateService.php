@@ -52,7 +52,8 @@ class PublishContentGateService
             $this->checkNoDuplicateImages($article),
             $this->checkCtaTopicAlignment($article),
             $this->checkFaqAnswersComplete($article),
-            $this->checkReferencesCleanAndUsed($article),
+            $this->checkReferencesCleanAndUsed($article, $website, $brand),
+            $this->checkNoRedundantRepetition($article),
         ];
 
         $blockingErrors = [];
@@ -429,6 +430,21 @@ class PublishContentGateService
                     continue;
                 }
                 $violations[] = 'Claim bằng cấp/tu nghiệp chưa có trong eeat_credentials hoặc verified_claims: "'.$claimText.'"';
+
+                continue;
+            }
+
+            if ($category === 'business_promise') {
+                $businessPool = implode("\n", array_filter([
+                    (string) ($bp['pricing_info'] ?? ''),
+                    (string) ($bp['sales_policy'] ?? ''),
+                    (string) ($bp['warranty_policy'] ?? ''),
+                    (string) ($bp['competitive_differentiation'] ?? ''),
+                ]));
+                if (trim($businessPool) !== '' && $this->textMatchesReference($claimText, $businessPool)) {
+                    continue;
+                }
+                $violations[] = 'Khẳng định/cam kết doanh nghiệp chưa có trong dữ liệu thương hiệu đã xác minh: "'.$claimText.'"';
 
                 continue;
             }
@@ -814,9 +830,10 @@ class PublishContentGateService
     }
 
     /**
-     * Gate 11: Mục Nguồn tham khảo KHÔNG được liệt kê website đối thủ và chỉ giữ nguồn thực sự được sử dụng trong bài.
+     * Gate 11: Mục Nguồn tham khảo KHÔNG được liệt kê website đối thủ (theo SERP hoặc ngành nghề của trang)
+     * và chỉ giữ nguồn thực sự chứng minh ít nhất 1 câu trong bài.
      */
-    protected function checkReferencesCleanAndUsed(Article $article): array
+    protected function checkReferencesCleanAndUsed(Article $article, ?Website $website = null, ?BrandKnowledgeBase $brand = null): array
     {
         $html = (string) $article->content;
         if ($html === '' || ! preg_match('/<h2\b[^>]*>\s*Nguồn\s+tham\s+khảo\s*<\/h2>([\s\S]*?)(?=<h2\b|<blockquote\b|$)/iu', $html, $refMatch)) {
@@ -840,8 +857,12 @@ class PublishContentGateService
 
         $authority = app(SourceAuthorityPolicyService::class);
         $competitorDomains = $this->collectCompetitorDomains($article);
+        $ownUrl = (string) ($website?->domain ?: $website?->url ?: '');
+        $websiteNiche = (string) ($website?->niche ?? '');
+        $primaryIndustry = (string) data_get($brand?->business_profile, 'primary_industry', '');
+        $productCatalog = is_array($brand?->product_catalog) ? $brand->product_catalog : [];
 
-        // Tách phần thân bài (loại bỏ mục Nguồn tham khảo) để kiểm tra nguồn có thật sự được dùng hay không
+        // Tách phần thân bài (loại bỏ mục Nguồn tham khảo) để kiểm tra nguồn có thật sự chứng minh câu nào không
         $bodyWithoutRefs = (string) preg_replace(
             '/<h2\b[^>]*>\s*Nguồn\s+tham\s+khảo\s*<\/h2>[\s\S]*?(?=<h2\b|<blockquote\b|$)/iu',
             '',
@@ -870,15 +891,25 @@ class PublishContentGateService
                 continue;
             }
 
-            // Nếu domain nằm trong danh sách đối thủ SERP / CompetitorAnalysis (và không phải cơ quan chính thức Tier 1 .gov/.edu/.org) -> CHẶN
+            // 1. Kiểm tra đối thủ theo danh sách SERP/CompetitorAnalysis HOẶC theo ngành nghề của trang
             $isOfficialTier1 = $authority->authorityTier($url) === 1;
-            if (! $isOfficialTier1 && in_array($domain, $competitorDomains, true)) {
+            $isSerpCompetitor = ! $isOfficialTier1 && in_array($domain, $competitorDomains, true);
+            $isIndustryCompetitor = $authority->isIndustryCompetitor(
+                $url,
+                $label,
+                $ownUrl,
+                $websiteNiche,
+                $primaryIndustry,
+                $productCatalog
+            );
+
+            if ($isSerpCompetitor || $isIndustryCompetitor) {
                 $competitorFound[] = $domain;
 
                 continue;
             }
 
-            // Nếu bài có article_facts: kiểm tra nguồn này có thật sự được dùng trong thân bài không
+            // 2. Nếu bài có article_facts: nguồn bắt buộc phải chứng minh ít nhất 1 câu trong thân bài
             if ($facts->isNotEmpty()) {
                 $usedInBody = $factVerifier->isSourceUsedInArticleBody($url, $domain, $label, $bodyLower, $bodyPlain, $facts);
                 if (! $usedInBody) {
@@ -892,7 +923,7 @@ class PublishContentGateService
             $details[] = 'Nguồn là đối thủ/không hợp lệ: '.implode(', ', array_values(array_unique($competitorFound)));
         }
         if (! empty($unusedFound)) {
-            $details[] = 'Nguồn không được sử dụng trong nội dung bài: '.implode(', ', array_values(array_unique($unusedFound)));
+            $details[] = 'Nguồn không chứng minh câu nào trong bài: '.implode(', ', array_values(array_unique($unusedFound)));
         }
 
         if (! empty($details)) {
@@ -909,7 +940,134 @@ class PublishContentGateService
             'key' => 'references_clean_and_used',
             'passed' => true,
             'status' => 'passed',
-            'message' => 'Mục Nguồn tham khảo sạch, không chứa đối thủ và chỉ giữ nguồn thực sự dùng',
+            'message' => 'Mục Nguồn tham khảo sạch, không chứa đối thủ và chỉ giữ nguồn thực sự chứng minh nội dung bài',
+        ];
+    }
+
+    /**
+     * Gate 12: Mỗi ý chỉ nói một lần trong thân bài (ngoại trừ tóm tắt đầu bài trước H2 đầu tiên và mục FAQ).
+     */
+    protected function checkNoRedundantRepetition(Article $article): array
+    {
+        $html = (string) $article->content;
+        if ($html === '' || ! preg_match('/<h2\b/i', $html)) {
+            return [
+                'key' => 'no_redundant_repetition',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Không phát hiện lặp ý dư thừa giữa các mục thân bài',
+            ];
+        }
+
+        // Bỏ phần tóm tắt đầu bài (trước <h2> đầu tiên)
+        $firstH2Pos = stripos($html, '<h2');
+        $bodyHtml = $firstH2Pos !== false ? substr($html, $firstH2Pos) : $html;
+
+        // Tách theo từng mục <h2>
+        $sectionParts = preg_split('/(?=<h2\b[^>]*>)/iu', $bodyHtml, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        $stopWords = [
+            'là', 'của', 'và', 'các', 'cho', 'trong', 'với', 'được', 'có', 'từ', 'tại', 'theo', 'về', 'khi', 'để',
+            'này', 'đó', 'những', 'một', 'như', 'hay', 'hoặc', 'nhưng', 'vì', 'do', 'nên', 'thì', 'đã', 'đang', 'sẽ',
+            'các', 'cần', 'phải', 'đảm', 'bảo', 'việc', 'người', 'hơn', 'nhất', 'rất', 'cũng', 'trên', 'dưới', 'sau', 'trước',
+            'quý', 'khách', 'hàng', 'chúng', 'tôi', 'bạn', 'anh', 'chị', 'luôn', 'mọi', 'từng', 'đều', 'thêm', 'ngoài',
+        ];
+        $stopMap = array_flip($stopWords);
+
+        $sectionSentences = [];
+        foreach ($sectionParts as $secIdx => $secHtml) {
+            $heading = '';
+            if (preg_match('/<h2\b[^>]*>([\s\S]*?)<\/h2>/iu', $secHtml, $hm)) {
+                $heading = trim(html_entity_decode(strip_tags($hm[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            }
+            $headingLower = mb_strtolower($heading, 'UTF-8');
+
+            // Bỏ qua mục FAQ và Nguồn tham khảo theo đúng quy tắc ngoại lệ
+            if (preg_match('/câu\s+hỏi\s+thường\s+gặp|\bfaq\b|hỏi\s+đáp|nguồn\s+tham\s+khảo/u', $headingLower)) {
+                continue;
+            }
+
+            // Trích các câu từ <p> và <li> trong mục này
+            if (! preg_match_all('/<(p|li)\b[^>]*>([\s\S]*?)<\/\1>/iu', $secHtml, $blocks)) {
+                continue;
+            }
+
+            foreach ($blocks[2] as $blockInner) {
+                $plain = $this->htmlToSpacedPlainText($blockInner);
+                $sentences = preg_split('/(?<=[\.\!\?])\s+/u', $plain) ?: [$plain];
+                foreach ($sentences as $sent) {
+                    $sentClean = trim($sent);
+                    if (mb_strlen($sentClean, 'UTF-8') < 40) {
+                        continue;
+                    }
+                    $words = preg_split('/\s+/u', $this->normalizeText($sentClean), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                    $tokens = [];
+                    foreach ($words as $w) {
+                        if (mb_strlen($w, 'UTF-8') >= 2 && ! isset($stopMap[$w])) {
+                            $tokens[] = $w;
+                        }
+                    }
+                    $tokens = array_values(array_unique($tokens));
+                    if (count($tokens) < 8) {
+                        continue;
+                    }
+                    $sectionSentences[] = [
+                        'section_idx' => $secIdx,
+                        'heading' => $heading !== '' ? $heading : 'Mục #'.($secIdx + 1),
+                        'text' => $sentClean,
+                        'tokens' => $tokens,
+                    ];
+                }
+            }
+        }
+
+        $duplicates = [];
+        $count = count($sectionSentences);
+
+        for ($i = 0; $i < $count; $i++) {
+            for ($j = $i + 1; $j < $count; $j++) {
+                // Chỉ so sánh giữa 2 mục H2 khác nhau để phát hiện lặp ý giữa các phần thân bài
+                if ($sectionSentences[$i]['section_idx'] === $sectionSentences[$j]['section_idx']) {
+                    continue;
+                }
+
+                $tokensA = $sectionSentences[$i]['tokens'];
+                $tokensB = $sectionSentences[$j]['tokens'];
+                $shared = count(array_intersect($tokensA, $tokensB));
+                $minLen = min(count($tokensA), count($tokensB));
+                $overlap = $minLen > 0 ? ($shared / $minLen) : 0.0;
+
+                if ($shared >= 7 && $overlap >= 0.65) {
+                    $pairKey = $sectionSentences[$i]['section_idx'].'-'.$sectionSentences[$j]['section_idx'];
+                    if (! isset($duplicates[$pairKey])) {
+                        $duplicates[$pairKey] = sprintf(
+                            'Lặp ý giữa "%s" và "%s": "%s"',
+                            $sectionSentences[$i]['heading'],
+                            $sectionSentences[$j]['heading'],
+                            mb_substr($sectionSentences[$j]['text'], 0, 120, 'UTF-8')
+                        );
+                    }
+                }
+            }
+        }
+
+        if (! empty($duplicates)) {
+            $details = array_values($duplicates);
+
+            return [
+                'key' => 'no_redundant_repetition',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Phát hiện '.count($details).' đoạn lặp ý giữa các mục thân bài (mỗi ý chỉ nên nói 1 lần, trừ tóm tắt đầu bài và FAQ).',
+                'details' => array_slice($details, 0, 5),
+            ];
+        }
+
+        return [
+            'key' => 'no_redundant_repetition',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Không phát hiện lặp ý dư thừa giữa các mục thân bài',
         ];
     }
 

@@ -714,6 +714,17 @@ class ArticleFactVerificationService
         ));
         $bodyLower = mb_strtolower($bodySpaced, 'UTF-8');
 
+        $brand = $article->relationLoaded('brandKnowledge')
+            ? $article->brandKnowledge
+            : ($article->brand_knowledge_id ? BrandKnowledgeBase::find($article->brand_knowledge_id) : null);
+        $website = $article->relationLoaded('website')
+            ? $article->website
+            : ($article->website_id ? Website::find($article->website_id) : null);
+        $ownUrl = (string) ($website?->domain ?: $website?->url ?: '');
+        $websiteNiche = (string) ($website?->niche ?? '');
+        $primaryIndustry = (string) data_get($brand?->business_profile, 'primary_industry', '');
+        $productCatalog = is_array($brand?->product_catalog) ? $brand->product_catalog : [];
+
         $uniqueSources = [];
         foreach ($verifiedFacts as $fact) {
             $url = trim((string) $fact->source_url);
@@ -727,12 +738,16 @@ class ArticleFactVerificationService
             }
 
             $tier = $this->authorityPolicy->authorityTier($url);
+            $title = trim((string) ($fact->source_title ?: $domain));
 
-            // Loại bỏ website đối thủ (CompetitorAnalysis / SERP thương mại Tier 3)
+            // Loại bỏ website đối thủ theo danh sách SERP/CompetitorAnalysis HOẶC theo ngành nghề của trang
             if ($tier >= 2 && in_array($domain, $competitorDomains, true)) {
                 continue;
             }
             if ($fact->source_origin === ArticleFact::ORIGIN_SERP && $tier >= 3) {
+                continue;
+            }
+            if ($this->authorityPolicy->isIndustryCompetitor($url, $title, $ownUrl, $websiteNiche, $primaryIndustry, $productCatalog)) {
                 continue;
             }
 
@@ -741,9 +756,7 @@ class ArticleFactVerificationService
                 continue;
             }
 
-            $title = trim((string) ($fact->source_title ?: $domain));
-
-            // Chỉ giữ nguồn THỰC SỰ ĐƯỢC SỬ DỤNG trong nội dung bài viết
+            // Chỉ giữ nguồn THỰC SỰ CHỨNG MINH ít nhất 1 câu trong nội dung bài viết
             if (! $this->isSourceUsedInArticleBody($url, $domain, $title, $bodyLower, $bodySpaced, $verifiedFacts)) {
                 continue;
             }
@@ -788,7 +801,7 @@ class ArticleFactVerificationService
     }
 
     /**
-     * Kiểm tra một nguồn tham khảo có thực sự được sử dụng/trích dẫn trong thân bài viết hay không.
+     * Kiểm tra một nguồn tham khảo có thực sự chứng minh ít nhất 1 câu trong thân bài viết hay không.
      *
      * @param  Collection<int, ArticleFact>  $verifiedFacts
      */
@@ -804,16 +817,9 @@ class ArticleFactVerificationService
             return false;
         }
 
-        // 1. Trích dẫn trực tiếp URL hoặc tên miền trong thân bài
-        if ($domain !== '' && str_contains($bodyLower, mb_strtolower($domain, 'UTF-8'))) {
-            return true;
-        }
         $normUrl = rtrim(mb_strtolower($url, 'UTF-8'), '/');
-        if ($normUrl !== '' && str_contains($bodyLower, $normUrl)) {
-            return true;
-        }
 
-        // 2. Có ít nhất 1 fact của nguồn này thực sự được dùng trong 1 câu của thân bài
+        // Lọc các fact thuộc nguồn này
         $sourceFacts = $verifiedFacts->filter(function (ArticleFact $f) use ($normUrl, $domain): bool {
             $fUrl = rtrim(mb_strtolower(trim((string) $f->source_url), 'UTF-8'), '/');
             $fDomain = $this->authorityPolicy->extractDomain((string) $f->source_url);
@@ -826,11 +832,14 @@ class ArticleFactVerificationService
         }
 
         $bodySentences = preg_split('/(?<=[\.\!\?])\s+|\n+/u', $bodyPlain) ?: [$bodyPlain];
+        $explicitlyCited = ($domain !== '' && str_contains($bodyLower, mb_strtolower($domain, 'UTF-8')))
+            || ($normUrl !== '' && str_contains($bodyLower, $normUrl));
 
         foreach ($sourceFacts as $fact) {
             $factText = trim((string) $fact->quote_text.' '.(string) $fact->claim_text);
             $factPairs = $this->extractNumberUnitPairs($factText);
             $factNegation = $this->detectNegation((string) $fact->quote_text);
+            $factTokens = $this->tokenizeContentWords($factText);
 
             foreach ($bodySentences as $sent) {
                 $sentClean = trim($sent);
@@ -838,16 +847,26 @@ class ArticleFactVerificationService
                     continue;
                 }
 
+                $sentTokens = $this->tokenizeContentWords($sentClean);
+                $sharedCount = count(array_intersect($sentTokens, $factTokens));
                 $overlap = $this->computeTokenOverlap($sentClean, $factText);
-                if ($overlap >= 0.45) {
-                    return true;
-                }
 
-                if (! empty($factPairs) && $overlap >= 0.25 && $this->detectNegation($sentClean) === $factNegation) {
+                // Nguồn chứng minh trực tiếp một câu trong bài (khớp số+đơn vị & cùng cực phủ định)
+                if (! empty($factPairs) && $overlap >= 0.25 && $sharedCount >= 2 && $this->detectNegation($sentClean) === $factNegation) {
                     $sentPairs = $this->extractNumberUnitPairs($sentClean);
                     if (! empty(array_intersect($sentPairs, $factPairs))) {
                         return true;
                     }
+                }
+
+                // Hoặc câu trong bài sử dụng trực tiếp nội dung fact (độ phủ cao + đủ từ khóa chung)
+                if ($overlap >= 0.45 && $sharedCount >= 4) {
+                    return true;
+                }
+
+                // Hoặc bài có trích dẫn trực tiếp tên miền/URL kèm cùng chủ đề fact (>= 3 từ khóa chung)
+                if ($explicitlyCited && $sharedCount >= 3 && $overlap >= 0.25) {
+                    return true;
                 }
             }
         }

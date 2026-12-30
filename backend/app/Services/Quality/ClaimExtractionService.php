@@ -140,6 +140,7 @@ class ClaimExtractionService
             'license' => '/giấy\s+phép[^.,;\n]{0,35}số\s*[:#]?\s*[A-Z0-9\/\-]{3,}/iu',
             'certification' => '/(?:đạt\s+chuẩn|chứng\s+nhận|chứng\s+chỉ)\s+(?:ISO\s*\d+|FDA|CE|Bộ\s+Y\s+tế|Sở\s+Y\s+tế)[^.,;\n]{0,40}|(?:(?:đạt|theo|định\s+hướng|tiêu|công\s+nghệ|chất\s+lượng)\s+)?chuẩn\s+(?:châu\s+âu|âu\s+mỹ|mỹ|đức|thụy\s+sĩ|nhật\s+bản|hàn\s+quốc|quốc\s+tế|5\s*sao)/iu',
             'achievement' => '/(?:hơn|trên)\s+\d[\d.,]*\s+(?:ca\s+(?:điều\s+trị|thành\s+công|implant|niềng\s+răng)|khách\s+hàng\s+hài\s+lòng)|(?:đứng\s+)?số\s+1\s+(?:tại|ở)\s+[^.,;\n]{2,40}/iu',
+            'business_promise' => '/không\s+(?:phát\s+sinh(?:\s+thêm)?|có)\s+(?:bất\s+kỳ\s+)?(?:chi\s+phí\s+ẩn|phụ\s+phí\s+ẩn|chi\s+phí\s+ngoài\s+hợp\s+đồng)|cam\s+kết\s+không\s+phát\s+sinh\s+(?:chi\s+phí|phụ\s+phí)|(?:bồi\s+thường|hoàn\s+tiền)\s+100%|(?:giá\s+rẻ\s+nhất|cạnh\s+tranh\s+nhất)\s+(?:thị\s+trường|hiện\s+nay)|cam\s+kết\s+an\s+toàn\s+tuyệt\s+đối|phản\s+ứng\s+nhanh\s+trong\s+\d+\s+phút|báo\s+giá\s+(?:chi\s+tiết\s+)?trong\s+\d+\s+phút/iu',
         ];
 
         foreach ($patterns as $category => $regex) {
