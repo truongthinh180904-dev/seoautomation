@@ -463,7 +463,8 @@ class BrandKnowledgeService
             $lines[] = '- Verified Business Address: '.$bp['address'];
         }
         if (! empty($bp['pricing_info'])) {
-            $lines[] = '- Verified Pricing Information: '.$bp['pricing_info'];
+            $lines[] = '- Verified Pricing Information (MỖI GIÁ GẮN CHẶT VỚI LOẠI DỊCH VỤ ĐƯỢC GHI RÕ): '.$bp['pricing_info'];
+            $lines[] = '  * QUY TẮC BẮT BUỘC VỀ GIÁ THEO LOẠI DỊCH VỤ: Mỗi mức giá chỉ áp dụng cho ĐÚNG loại dịch vụ được gắn kèm (ví dụ: giá bảo vệ chung cư KHÔNG được áp dụng cho bài viết bảo vệ nhà máy / khu công nghiệp). Nếu loại dịch vụ mục tiêu của bài viết chưa có mức giá riêng trong dữ liệu trên, TUYỆT ĐỐI KHÔNG lấy giá của dịch vụ khác và KHÔNG lập bảng giá tiền; hãy ghi rõ "chi phí thực tế tùy quy mô và yêu cầu mục tiêu, cần khảo sát trực tiếp để báo giá chính xác".';
         }
         if (! empty($bp['sales_policy'])) {
             $lines[] = '- Verified Sales Policy: '.$bp['sales_policy'];

@@ -8,6 +8,7 @@ use App\Models\Article;
 use App\Models\ArticleFact;
 use App\Models\BrandKnowledgeBase;
 use App\Services\AI\AIProviderService;
+use App\Services\AI\JsonResponseParser;
 use App\Services\Article\ArticleContentFormatter;
 use App\Services\Article\ArticleMutationService;
 use App\Services\Cost\ArticleCostGuardService;
@@ -95,6 +96,7 @@ class ArticleGateAutoRepairService
 
         $roundsRun = 0;
         $latestGate = $initialGate;
+        $rewriteRejectedReason = null;
 
         for ($round = 1; $round <= self::MAX_REPAIR_ROUNDS; $round++) {
             $repairableFailures = $this->extractRepairableChecks($latestGate);
@@ -107,10 +109,18 @@ class ArticleGateAutoRepairService
             $updatedHtml = $html;
 
             // 1. Vòng 1 ưu tiên AI viết lại có mục tiêu từ article_facts (nếu cho phép và còn ngân sách)
+            // Đầu ra bắt buộc theo JSON schema và qua kiểm tra hợp lệ; sai thì GIỮ BẢN CŨ và đánh dấu chặn đăng.
             if ($round === 1 && $allowAiRewrite && ! $this->costGuard->isOverBudget($current)) {
-                $aiRepaired = $this->attemptAiTargetedRewrite($current, $brand, $repairableFailures, $round);
-                if ($aiRepaired !== null && trim($aiRepaired) !== '') {
-                    $updatedHtml = $this->formatter->normalize($aiRepaired, $current->title);
+                $aiOutcome = $this->attemptAiTargetedRewrite($current, $brand, $repairableFailures, $round);
+                if ($aiOutcome['valid'] && $aiOutcome['status'] === 'repaired' && is_string($aiOutcome['html'])) {
+                    $updatedHtml = $this->formatter->normalize($aiOutcome['html'], $current->title);
+                } elseif (! $aiOutcome['valid'] && $aiOutcome['reason'] !== null) {
+                    $rewriteRejectedReason = $aiOutcome['reason'];
+                    Log::warning('[ArticleGateAutoRepair] Rejected invalid AI rewrite output, keeping original content', [
+                        'article_id' => $current->id,
+                        'round' => $round,
+                        'reason' => $rewriteRejectedReason,
+                    ]);
                 }
             }
 
@@ -125,7 +135,13 @@ class ArticleGateAutoRepairService
                 $current = $this->saveRepairedContent($current, $updatedHtml);
             }
 
-            // 4. Chạy lại đối chiếu article_facts + TOÀN BỘ gate (KHÔNG nới gate)
+            // 4. Lưu trạng thái nếu AI rewrite trả về sai schema để Publish Gate chặn đăng ngay
+            if ($rewriteRejectedReason !== null) {
+                $this->recordRewriteRejection($current, $rewriteRejectedReason);
+                $current = $current->fresh(['keyword', 'website', 'brandKnowledge']) ?? $current;
+            }
+
+            // 5. Chạy lại đối chiếu article_facts + TOÀN BỘ gate (KHÔNG nới gate)
             $this->factVerifier->verifyArticleGroundedAgainstFacts($current, $brand);
             $current = $current->fresh(['keyword', 'website', 'brandKnowledge']) ?? $current;
             $latestGate = $this->gateService->evaluate($current, requireSystemApproval: false);
@@ -136,32 +152,35 @@ class ArticleGateAutoRepairService
         }
 
         $finalFailed = $this->extractFailedGateKeys($latestGate);
-        $autoRepairablePassed = empty($this->extractRepairableChecks($latestGate));
+        $autoRepairablePassed = empty($this->extractRepairableChecks($latestGate)) && $rewriteRejectedReason === null;
 
-        $this->recordRepairSummary($current, $roundsRun, $initialFailed, $finalFailed, $autoRepairablePassed);
+        $this->recordRepairSummary($current, $roundsRun, $initialFailed, $finalFailed, $autoRepairablePassed, $rewriteRejectedReason);
 
         return [
             'rounds_run' => $roundsRun,
             'initial_failed_gates' => $initialFailed,
             'final_failed_gates' => $finalFailed,
             'auto_repairable_passed' => $autoRepairablePassed,
+            'rewrite_rejected_reason' => $rewriteRejectedReason,
             'gate_result' => $latestGate,
         ];
     }
 
     /**
      * Gọi AI viết lại CHỈ những câu/mục bị gate chặn dựa trên article_facts đã xác minh.
+     * BẮT BUỘC trả về JSON đúng schema; kiểm tra chặt trước khi chấp nhận, sai thì giữ bản cũ và chặn đăng.
      *
      * @param  array<string, array<string, mixed>>  $repairableFailures
+     * @return array{valid: bool, status: string, html: ?string, reason: ?string}
      */
     protected function attemptAiTargetedRewrite(
         Article $article,
         ?BrandKnowledgeBase $brand,
         array $repairableFailures,
         int $round
-    ): ?string {
+    ): array {
         if (! app()->bound(AIProviderService::class)) {
-            return null;
+            return ['valid' => true, 'status' => 'skipped', 'html' => null, 'reason' => null];
         }
 
         $factsBlock = $this->factVerifier->buildVerifiedFactsPromptBlock($article, $brand);
@@ -174,21 +193,28 @@ class ArticleGateAutoRepairService
         }
 
         $systemPrompt = <<<'TXT'
-Bạn là biên tập viên kiểm chứng sự thật chuẩn y khoa & SEO. Nhiệm vụ của bạn là SỬA CHỮA HTML bài viết để khắc phục ĐÚNG các lỗi bị Publish Gate chặn dưới đây.
+Bạn là biên tập viên kiểm chứng sự thật chuẩn SEO. Nhiệm vụ của bạn là SỬA CHỮA HTML bài viết để khắc phục ĐÚNG các lỗi bị Publish Gate chặn dưới đây.
 NGUYÊN TẮC BẮT BUỘC:
-1. Chỉ dùng số liệu/mốc thời gian xuất hiện trong danh sách `article_facts` đã xác minh. Câu nào chứa số liệu/claim không có trong `article_facts` thì VIẾT LẠI cho khớp đúng 1 fact (gắn tên nguồn bệnh viện/cơ quan) HOẶC XÓA HẲN câu đó.
+1. Chỉ dùng số liệu/mốc thời gian xuất hiện trong danh sách `article_facts` đã xác minh hoặc dữ liệu doanh nghiệp đã xác minh. Câu nào chứa số liệu/claim không có căn cứ thì VIẾT LẠI cho khớp đúng 1 fact HOẶC XÓA HẲN câu đó.
 2. KHÔNG ghép 2 nguồn khác nhau vào cùng một câu.
 3. XÓA mọi câu kinh nghiệm lâm sàng bịa đặt (ví dụ "Trong thực tế lâm sàng, nhiều bệnh nhân...").
 4. Sửa tiêu đề/nội dung có mốc thời gian mâu thuẫn để thống nhất hoàn toàn theo `article_facts`.
 5. Xóa quảng cáo dịch vụ lạc chủ đề trong phần Kết luận/CTA, chỉ giữ CTA đúng chủ đề bài viết.
-6. Giữ nguyên thẻ HTML, hình ảnh hợp lệ (không lặp lại cùng 1 ảnh), bảng biểu và các đoạn đã đạt chuẩn.
-7. Trả về DUY NHẤT HTML bài viết đã sửa sạch (không bọc markdown ```html, không giải thích thêm).
+6. Giữ nguyên thẻ HTML, hình ảnh hợp lệ (không lặp lại cùng 1 ảnh), bảng biểu, đầy đủ câu trả lời FAQ và các đoạn đã đạt chuẩn.
+7. ĐỊNH DẠNG ĐẦU RA BẮT BUỘC (DUY NHẤT 1 JSON OBJECT, KHÔNG giải thích ngoài JSON, KHÔNG bọc markdown ```):
+{
+  "status": "repaired" | "unchanged" | "cannot_repair",
+  "html": "Toàn bộ HTML bài viết sạch khi status=repaired (TUYỆT ĐỐI KHÔNG chứa lời giải thích, lời chào hay bình luận của AI; để chuỗi rỗng nếu status!=repaired)",
+  "changes": ["Mô tả ngắn từng chỗ đã sửa"],
+  "reason": "Lý do ngắn gọn nếu status=unchanged hoặc cannot_repair"
+}
 TXT;
 
+        $originalHtml = (string) $article->content;
         $userPrompt = "Chủ đề bài viết: {$article->title} (Từ khóa: {$article->focus_keyword})\n\n"
             ."=== DANH SÁCH LỖI GATE CẦN SỬA ===\n".implode("\n", $issuesLines)."\n\n"
             .$factsBlock."\n\n"
-            ."=== HTML BÀI VIẾT HIỆN TẠI ===\n".(string) $article->content;
+            ."=== HTML BÀI VIẾT HIỆN TẠI ===\n".$originalHtml;
 
         try {
             $response = app(AIProviderService::class)->complete(new AIRequestDTO(
@@ -197,7 +223,7 @@ TXT;
                 model: '',
                 agentType: AgentType::WRITING,
                 tenantId: $article->tenant_id,
-                maxTokens: 6000,
+                maxTokens: 12000,
                 temperature: 0.2,
                 articleId: $article->id,
                 keywordId: $article->keyword_id,
@@ -214,14 +240,9 @@ TXT;
                 model: isset($response->model) ? (string) $response->model : null
             );
 
-            $repaired = trim((string) ($response->content ?? ''));
-            $repaired = preg_replace('/^```(?:html)?\s*|\s*```$/iu', '', $repaired) ?? $repaired;
+            $raw = trim((string) ($response->content ?? ''));
 
-            if (mb_strlen(strip_tags($repaired), 'UTF-8') < 150) {
-                return null;
-            }
-
-            return trim($repaired);
+            return $this->validateAiRewriteResponse($raw, $originalHtml);
         } catch (Throwable $e) {
             Log::warning('[ArticleGateAutoRepair] AI targeted rewrite failed, using deterministic repair', [
                 'article_id' => $article->id,
@@ -229,8 +250,145 @@ TXT;
                 'error' => $e->getMessage(),
             ]);
 
-            return null;
+            return [
+                'valid' => false,
+                'status' => 'error',
+                'html' => null,
+                'reason' => 'AI rewrite gặp lỗi ngoại lệ: '.$e->getMessage(),
+            ];
         }
+    }
+
+    /**
+     * Kiểm tra chặt đầu ra JSON schema và độ toàn vẹn HTML của bước AI tự viết lại.
+     * Nếu sai schema, dính văn hội thoại AI, hoặc HTML bị cắt cụt -> từ chối, giữ bản cũ và chặn đăng.
+     *
+     * @return array{valid: bool, status: string, html: ?string, reason: ?string}
+     */
+    public function validateAiRewriteResponse(string $rawResponse, string $originalHtml): array
+    {
+        if (trim($rawResponse) === '') {
+            return [
+                'valid' => false,
+                'status' => 'invalid',
+                'html' => null,
+                'reason' => 'Đầu ra AI tự viết lại rỗng, không đúng JSON schema.',
+            ];
+        }
+
+        $parsed = app(JsonResponseParser::class)->parse($rawResponse);
+        if (! is_array($parsed)) {
+            return [
+                'valid' => false,
+                'status' => 'invalid',
+                'html' => null,
+                'reason' => 'Đầu ra AI tự viết lại không phải JSON hợp lệ theo schema (có thể là văn hội thoại hoặc bị cắt cụt).',
+            ];
+        }
+
+        $status = strtolower(trim((string) ($parsed['status'] ?? '')));
+        if (! in_array($status, ['repaired', 'unchanged', 'cannot_repair'], true)) {
+            return [
+                'valid' => false,
+                'status' => 'invalid',
+                'html' => null,
+                'reason' => 'Thiếu hoặc sai trường status trong schema đầu ra AI tự viết lại.',
+            ];
+        }
+
+        if ($status === 'cannot_repair') {
+            $reason = trim((string) ($parsed['reason'] ?? ''));
+
+            return [
+                'valid' => false,
+                'status' => 'cannot_repair',
+                'html' => null,
+                'reason' => 'AI báo không thể tự sửa lỗi gate (giữ bản cũ, chặn đăng)'.($reason !== '' ? ': '.$reason : '.'),
+            ];
+        }
+
+        if ($status === 'unchanged') {
+            return [
+                'valid' => true,
+                'status' => 'unchanged',
+                'html' => null,
+                'reason' => null,
+            ];
+        }
+
+        if (! isset($parsed['html']) || ! is_string($parsed['html'])) {
+            return [
+                'valid' => false,
+                'status' => 'invalid',
+                'html' => null,
+                'reason' => 'Schema đầu ra AI tự viết lại thiếu trường html dạng chuỗi.',
+            ];
+        }
+
+        $repairedHtml = trim($parsed['html']);
+        $repairedHtml = (string) (preg_replace('/^```(?:html)?\s*|\s*```$/iu', '', $repairedHtml) ?? $repairedHtml);
+        $repairedHtml = trim($repairedHtml);
+
+        $repairedPlainLen = mb_strlen(trim(strip_tags($repairedHtml)), 'UTF-8');
+        if ($repairedPlainLen < 150) {
+            return [
+                'valid' => false,
+                'status' => 'invalid',
+                'html' => null,
+                'reason' => 'HTML đầu ra AI tự viết lại quá ngắn hoặc rỗng.',
+            ];
+        }
+
+        // Chặn tuyệt đối văn hội thoại / lời phản hồi của AI lọt vào trường html
+        $conversationalMatches = $this->gateService->detectAiConversationalText($repairedHtml);
+        if (! empty($conversationalMatches)) {
+            return [
+                'valid' => false,
+                'status' => 'invalid',
+                'html' => null,
+                'reason' => 'HTML đầu ra AI tự viết lại chứa văn hội thoại của AI: '.implode('; ', array_slice($conversationalMatches, 0, 2)),
+            ];
+        }
+
+        // Kiểm tra HTML không bị cắt cụt giữa thẻ (vd "<p" hoặc "<td" ở cuối chuỗi)
+        if (preg_match('/<[a-zA-Z][^>]*$/u', $repairedHtml)) {
+            return [
+                'valid' => false,
+                'status' => 'invalid',
+                'html' => null,
+                'reason' => 'HTML đầu ra AI tự viết lại bị cắt cụt giữa thẻ HTML.',
+            ];
+        }
+
+        // Kiểm tra không bị cắt cụt mất > 35% nội dung gốc (chống hit max_tokens)
+        $originalWords = $this->formatter->wordCount($originalHtml);
+        $repairedWords = $this->formatter->wordCount($repairedHtml);
+        if ($originalWords >= 300 && $repairedWords < (int) floor($originalWords * 0.65)) {
+            return [
+                'valid' => false,
+                'status' => 'invalid',
+                'html' => null,
+                'reason' => "HTML đầu ra AI tự viết lại bị thiếu hụt nghiêm trọng ({$repairedWords}/{$originalWords} từ).",
+            ];
+        }
+
+        // Kiểm tra không làm mất câu trả lời FAQ so với bản gốc
+        $faqIssues = $this->gateService->findIncompleteHtmlFaqQuestions($repairedHtml);
+        if (! empty($faqIssues)) {
+            return [
+                'valid' => false,
+                'status' => 'invalid',
+                'html' => null,
+                'reason' => 'HTML đầu ra AI tự viết lại có câu hỏi FAQ bị thiếu câu trả lời: '.implode('; ', $faqIssues),
+            ];
+        }
+
+        return [
+            'valid' => true,
+            'status' => 'repaired',
+            'html' => $repairedHtml,
+            'reason' => null,
+        ];
     }
 
     /**
@@ -622,6 +780,19 @@ TXT;
         return $updated ?? $article->fresh(['keyword', 'website', 'brandKnowledge']) ?? $article;
     }
 
+    protected function recordRewriteRejection(Article $article, string $reason): void
+    {
+        $this->mutationService->mutate($article->id, function (Article $locked) use ($reason) {
+            $status = (array) ($locked->pipeline_status ?? []);
+            $repair = (array) ($status['gate_auto_repair'] ?? []);
+            $repair['rewrite_output_invalid'] = true;
+            $repair['rewrite_rejected_reason'] = $reason;
+            $repair['rewrite_rejected_at'] = now()->toIso8601String();
+            $status['gate_auto_repair'] = $repair;
+            $locked->forceFill(['pipeline_status' => $status])->save();
+        });
+    }
+
     /**
      * @param  array<int, string>  $initialFailed
      * @param  array<int, string>  $finalFailed
@@ -631,9 +802,10 @@ TXT;
         int $roundsRun,
         array $initialFailed,
         array $finalFailed,
-        bool $autoRepairablePassed
+        bool $autoRepairablePassed,
+        ?string $rewriteRejectedReason = null
     ): void {
-        $this->mutationService->mutate($article->id, function (Article $locked) use ($roundsRun, $initialFailed, $finalFailed, $autoRepairablePassed) {
+        $this->mutationService->mutate($article->id, function (Article $locked) use ($roundsRun, $initialFailed, $finalFailed, $autoRepairablePassed, $rewriteRejectedReason) {
             $status = (array) ($locked->pipeline_status ?? []);
             $status['gate_auto_repair'] = [
                 'rounds_run' => $roundsRun,
@@ -641,6 +813,8 @@ TXT;
                 'initial_failed_gates' => $initialFailed,
                 'final_failed_gates' => $finalFailed,
                 'auto_repairable_passed' => $autoRepairablePassed,
+                'rewrite_output_invalid' => $rewriteRejectedReason !== null,
+                'rewrite_rejected_reason' => $rewriteRejectedReason,
                 'repaired_at' => now()->toIso8601String(),
             ];
             $locked->forceFill(['pipeline_status' => $status])->save();

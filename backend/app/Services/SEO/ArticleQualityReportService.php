@@ -41,7 +41,20 @@ class ArticleQualityReportService
         $readabilityScore = 0;
         $readabilityScore += $this->check($checks, 'word_count_ok', $wordCount >= config('quality.min_word_count'), 10, 'Đạt số từ tối thiểu', null, 'readability');
         $readabilityScore += $this->check($checks, 'heading_structure_ok', $headingCount >= config('quality.min_heading_count'), 10, 'Đủ heading chính', null, 'readability');
-        $readabilityScore += $this->check($checks, 'faq_exists', ! config('quality.faq_required') || ! empty($article->faqs), 5, 'FAQ đạt yêu cầu', null, 'readability');
+        $publishGateService = app(PublishContentGateService::class);
+        $incompleteHtmlFaqs = $publishGateService->findIncompleteHtmlFaqQuestions((string) $article->content);
+        $hasEmptyJsonFaq = false;
+        foreach ((array) ($article->faqs ?? []) as $faqItem) {
+            if (is_array($faqItem) && trim((string) ($faqItem['question'] ?? '')) !== '') {
+                $ans = trim(strip_tags((string) ($faqItem['answer'] ?? '')));
+                if (mb_strlen($ans, 'UTF-8') < 10) {
+                    $hasEmptyJsonFaq = true;
+                    break;
+                }
+            }
+        }
+        $faqPassed = (! config('quality.faq_required') || ! empty($article->faqs)) && empty($incompleteHtmlFaqs) && ! $hasEmptyJsonFaq;
+        $readabilityScore += $this->check($checks, 'faq_exists', $faqPassed, 5, $faqPassed ? 'FAQ đạt yêu cầu' : 'FAQ thiếu câu trả lời hoàn chỉnh', null, 'readability');
         $readabilityScore += $this->check($checks, 'no_placeholder_text', ! preg_match('/lorem ipsum|placeholder|TODO/i', (string) $article->content), 5, 'Không có placeholder text', null, 'readability');
 
         $mediaScore = 0;

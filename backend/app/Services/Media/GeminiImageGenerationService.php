@@ -2,6 +2,7 @@
 
 namespace App\Services\Media;
 
+use App\Enums\MediaSourceType;
 use App\Jobs\Media\DownloadImageJob;
 use App\Models\Article;
 use App\Models\MediaAsset;
@@ -158,7 +159,7 @@ class GeminiImageGenerationService
                 [
                     'workspace_id' => $article->workspace_id,
                     'campaign_id' => $article->campaign_id,
-                    'source_type' => 'brand_library',
+                    'source_type' => $localPath !== '' ? MediaSourceType::UPLOADED->value : MediaSourceType::EXTERNAL_URL->value,
                     'local_path' => $localPath !== '' ? $localPath : null,
                     'alt_text' => trim((string) ($item['alt'] ?? '')) ?: ($article->focus_keyword ?: $article->title),
                     'caption' => trim((string) ($item['caption'] ?? '')) ?: null,

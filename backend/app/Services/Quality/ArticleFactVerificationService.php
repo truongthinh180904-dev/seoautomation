@@ -682,13 +682,21 @@ class ArticleFactVerificationService
 
     /**
      * Đảm bảo cuối bài (trước hộp Disclaimer nếu có) có mục <h2>Nguồn tham khảo</h2>
-     * chỉ liệt kê các nguồn thật đã xác minh trong article_facts (ưu tiên bệnh viện/cơ quan chính thức, loại Facebook/YouTube).
+     * CHỈ liệt kê các nguồn thật không phải đối thủ và THỰC SỰ ĐƯỢC SỬ DỤNG trong nội dung bài viết.
+     * Nếu không có nguồn hợp lệ nào được sử dụng -> xóa mục Nguồn tham khảo cũ (nếu có).
      */
     public function appendOrRefreshReferenceSection(string $htmlContent, Article $article): string
     {
         if (trim($htmlContent) === '') {
             return $htmlContent;
         }
+
+        // Xóa mục Nguồn tham khảo cũ trước khi phân tích thân bài
+        $cleaned = (string) preg_replace(
+            '/\s*<h2[^>]*>\s*Nguồn\s+tham\s+khảo\s*<\/h2>\s*(?:<ul\b[^>]*>[\s\S]*?<\/ul>|<ol\b[^>]*>[\s\S]*?<\/ol>|<p\b[^>]*>[\s\S]*?<\/p>)?/iu',
+            "\n",
+            $htmlContent
+        );
 
         $verifiedFacts = ArticleFact::query()
             ->where('article_id', $article->id)
@@ -697,28 +705,59 @@ class ArticleFactVerificationService
             ->orderBy('id')
             ->get();
 
+        $competitorDomains = $this->collectCompetitorDomainsForArticle($article, $verifiedFacts);
+
+        $bodySpaced = trim((string) preg_replace(
+            '/\s+/u',
+            ' ',
+            html_entity_decode((string) preg_replace('/<[^>]+>/u', ' ', $cleaned), ENT_QUOTES | ENT_HTML5, 'UTF-8')
+        ));
+        $bodyLower = mb_strtolower($bodySpaced, 'UTF-8');
+
         $uniqueSources = [];
         foreach ($verifiedFacts as $fact) {
             $url = trim((string) $fact->source_url);
             if ($url === '' || ! str_starts_with($url, 'http') || $this->authorityPolicy->isExcludedDomain($url)) {
                 continue;
             }
+
+            $domain = $this->authorityPolicy->extractDomain($url);
+            if ($domain === '') {
+                continue;
+            }
+
+            $tier = $this->authorityPolicy->authorityTier($url);
+
+            // Loại bỏ website đối thủ (CompetitorAnalysis / SERP thương mại Tier 3)
+            if ($tier >= 2 && in_array($domain, $competitorDomains, true)) {
+                continue;
+            }
+            if ($fact->source_origin === ArticleFact::ORIGIN_SERP && $tier >= 3) {
+                continue;
+            }
+
             $normKey = rtrim(strtolower($url), '/');
             if (isset($uniqueSources[$normKey])) {
                 continue;
             }
-            $domain = $this->authorityPolicy->extractDomain($url);
+
             $title = trim((string) ($fact->source_title ?: $domain));
+
+            // Chỉ giữ nguồn THỰC SỰ ĐƯỢC SỬ DỤNG trong nội dung bài viết
+            if (! $this->isSourceUsedInArticleBody($url, $domain, $title, $bodyLower, $bodySpaced, $verifiedFacts)) {
+                continue;
+            }
+
             $uniqueSources[$normKey] = [
                 'url' => $url,
                 'title' => $title,
                 'domain' => $domain,
-                'tier' => $this->authorityPolicy->authorityTier($url),
+                'tier' => $tier,
             ];
         }
 
         if (empty($uniqueSources)) {
-            return $htmlContent;
+            return trim($cleaned);
         }
 
         $sources = array_values($uniqueSources);
@@ -738,13 +777,6 @@ class ArticleFactVerificationService
 
         $refBlock = "\n<h2>Nguồn tham khảo</h2>\n<ul>\n".implode("\n", $itemsHtml)."\n</ul>\n";
 
-        // Xóa mục Nguồn tham khảo cũ (nếu đã có) để thay bằng danh sách sạch đã kiểm chứng
-        $cleaned = (string) preg_replace(
-            '/\s*<h2[^>]*>\s*Nguồn\s+tham\s+khảo\s*<\/h2>\s*(?:<ul\b[^>]*>[\s\S]*?<\/ul>|<ol\b[^>]*>[\s\S]*?<\/ol>|<p\b[^>]*>[\s\S]*?<\/p>)?/iu',
-            "\n",
-            $htmlContent
-        );
-
         // Chèn trước <blockquote> disclaimer ở cuối bài nếu có
         if (preg_match('/(<blockquote\b[^>]*>[\s\S]*?<\/blockquote>\s*)$/iu', $cleaned, $m, PREG_OFFSET_CAPTURE)) {
             $pos = $m[0][1];
@@ -753,6 +785,122 @@ class ArticleFactVerificationService
         }
 
         return trim($cleaned.$refBlock);
+    }
+
+    /**
+     * Kiểm tra một nguồn tham khảo có thực sự được sử dụng/trích dẫn trong thân bài viết hay không.
+     *
+     * @param  Collection<int, ArticleFact>  $verifiedFacts
+     */
+    public function isSourceUsedInArticleBody(
+        string $url,
+        string $domain,
+        string $label,
+        string $bodyLower,
+        string $bodyPlain,
+        Collection $verifiedFacts
+    ): bool {
+        if ($bodyLower === '') {
+            return false;
+        }
+
+        // 1. Trích dẫn trực tiếp URL hoặc tên miền trong thân bài
+        if ($domain !== '' && str_contains($bodyLower, mb_strtolower($domain, 'UTF-8'))) {
+            return true;
+        }
+        $normUrl = rtrim(mb_strtolower($url, 'UTF-8'), '/');
+        if ($normUrl !== '' && str_contains($bodyLower, $normUrl)) {
+            return true;
+        }
+
+        // 2. Có ít nhất 1 fact của nguồn này thực sự được dùng trong 1 câu của thân bài
+        $sourceFacts = $verifiedFacts->filter(function (ArticleFact $f) use ($normUrl, $domain): bool {
+            $fUrl = rtrim(mb_strtolower(trim((string) $f->source_url), 'UTF-8'), '/');
+            $fDomain = $this->authorityPolicy->extractDomain((string) $f->source_url);
+
+            return ($normUrl !== '' && $fUrl === $normUrl) || ($domain !== '' && $fDomain === $domain);
+        });
+
+        if ($sourceFacts->isEmpty()) {
+            return false;
+        }
+
+        $bodySentences = preg_split('/(?<=[\.\!\?])\s+|\n+/u', $bodyPlain) ?: [$bodyPlain];
+
+        foreach ($sourceFacts as $fact) {
+            $factText = trim((string) $fact->quote_text.' '.(string) $fact->claim_text);
+            $factPairs = $this->extractNumberUnitPairs($factText);
+            $factNegation = $this->detectNegation((string) $fact->quote_text);
+
+            foreach ($bodySentences as $sent) {
+                $sentClean = trim($sent);
+                if (mb_strlen($sentClean, 'UTF-8') < 15) {
+                    continue;
+                }
+
+                $overlap = $this->computeTokenOverlap($sentClean, $factText);
+                if ($overlap >= 0.45) {
+                    return true;
+                }
+
+                if (! empty($factPairs) && $overlap >= 0.25 && $this->detectNegation($sentClean) === $factNegation) {
+                    $sentPairs = $this->extractNumberUnitPairs($sentClean);
+                    if (! empty(array_intersect($sentPairs, $factPairs))) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Thu thập các tên miền đối thủ (CompetitorAnalysis + content_brief.competitor_urls + SERP Tier 3)
+     * để loại khỏi mục Nguồn tham khảo.
+     *
+     * @param  Collection<int, ArticleFact>  $verifiedFacts
+     * @return array<int, string>
+     */
+    protected function collectCompetitorDomainsForArticle(Article $article, Collection $verifiedFacts): array
+    {
+        $urls = array_merge(
+            (array) data_get($article->outline, 'content_brief.competitor_urls', []),
+            (array) data_get($article->pipeline_status, 'content_brief.competitor_urls', [])
+        );
+
+        if ($article->keyword_id) {
+            $compUrls = \App\Models\CompetitorAnalysis::where('keyword_id', $article->keyword_id)
+                ->pluck('url')
+                ->filter()
+                ->all();
+            $urls = array_merge($urls, $compUrls);
+        }
+
+        $domains = [];
+        foreach ($urls as $u) {
+            $d = $this->authorityPolicy->extractDomain((string) $u);
+            if ($d !== '') {
+                $domains[] = $d;
+            }
+        }
+
+        foreach ($verifiedFacts as $fact) {
+            if ($fact->source_origin === ArticleFact::ORIGIN_SERP && $this->authorityPolicy->authorityTier((string) $fact->source_url) >= 3) {
+                $d = $this->authorityPolicy->extractDomain((string) $fact->source_url);
+                if ($d !== '') {
+                    $domains[] = $d;
+                }
+            }
+        }
+
+        $ownUrl = (string) ($article->website?->domain ?: $article->website?->url ?: '');
+        $ownDomain = $this->authorityPolicy->extractDomain($ownUrl);
+        if ($ownDomain !== '') {
+            $domains = array_values(array_filter($domains, static fn (string $d): bool => $d !== $ownDomain));
+        }
+
+        return array_values(array_unique($domains));
     }
 
     /**

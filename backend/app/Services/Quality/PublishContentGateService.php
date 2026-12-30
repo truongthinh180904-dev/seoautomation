@@ -41,6 +41,7 @@ class PublishContentGateService
             : ($article->website_id ? Website::find($article->website_id) : null);
 
         $checks = [
+            $this->checkAiConversationalText($article),
             $this->checkPricePromiseAndAccuracy($article, $brand),
             $this->checkTopListPromise($article),
             $this->checkUnverifiedClaims($article, $brand),
@@ -50,6 +51,8 @@ class PublishContentGateService
             $this->checkTimelineConsistency($article),
             $this->checkNoDuplicateImages($article),
             $this->checkCtaTopicAlignment($article),
+            $this->checkFaqAnswersComplete($article),
+            $this->checkReferencesCleanAndUsed($article),
         ];
 
         $blockingErrors = [];
@@ -67,7 +70,92 @@ class PublishContentGateService
     }
 
     /**
-     * Gate 1: Hứa giá mà không có giá thật HOẶC giá nêu trong bài không khớp pricing_info đã nhập.
+     * Gate 0: Phát hiện văn hội thoại / lời phản hồi của AI lọt vào nội dung bài viết
+     * hoặc bước tự viết lại trả về đầu ra sai schema.
+     */
+    protected function checkAiConversationalText(Article $article): array
+    {
+        $html = (string) $article->content;
+        $matches = $this->detectAiConversationalText($html);
+        $rewriteInvalid = (bool) data_get($article->pipeline_status, 'gate_auto_repair.rewrite_output_invalid', false);
+        $rewriteReason = trim((string) data_get($article->pipeline_status, 'gate_auto_repair.rewrite_rejected_reason', ''));
+
+        $details = $matches;
+        if ($rewriteInvalid) {
+            $details[] = $rewriteReason !== ''
+                ? $rewriteReason
+                : 'Đầu ra bước tự viết lại sai schema; đã giữ bản cũ và chặn đăng.';
+        }
+
+        if (! empty($details)) {
+            $summary = ! empty($matches)
+                ? 'Chặn đăng: Phát hiện văn hội thoại / lời phản hồi của AI lọt vào nội dung bài viết.'
+                : 'Chặn đăng: Đầu ra AI tự viết lại không hợp lệ theo schema (đã giữ bản cũ).';
+
+            return [
+                'key' => 'no_ai_conversational_text',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => $summary,
+                'details' => array_values(array_unique($details)),
+            ];
+        }
+
+        return [
+            'key' => 'no_ai_conversational_text',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Không phát hiện văn hội thoại của AI trong nội dung bài viết',
+        ];
+    }
+
+    /**
+     * Quét HTML bài viết để phát hiện lời phản hồi / giải thích / văn hội thoại của AI.
+     *
+     * @return array<int, string>
+     */
+    public function detectAiConversationalText(string $html): array
+    {
+        $trimmed = trim($html);
+        if ($trimmed === '') {
+            return [];
+        }
+
+        $found = [];
+
+        // 1. Văn bản trần nằm trước thẻ HTML đầu tiên chứa dấu hiệu lời phản hồi AI
+        if (preg_match('/^([^<]{15,})/u', $trimmed, $leadingMatch)) {
+            $leading = trim($leadingMatch[1]);
+            if (preg_match('/(?:tôi\s+(?:không|đã|sẽ|xin|trả\s+về)|vì\s+vậy\s+tôi|dưới\s+đây\s+là|chắc\s+chắn\s+rồi|html\s+bài\s+viết|lỗi\s+(?:gate|giá)|article_facts|fact\s*#\d+|here\s+is|i\s+cannot|as\s+an\s+ai)/iu', $leading)) {
+                $found[] = 'Đoạn mở đầu chứa lời phản hồi của AI: "'.mb_substr($leading, 0, 140, 'UTF-8').'"';
+            }
+        }
+
+        // 2. Các mẫu văn hội thoại / meta-commentary của AI ở bất kỳ đâu trong bài
+        $plainText = $this->htmlToSpacedPlainText($trimmed);
+        $patterns = [
+            '/tôi\s+không\s+(?:thể\s+)?tìm\s+thấy\s+(?:lỗi|giá|mục)/iu' => 'Lời giải thích của AI ("Tôi không tìm thấy lỗi/giá...")',
+            '/tôi\s+không\s+thấy\s+(?:lỗi|giá)\s+["“]/iu' => 'Lời giải thích của AI ("Tôi không thấy lỗi/giá...")',
+            '/vì\s+vậy\s+tôi\s+trả\s+về\s+nguyên\s+văn/iu' => 'Lời phản hồi của AI ("Vì vậy tôi trả về nguyên văn...")',
+            '/không\s+có\s+thay\s+đổi\s+nào\s+cần\s+thiết\s+để\s+khắc\s+phục\s+lỗi\s+gate/iu' => 'Bình luận kỹ thuật về gate của AI',
+            '/trong\s+html\s+bài\s+viết\s+hiện\s+tại/iu' => 'Nhắc trực tiếp "HTML bài viết hiện tại"',
+            '/\barticle_facts\b|\bfact\s*#\d+\b|\bpublish\s+gate\b/iu' => 'Nhắc thuật ngữ nội bộ hệ thống (article_facts / Fact # / Publish Gate)',
+            '/(?:^|[\.\!\?\n]\s*)(?:dưới\s+đây\s+là\s+(?:bài\s+viết|phiên\s+bản|nội\s+dung\s+html)\s+(?:đã\s+(?:chỉnh\s+sửa|viết\s+lại|sửa\s+sạch|hoàn\s+thiện)|sau\s+khi\s+sửa)|chắc\s+chắn\s+rồi[,\!]|tôi\s+đã\s+(?:viết\s+lại|chỉnh\s+sửa|cập\s+nhật)\s+(?:bài\s+viết|html)|như\s+bạn\s+đã\s+yêu\s+cầu)/iu' => 'Câu mở đầu hội thoại của AI',
+            '/\b(?:here\s+is\s+the\s+(?:rewritten|updated|revised)\s+(?:html|article)|i\s+cannot\s+find\s+the\s+(?:price|error)|as\s+an\s+ai\s+(?:language\s+)?model)\b/iu' => 'Lời phản hồi hội thoại tiếng Anh của AI',
+        ];
+
+        foreach ($patterns as $pattern => $label) {
+            if (preg_match($pattern, $plainText, $m)) {
+                $found[] = $label.': "'.trim($m[0]).'"';
+            }
+        }
+
+        return array_values(array_unique($found));
+    }
+
+    /**
+     * Gate 1: Hứa giá mà không có giá thật HOẶC giá nêu trong bài không khớp pricing_info đã nhập
+     * HOẶC dùng giá của loại dịch vụ khác (vd: giá chung cư áp cho nhà máy).
      */
     protected function checkPricePromiseAndAccuracy(Article $article, ?BrandKnowledgeBase $brand): array
     {
@@ -78,10 +166,41 @@ class PublishContentGateService
         ]));
 
         $promisesPrice = (bool) preg_match('/bảng\s+giá|bảng\s+chi\s+phí|giá\s+chi\s+tiết|báo\s+giá|chi\s+phí\s+tham\s+khảo|(?:mức\s+)?giá\s+tham\s+khảo|dự\s+toán\s+chi\s+phí|ước\s+tính\s+chi\s+phí|chi\s+phí\s+dự\s+kiến|chi\s+phí\s+dịch\s+vụ/iu', $metaText);
-        $plainContent = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $article->content)));
+        $plainContent = $this->htmlToSpacedPlainText((string) $article->content);
         $articlePrices = $this->extractPriceValues($plainContent);
 
+        $declaredEntries = $this->collectDeclaredPricingEntries($brand);
+        $declaredRanges = [];
+        foreach ($declaredEntries as $entry) {
+            foreach ($entry['ranges'] as $r) {
+                $declaredRanges[] = $r;
+            }
+        }
+
+        $articleService = $this->resolveArticleServiceProfile($article, $brand);
+        $hasSurveyNotice = (bool) preg_match('/cần\s+khảo\s+sát|khảo\s+sát\s+(?:thực\s+tế|trực\s+tiếp|miễn\s+phí|riêng)|liên\s+hệ\s+.*khảo\s+sát/iu', $plainContent);
+
         if ($promisesPrice && empty($articlePrices)) {
+            $applicableEntries = $this->filterPricingEntriesForService($declaredEntries, $articleService);
+            // Nếu chưa có bảng giá riêng cho đúng loại dịch vụ và bài đã ghi rõ cần khảo sát -> hợp lệ
+            if (empty($applicableEntries) && $articleService['has_specific_service'] && $hasSurveyNotice) {
+                return [
+                    'key' => 'price_promise_verified',
+                    'passed' => true,
+                    'status' => 'passed',
+                    'message' => 'Chưa có bảng giá riêng cho loại dịch vụ mục tiêu; bài viết đã ghi rõ cần khảo sát thực tế',
+                ];
+            }
+
+            if (empty($applicableEntries) && $articleService['has_specific_service'] && ! $hasSurveyNotice) {
+                return [
+                    'key' => 'price_promise_verified',
+                    'passed' => false,
+                    'status' => 'failed',
+                    'message' => 'Chặn đăng: Chưa có giá đúng loại dịch vụ ('.$articleService['label'].'); cần ghi rõ cần khảo sát thực tế thay vì hứa bảng giá.',
+                ];
+            }
+
             return [
                 'key' => 'price_promise_verified',
                 'passed' => false,
@@ -99,11 +218,7 @@ class PublishContentGateService
             ];
         }
 
-        // Thu thập toàn bộ mức giá / khoảng giá đã khai báo trong pricing_info và product_catalog
-        $declaredPricingText = $this->collectDeclaredPricingText($brand);
-        $declaredRanges = $this->extractPriceRanges($declaredPricingText);
-
-        if (trim($declaredPricingText) === '' || empty($declaredRanges)) {
+        if (empty($declaredRanges)) {
             return [
                 'key' => 'price_promise_verified',
                 'passed' => false,
@@ -114,9 +229,34 @@ class PublishContentGateService
         }
 
         $mismatches = [];
+        $serviceMismatches = [];
+
         foreach ($articlePrices as $priceItem) {
             if (! $this->priceMatchesDeclaredRanges($priceItem['amount'], $priceItem['currency'], $declaredRanges)) {
                 $mismatches[] = $priceItem['raw'];
+
+                continue;
+            }
+
+            // Kiểm tra loại dịch vụ: giá của loại dịch vụ khác (vd: chung cư) KHÔNG được dùng cho loại dịch vụ của bài (vd: nhà máy)
+            if ($articleService['has_specific_service']) {
+                $matchingEntries = $this->findEntriesMatchingPrice($priceItem['amount'], $priceItem['currency'], $declaredEntries);
+                $hasCompatibleService = false;
+                $conflictingServices = [];
+
+                foreach ($matchingEntries as $entry) {
+                    if ($this->isPricingEntryCompatibleWithService($entry, $articleService)) {
+                        $hasCompatibleService = true;
+                        break;
+                    }
+                    if ($entry['service_label'] !== '') {
+                        $conflictingServices[] = $entry['service_label'];
+                    }
+                }
+
+                if (! $hasCompatibleService && ! empty($conflictingServices)) {
+                    $serviceMismatches[] = $priceItem['raw'].' (thuộc: '.implode(', ', array_unique($conflictingServices)).')';
+                }
             }
         }
 
@@ -130,11 +270,21 @@ class PublishContentGateService
             ];
         }
 
+        if (! empty($serviceMismatches)) {
+            return [
+                'key' => 'price_promise_verified',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Giá nêu trong bài gắn với loại dịch vụ khác, không áp dụng cho "'.$articleService['label'].'" (khi không có giá đúng loại phải ghi cần khảo sát): '.implode('; ', array_unique($serviceMismatches)),
+                'details' => array_values(array_unique($serviceMismatches)),
+            ];
+        }
+
         return [
             'key' => 'price_promise_verified',
             'passed' => true,
             'status' => 'passed',
-            'message' => 'Số liệu giá trong bài khớp với pricing_info đã nhập',
+            'message' => 'Số liệu giá trong bài khớp với pricing_info và đúng loại dịch vụ đã khai báo',
         ];
     }
 
@@ -580,6 +730,232 @@ class PublishContentGateService
     }
 
     /**
+     * Gate 10: FAQ không có câu trả lời (trong HTML hoặc dữ liệu faqs) thì chặn đăng.
+     */
+    protected function checkFaqAnswersComplete(Article $article): array
+    {
+        $issues = [];
+
+        // 1. Kiểm tra dữ liệu structured faqs (nếu có)
+        foreach ((array) ($article->faqs ?? []) as $idx => $faq) {
+            if (! is_array($faq)) {
+                continue;
+            }
+            $question = trim((string) ($faq['question'] ?? ''));
+            $answer = trim(html_entity_decode(strip_tags((string) ($faq['answer'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if ($question !== '' && mb_strlen($answer, 'UTF-8') < 10) {
+                $issues[] = 'FAQ JSON #'.($idx + 1).' ("'.$question.'") thiếu câu trả lời.';
+            }
+        }
+
+        // 2. Kiểm tra mục FAQ trong HTML bài viết
+        foreach ($this->findIncompleteHtmlFaqQuestions((string) $article->content) as $q) {
+            $issues[] = 'Câu hỏi FAQ trong nội dung chưa có câu trả lời: "'.$q.'"';
+        }
+
+        if (! empty($issues)) {
+            return [
+                'key' => 'faq_answers_complete',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Mục FAQ có câu hỏi không có câu trả lời hoàn chỉnh — '.implode('; ', $issues),
+                'details' => $issues,
+            ];
+        }
+
+        return [
+            'key' => 'faq_answers_complete',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Tất cả câu hỏi FAQ đều có câu trả lời hoàn chỉnh',
+        ];
+    }
+
+    /**
+     * Tìm các câu hỏi trong phần <h2>Câu hỏi thường gặp / FAQ</h2> của HTML không có câu trả lời
+     * hoặc bị cắt cụt thẻ (ví dụ "<p" chưa đóng).
+     *
+     * @return array<int, string>
+     */
+    public function findIncompleteHtmlFaqQuestions(string $html): array
+    {
+        if (trim($html) === '') {
+            return [];
+        }
+
+        if (! preg_match('/<h2\b[^>]*>[^<]*(?:câu\s+hỏi\s+thường\s+gặp|\bfaq\b|hỏi\s+đáp|giải\s+đáp\s+thắc\s+mắc)[^<]*<\/h2>([\s\S]*?)(?=<h2\b|<blockquote\b|$)/iu', $html, $secMatch)) {
+            return [];
+        }
+
+        $faqSection = $secMatch[1];
+        if (! preg_match_all('/<(h3|h4|dt)\b[^>]*>([\s\S]*?)<\/\1>/iu', $faqSection, $qMatches, PREG_OFFSET_CAPTURE)) {
+            return [];
+        }
+
+        $incomplete = [];
+        $count = count($qMatches[0]);
+
+        for ($i = 0; $i < $count; $i++) {
+            $questionText = trim(html_entity_decode(strip_tags($qMatches[2][$i][0]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $startPos = $qMatches[0][$i][1] + strlen($qMatches[0][$i][0]);
+            $endPos = ($i + 1 < $count) ? $qMatches[0][$i + 1][1] : strlen($faqSection);
+            $answerSlice = substr($faqSection, $startPos, max(0, $endPos - $startPos));
+
+            // Thẻ mở bị cắt cụt (vd "<p" không có ">")
+            $hasTruncatedTag = (bool) preg_match('/<[a-zA-Z][^>]*$/u', trim($answerSlice));
+            $answerPlain = $this->htmlToSpacedPlainText($answerSlice);
+
+            if ($hasTruncatedTag || mb_strlen($answerPlain, 'UTF-8') < 10) {
+                $incomplete[] = $questionText !== '' ? $questionText : 'Câu hỏi #'.($i + 1);
+            }
+        }
+
+        return $incomplete;
+    }
+
+    /**
+     * Gate 11: Mục Nguồn tham khảo KHÔNG được liệt kê website đối thủ và chỉ giữ nguồn thực sự được sử dụng trong bài.
+     */
+    protected function checkReferencesCleanAndUsed(Article $article): array
+    {
+        $html = (string) $article->content;
+        if ($html === '' || ! preg_match('/<h2\b[^>]*>\s*Nguồn\s+tham\s+khảo\s*<\/h2>([\s\S]*?)(?=<h2\b|<blockquote\b|$)/iu', $html, $refMatch)) {
+            return [
+                'key' => 'references_clean_and_used',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Không có mục nguồn tham khảo vi phạm',
+            ];
+        }
+
+        $refSection = $refMatch[1];
+        if (! preg_match_all('/<a\b[^>]*\bhref\s*=\s*(["\'])(https?:\/\/[^"\']+)\1[^>]*>([\s\S]*?)<\/a>/iu', $refSection, $links, PREG_SET_ORDER)) {
+            return [
+                'key' => 'references_clean_and_used',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Không có liên kết nguồn tham khảo vi phạm',
+            ];
+        }
+
+        $authority = app(SourceAuthorityPolicyService::class);
+        $competitorDomains = $this->collectCompetitorDomains($article);
+
+        // Tách phần thân bài (loại bỏ mục Nguồn tham khảo) để kiểm tra nguồn có thật sự được dùng hay không
+        $bodyWithoutRefs = (string) preg_replace(
+            '/<h2\b[^>]*>\s*Nguồn\s+tham\s+khảo\s*<\/h2>[\s\S]*?(?=<h2\b|<blockquote\b|$)/iu',
+            '',
+            $html
+        );
+        $bodyPlain = $this->htmlToSpacedPlainText($bodyWithoutRefs);
+        $bodyLower = mb_strtolower($bodyPlain, 'UTF-8');
+
+        $facts = \App\Models\ArticleFact::query()
+            ->where('article_id', $article->id)
+            ->where('verification_status', \App\Models\ArticleFact::STATUS_VERIFIED)
+            ->get();
+        $factVerifier = app(ArticleFactVerificationService::class);
+
+        $competitorFound = [];
+        $unusedFound = [];
+
+        foreach ($links as $link) {
+            $url = trim(html_entity_decode($link[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $label = trim(html_entity_decode(strip_tags($link[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $domain = $authority->extractDomain($url);
+
+            if ($domain === '' || $authority->isExcludedDomain($url)) {
+                $competitorFound[] = $domain ?: $url;
+
+                continue;
+            }
+
+            // Nếu domain nằm trong danh sách đối thủ SERP / CompetitorAnalysis (và không phải cơ quan chính thức Tier 1 .gov/.edu/.org) -> CHẶN
+            $isOfficialTier1 = $authority->authorityTier($url) === 1;
+            if (! $isOfficialTier1 && in_array($domain, $competitorDomains, true)) {
+                $competitorFound[] = $domain;
+
+                continue;
+            }
+
+            // Nếu bài có article_facts: kiểm tra nguồn này có thật sự được dùng trong thân bài không
+            if ($facts->isNotEmpty()) {
+                $usedInBody = $factVerifier->isSourceUsedInArticleBody($url, $domain, $label, $bodyLower, $bodyPlain, $facts);
+                if (! $usedInBody) {
+                    $unusedFound[] = $domain;
+                }
+            }
+        }
+
+        $details = [];
+        if (! empty($competitorFound)) {
+            $details[] = 'Nguồn là đối thủ/không hợp lệ: '.implode(', ', array_values(array_unique($competitorFound)));
+        }
+        if (! empty($unusedFound)) {
+            $details[] = 'Nguồn không được sử dụng trong nội dung bài: '.implode(', ', array_values(array_unique($unusedFound)));
+        }
+
+        if (! empty($details)) {
+            return [
+                'key' => 'references_clean_and_used',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Mục Nguồn tham khảo không hợp lệ — '.implode(' | ', $details),
+                'details' => $details,
+            ];
+        }
+
+        return [
+            'key' => 'references_clean_and_used',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Mục Nguồn tham khảo sạch, không chứa đối thủ và chỉ giữ nguồn thực sự dùng',
+        ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function collectCompetitorDomains(Article $article): array
+    {
+        $authority = app(SourceAuthorityPolicyService::class);
+        $domains = [];
+
+        foreach ($this->collectCompetitorUrls($article) as $url) {
+            $d = $authority->extractDomain($url);
+            if ($d !== '') {
+                $domains[] = $d;
+            }
+        }
+
+        // Bổ sung các nguồn SERP thương mại (không phải Tier 1/Tier 2 uy tín) từ article_facts
+        $serpFactUrls = \App\Models\ArticleFact::query()
+            ->where('article_id', $article->id)
+            ->where('source_origin', \App\Models\ArticleFact::ORIGIN_SERP)
+            ->pluck('source_url')
+            ->filter()
+            ->all();
+
+        foreach ($serpFactUrls as $url) {
+            if ($authority->authorityTier((string) $url) >= 3) {
+                $d = $authority->extractDomain((string) $url);
+                if ($d !== '') {
+                    $domains[] = $d;
+                }
+            }
+        }
+
+        // Loại bỏ domain của chính website doanh nghiệp
+        $ownUrl = (string) ($article->website?->domain ?: $article->website?->url ?: '');
+        $ownDomain = $authority->extractDomain($ownUrl);
+        if ($ownDomain !== '') {
+            $domains = array_values(array_filter($domains, static fn (string $d): bool => $d !== $ownDomain));
+        }
+
+        return array_values(array_unique($domains));
+    }
+
+    /**
      * Trích xuất các mục thực thể trong bài dạng Top (từ heading đánh số hoặc <ol><li>).
      *
      * @return array<int, string>
@@ -751,6 +1127,22 @@ class PublishContentGateService
     }
 
     /**
+     * Chuyển HTML sang văn bản thuần có chèn khoảng trắng giữa mọi thẻ HTML
+     * để tránh dính số giữa các ô bảng (vd: "12 giờ</td><td>16.500.000 đồng" -> "giờ16.500.000 đồng").
+     */
+    protected function htmlToSpacedPlainText(string $html): string
+    {
+        if ($html === '') {
+            return '';
+        }
+
+        $spaced = (string) preg_replace('/<[^>]+>/u', ' ', $html);
+        $decoded = html_entity_decode($spaced, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim((string) preg_replace('/\s+/u', ' ', $decoded));
+    }
+
+    /**
      * Trích xuất toàn bộ giá trị tiền tệ nêu trong văn bản.
      *
      * @return array<int, array{raw: string, amount: float, currency: string}>
@@ -764,7 +1156,7 @@ class PublishContentGateService
         $results = [];
 
         // Khớp dạng khoảng giá: "3.500.000 - 4.500.000 VNĐ" hoặc "15 - 25 triệu"
-        $rangePattern = '/\b(\d+(?:[.,]\d+)*)\s*(?:-|–|—|đến|tới)\s*(\d+(?:[.,]\d+)*)\s*(triệu(?:\s*đồng)?|nghìn(?:\s*đồng)?|ngàn(?:\s*đồng)?|vnđ|vnd|đồng|đ(?=\/|\s|$|[.,;])|usd|\$)/iu';
+        $rangePattern = '/(?<![\p{L}\p{N}.,])(\d+(?:[.,]\d+)*)\s*(?:-|–|—|đến|tới)\s*(\d+(?:[.,]\d+)*)\s*(triệu(?:\s*đồng)?|nghìn(?:\s*đồng)?|ngàn(?:\s*đồng)?|vnđ|vnd|đồng|đ(?=\/|\s|$|[.,;])|usd|\$)/iu';
         $maskedText = preg_replace_callback($rangePattern, function (array $m) use (&$results) {
             $unit = $m[3];
             $p1 = $this->parsePriceNumber($m[1], $unit);
@@ -780,7 +1172,7 @@ class PublishContentGateService
         }, $text) ?? $text;
 
         // Khớp giá đơn lẻ: "15.000.000 VNĐ", "3,5 triệu", "500.000đ", "$500"
-        $singlePattern = '/(?:\$\s*(\d+(?:[.,]\d+)*)|\b(\d+(?:[.,]\d+)*)\s*(triệu(?:\s*đồng)?|nghìn(?:\s*đồng)?|ngàn(?:\s*đồng)?|vnđ|vnd|đồng|đ(?=\/|\s|$|[.,;])|usd|\$))/iu';
+        $singlePattern = '/(?:\$\s*(\d+(?:[.,]\d+)*)|(?<![\p{L}\p{N}.,])(\d+(?:[.,]\d+)*)\s*(triệu(?:\s*đồng)?|nghìn(?:\s*đồng)?|ngàn(?:\s*đồng)?|vnđ|vnd|đồng|đ(?=\/|\s|$|[.,;])|usd|\$))/iu';
         if (preg_match_all($singlePattern, $maskedText, $matches, PREG_SET_ORDER)) {
             foreach ($matches as $m) {
                 $numStr = ! empty($m[1]) ? $m[1] : ($m[2] ?? '');
@@ -812,7 +1204,7 @@ class PublishContentGateService
 
         $ranges = [];
 
-        $rangePattern = '/\b(\d+(?:[.,]\d+)*)\s*(?:-|–|—|đến|tới)\s*(\d+(?:[.,]\d+)*)\s*(triệu(?:\s*đồng)?|nghìn(?:\s*đồng)?|ngàn(?:\s*đồng)?|vnđ|vnd|đồng|đ(?=\/|\s|$|[.,;])|usd|\$)/iu';
+        $rangePattern = '/(?<![\p{L}\p{N}.,])(\d+(?:[.,]\d+)*)\s*(?:-|–|—|đến|tới)\s*(\d+(?:[.,]\d+)*)\s*(triệu(?:\s*đồng)?|nghìn(?:\s*đồng)?|ngàn(?:\s*đồng)?|vnđ|vnd|đồng|đ(?=\/|\s|$|[.,;])|usd|\$)/iu';
         $maskedText = preg_replace_callback($rangePattern, function (array $m) use (&$ranges) {
             $unit = $m[3];
             $p1 = $this->parsePriceNumber($m[1], $unit);
@@ -911,6 +1303,215 @@ class PublishContentGateService
         }
 
         return implode("\n", $parts);
+    }
+
+    /**
+     * Thu thập từng mục giá kèm LOẠI DỊCH VỤ gắn với mức giá đó từ product_catalog và pricing_info.
+     *
+     * @return array<int, array{service_label: string, service_keys: array<int, string>, ranges: array<int, array{min: float, max: float, currency: string}>}>
+     */
+    protected function collectDeclaredPricingEntries(?BrandKnowledgeBase $brand): array
+    {
+        if (! $brand) {
+            return [];
+        }
+
+        $entries = [];
+
+        // 1. Từ product_catalog: mỗi sản phẩm/dịch vụ có price_range gắn chặt với name / service_type của nó
+        foreach ((array) ($brand->product_catalog ?? []) as $prod) {
+            if (! is_array($prod) || empty($prod['price_range'])) {
+                continue;
+            }
+            $ranges = $this->extractPriceRanges((string) $prod['price_range']);
+            if (empty($ranges)) {
+                continue;
+            }
+            $label = trim((string) ($prod['service_type'] ?? $prod['name'] ?? ''));
+            $entries[] = [
+                'service_label' => $label,
+                'service_keys' => $this->extractServiceTypeKeys($label, $brand),
+                'ranges' => $ranges,
+            ];
+        }
+
+        // 2. Từ business_profile.pricing_info: phân tách từng dòng để gắn đúng loại dịch vụ theo dòng
+        // (các dòng ví dụ tiếp nối như "- Ví dụ 4 vị trí..." kế thừa loại dịch vụ của dòng ngay trước đó)
+        $bp = is_array($brand->business_profile) ? $brand->business_profile : [];
+        $pricingInfo = trim((string) ($bp['pricing_info'] ?? ''));
+        if ($pricingInfo !== '') {
+            $lines = preg_split('/\r?\n+/', $pricingInfo) ?: [];
+            $currentServiceLabel = '';
+            $currentServiceKeys = [];
+
+            foreach ($lines as $rawLine) {
+                $line = trim(ltrim(trim($rawLine), "-•* \t"));
+                if ($line === '') {
+                    continue;
+                }
+
+                // Tách phần nhãn trước dấu ":" (nếu có) để nhận diện loại dịch vụ
+                $prefix = str_contains($line, ':') ? trim((string) strstr($line, ':', true)) : $line;
+                $detectedKeys = $this->extractServiceTypeKeys($prefix, $brand);
+                if (! empty($detectedKeys)) {
+                    $currentServiceLabel = $prefix;
+                    $currentServiceKeys = $detectedKeys;
+                }
+
+                $ranges = $this->extractPriceRanges($line);
+                if (empty($ranges)) {
+                    continue;
+                }
+
+                $entries[] = [
+                    'service_label' => $currentServiceLabel,
+                    'service_keys' => $currentServiceKeys,
+                    'ranges' => $ranges,
+                ];
+            }
+        }
+
+        return $entries;
+    }
+
+    /**
+     * Xác định loại dịch vụ mục tiêu của bài viết từ focus_keyword, title và product_catalog.
+     *
+     * @return array{has_specific_service: bool, label: string, keys: array<int, string>}
+     */
+    protected function resolveArticleServiceProfile(Article $article, ?BrandKnowledgeBase $brand): array
+    {
+        $topicText = trim(implode(' ', array_filter([
+            (string) $article->focus_keyword,
+            (string) $article->title,
+        ])));
+
+        $keys = $this->extractServiceTypeKeys($topicText, $brand);
+        $label = '';
+
+        // Ưu tiên lấy tên chuẩn từ product_catalog nếu khớp
+        if ($brand && is_array($brand->product_catalog)) {
+            foreach ($brand->product_catalog as $prod) {
+                if (! is_array($prod) || empty($prod['name'])) {
+                    continue;
+                }
+                $prodName = trim((string) $prod['name']);
+                $prodKeys = $this->extractServiceTypeKeys($prodName, $brand);
+                if (! empty($prodKeys) && ! empty(array_intersect($keys, $prodKeys))) {
+                    $label = $prodName;
+                    break;
+                }
+            }
+        }
+
+        if ($label === '' && ! empty($keys)) {
+            $label = implode(', ', $keys);
+        }
+
+        return [
+            'has_specific_service' => ! empty($keys),
+            'label' => $label,
+            'keys' => $keys,
+        ];
+    }
+
+    /**
+     * Trích mã loại dịch vụ chuẩn hóa (phân biệt rõ chung cư vs nhà máy/KCN vs tòa nhà/văn phòng vs kho bãi vs công trường...).
+     *
+     * @return array<int, string>
+     */
+    protected function extractServiceTypeKeys(string $text, ?BrandKnowledgeBase $brand = null): array
+    {
+        $lower = mb_strtolower(trim($text), 'UTF-8');
+        if ($lower === '') {
+            return [];
+        }
+
+        $taxonomy = [
+            'chung_cu' => '/chung\s+cư|khu\s+dân\s+cư|căn\s+hộ/u',
+            'nha_may_kcn' => '/nhà\s+máy|khu\s+công\s+nghiệp|\bkcn\b|nhà\s+xưởng|xí\s+nghiệp|cụm\s+công\s+nghiệp/u',
+            'toa_nha_van_phong' => '/tòa\s+nhà|văn\s+phòng|cao\s+ốc/u',
+            'kho_bai_ben_cang' => '/kho\s+bãi|bến\s+cảng|kho\s+hàng|logistics/u',
+            'cong_truong' => '/công\s+trường|công\s+trình\s+xây\s+dựng/u',
+            'su_kien' => '/sự\s+kiện|hội\s+nghị|lễ\s+hội|event/u',
+            'ngan_hang' => '/ngân\s+hàng|phòng\s+giao\s+dịch/u',
+            'benh_vien_truong_hoc' => '/bệnh\s+viện|trường\s+học/u',
+            'sieu_thi' => '/siêu\s+thị|trung\s+tâm\s+thương\s+mại|cửa\s+hàng/u',
+            've_si' => '/vệ\s+sĩ|yếu\s+nhân|\bvip\b/u',
+            'van_chuyen_tien' => '/vận\s+chuyển\s+tiền|áp\s+tải|hàng\s+giá\s+trị/u',
+            'camera_bao_dong' => '/camera|báo\s+động/u',
+            'tuan_tra_co_dong' => '/tuần\s+tra\s+cơ\s+động/u',
+        ];
+
+        $keys = [];
+        foreach ($taxonomy as $key => $pattern) {
+            if (preg_match($pattern, $lower)) {
+                $keys[] = $key;
+            }
+        }
+
+        // Bổ sung nhận diện động theo product_catalog của các ngành khác (vd: nha khoa, phần mềm...)
+        if (empty($keys) && $brand && is_array($brand->product_catalog)) {
+            $normText = $this->normalizeText($text);
+            foreach ($brand->product_catalog as $prod) {
+                if (! is_array($prod) || empty($prod['name'])) {
+                    continue;
+                }
+                $prodNorm = $this->normalizeText((string) $prod['name']);
+                if ($prodNorm !== '' && mb_strlen($prodNorm, 'UTF-8') >= 5 && str_contains($normText, $prodNorm)) {
+                    $keys[] = 'catalog:'.$prodNorm;
+                }
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    /**
+     * @param  array<int, array{service_label: string, service_keys: array<int, string>, ranges: array<int, array{min: float, max: float, currency: string}>}>  $entries
+     * @param  array{has_specific_service: bool, label: string, keys: array<int, string>}  $articleService
+     * @return array<int, array{service_label: string, service_keys: array<int, string>, ranges: array<int, array{min: float, max: float, currency: string}>}>
+     */
+    protected function filterPricingEntriesForService(array $entries, array $articleService): array
+    {
+        return array_values(array_filter(
+            $entries,
+            fn (array $entry): bool => $this->isPricingEntryCompatibleWithService($entry, $articleService)
+        ));
+    }
+
+    /**
+     * @param  array<int, array{service_label: string, service_keys: array<int, string>, ranges: array<int, array{min: float, max: float, currency: string}>}>  $entries
+     * @return array<int, array{service_label: string, service_keys: array<int, string>, ranges: array<int, array{min: float, max: float, currency: string}>}>
+     */
+    protected function findEntriesMatchingPrice(float $amount, string $currency, array $entries): array
+    {
+        $matched = [];
+        foreach ($entries as $entry) {
+            if ($this->priceMatchesDeclaredRanges($amount, $currency, $entry['ranges'])) {
+                $matched[] = $entry;
+            }
+        }
+
+        return $matched;
+    }
+
+    /**
+     * @param  array{service_label: string, service_keys: array<int, string>, ranges: array<int, array{min: float, max: float, currency: string}>}  $entry
+     * @param  array{has_specific_service: bool, label: string, keys: array<int, string>}  $articleService
+     */
+    protected function isPricingEntryCompatibleWithService(array $entry, array $articleService): bool
+    {
+        if (! $articleService['has_specific_service']) {
+            return true;
+        }
+
+        // Nếu giá không gắn loại dịch vụ cụ thể -> không xung đột
+        if (empty($entry['service_keys'])) {
+            return true;
+        }
+
+        return ! empty(array_intersect($entry['service_keys'], $articleService['keys']));
     }
 
     /**
