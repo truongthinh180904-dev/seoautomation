@@ -2,6 +2,7 @@
 
 namespace App\Services\SEO;
 
+use App\Enums\ArticleStatus;
 use App\Models\Article;
 use App\Models\InternalLinkSuggestion;
 use App\Services\Billing\CreditLedgerService;
@@ -26,6 +27,7 @@ class InternalLinkingEngine
         $targetArticles = Article::query()
             ->where('website_id', $sourceArticle->website_id)
             ->where('id', '!=', $sourceArticle->id)
+            ->where('status', ArticleStatus::PUBLISHED->value)
             ->get();
 
         $suggestions = [];
@@ -135,6 +137,12 @@ class InternalLinkingEngine
             $target = $suggestion->targetArticle;
 
             if (! $source || ! $target) {
+                return false;
+            }
+
+            // Chỉ cho phép chèn internal link trỏ tới bài viết ĐÃ XUẤT BẢN (published)
+            $targetStatus = $target->status instanceof ArticleStatus ? $target->status->value : (string) $target->status;
+            if ($targetStatus !== ArticleStatus::PUBLISHED->value) {
                 return false;
             }
 

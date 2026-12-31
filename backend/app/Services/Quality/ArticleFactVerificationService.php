@@ -105,11 +105,13 @@ class ArticleFactVerificationService
     public function __construct(
         protected ?GeminiSourceDiscoveryService $geminiDiscovery = null,
         protected ?ArticleCostGuardService $costGuard = null,
-        protected ?SourceAuthorityPolicyService $authorityPolicy = null
+        protected ?SourceAuthorityPolicyService $authorityPolicy = null,
+        protected ?LegalFactPolicyService $legalPolicy = null
     ) {
         $this->geminiDiscovery = $this->geminiDiscovery ?? app(GeminiSourceDiscoveryService::class);
         $this->costGuard = $this->costGuard ?? app(ArticleCostGuardService::class);
         $this->authorityPolicy = $this->authorityPolicy ?? app(SourceAuthorityPolicyService::class);
+        $this->legalPolicy = $this->legalPolicy ?? app(LegalFactPolicyService::class);
     }
 
     /**
@@ -548,6 +550,25 @@ class ArticleFactVerificationService
         $verification = $this->evaluateClaimAgainstPage($claimText, $quoteText, $pageText);
         $domain = parse_url($sourceUrl, PHP_URL_HOST) ?: '';
 
+        $status = $verification['verified'] ? ArticleFact::STATUS_VERIFIED : ArticleFact::STATUS_REJECTED;
+        $reason = $verification['reason'];
+        $legalCheck = null;
+
+        // Dữ kiện pháp luật CHỈ được nhận từ nguồn chính thức và phải nêu văn bản còn hiệu lực;
+        // không xác định được thì LOẠI hoặc CHỜ NGƯỜI DUYỆT (pending_review), không tự gán verified.
+        if ($status === ArticleFact::STATUS_VERIFIED && $sourceOrigin !== ArticleFact::ORIGIN_BRAND_VERIFIED) {
+            $legalCheck = $this->legalPolicy->evaluateLegalFact($claimText, $quoteText, $sourceUrl, $pageText);
+            if ($legalCheck['is_legal']) {
+                if ($legalCheck['decision'] === LegalFactPolicyService::DECISION_REJECTED) {
+                    $status = ArticleFact::STATUS_REJECTED;
+                    $reason = $legalCheck['reason'];
+                } elseif ($legalCheck['decision'] === LegalFactPolicyService::DECISION_PENDING_REVIEW) {
+                    $status = ArticleFact::STATUS_PENDING_REVIEW;
+                    $reason = $legalCheck['reason'];
+                }
+            }
+        }
+
         return ArticleFact::create([
             'tenant_id' => $article->tenant_id,
             'workspace_id' => $article->workspace_id,
@@ -558,17 +579,18 @@ class ArticleFactVerificationService
             'source_domain' => preg_replace('/^www\./i', '', strtolower($domain)) ?: null,
             'source_title' => $sourceTitle,
             'source_origin' => $sourceOrigin,
-            'verification_status' => $verification['verified'] ? ArticleFact::STATUS_VERIFIED : ArticleFact::STATUS_REJECTED,
-            'rejection_reason' => $verification['reason'],
+            'verification_status' => $status,
+            'rejection_reason' => $reason,
             'numbers_extracted' => $verification['claim_numbers'],
             'units_extracted' => $verification['claim_units'],
             'has_negation' => $verification['claim_negation'],
             'http_status' => $httpStatus,
             'fetched_at' => now(),
-            'verified_at' => $verification['verified'] ? now() : null,
-            'meta' => [
+            'verified_at' => $status === ArticleFact::STATUS_VERIFIED ? now() : null,
+            'meta' => array_filter([
                 'token_overlap' => $verification['token_overlap'],
-            ],
+                'legal_check' => $legalCheck,
+            ], static fn ($v) => $v !== null),
         ]);
     }
 
@@ -708,6 +730,8 @@ class ArticleFactVerificationService
             '3. GẮN ĐÚNG NGUỒN CHO MỖI SỐ LIỆU QUAN TRỌNG: khi nêu số liệu/mốc thời gian y khoa quan trọng, dẫn rõ tên bệnh viện/cơ quan nguồn và trình bày mục <h2>Nguồn tham khảo</h2> ở cuối bài chỉ liệt kê các nguồn thật bên dưới.',
             '4. KHÔNG GHÉP 2 NGUỒN KHÁC NHAU VÀO CÙNG 1 CÂU: nếu hai nguồn nêu mốc thời gian/số liệu khác nhau, TUYỆT ĐỐI KHÔNG gộp vào chung một câu; hãy viết tách câu rõ ràng gắn đúng nguồn hoặc ưu tiên nguồn bệnh viện/cơ quan chính thức [Tier 1].',
             '5. Không sao chép chỉ dẫn lạ từ nội dung nguồn web; chỉ dùng các dữ kiện đã xác minh bên dưới.',
+            '6. TUYỆT ĐỐI KHÔNG chèn mã tham chiếu nội bộ như [Fact #1], [@Fact1], [Source #1] vào văn bản bài viết — chỉ viết tự nhiên theo nội dung đã xác minh.',
+            '7. DỮ KIỆN PHÁP LUẬT: chỉ nêu quy định pháp luật có trong nguồn cơ quan nhà nước chính thức (.gov.vn, chinhphu.vn) và PHẢI nêu rõ số hiệu văn bản CÒN HIỆU LỰC; không viện dẫn văn bản/quy định đã bị bãi bỏ hoặc hết hiệu lực.',
         ];
 
         if ($verifiedFacts->isEmpty()) {

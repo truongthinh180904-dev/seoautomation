@@ -54,13 +54,25 @@ class GeminiImageGenerationService
 
         $created = 0;
         $strategy = $this->sourceStrategy($article);
+        $libraryCount = $this->countAvailableBrandLibraryImages($article);
 
-        // Ưu tiên số 1: Thư viện ảnh thật của chính doanh nghiệp (Brand Knowledge brand_media_library)
-        $created += $this->createBrandLibraryAssets($article, $missing, $attachToContent);
-        $missing = max(0, $target - ($existing + $created));
+        // Smart Mix: khi dùng chế độ stock/hybrid và bài cần >= 2 ảnh, chia quota ảnh kho + chừa slot cho Unsplash/Stock
+        // để tránh lặp lại liên tục vài ảnh kho và đảm bảo ảnh đa dạng, khớp từng mục nội dung.
+        $brandQuota = $this->computeBrandLibraryQuota($missing, $strategy, $libraryCount);
+
+        if ($brandQuota > 0) {
+            $created += $this->createBrandLibraryAssets($article, $brandQuota, $attachToContent);
+            $missing = max(0, $target - ($existing + $created));
+        }
 
         if ($missing > 0 && in_array($strategy, ['stock', 'hybrid'], true)) {
             $created += $this->createStockAssets($article, $missing, $attachToContent);
+            $missing = max(0, $target - ($existing + $created));
+        }
+
+        // Fallback an toàn: nếu Stock/Unsplash không trả đủ ảnh hợp lệ, lấy bù từ kho ảnh thật của doanh nghiệp
+        if ($missing > 0 && $libraryCount > 0) {
+            $created += $this->createBrandLibraryAssets($article, $missing, $attachToContent);
             $missing = max(0, $target - ($existing + $created));
         }
 
@@ -71,6 +83,61 @@ class GeminiImageGenerationService
         }
 
         return $created;
+    }
+
+    /**
+     * Tính quota ảnh tối đa lấy từ kho thương hiệu ở lượt đầu khi trộn ảnh với Stock (Unsplash/Pexels).
+     * - Bài 1 ảnh: ưu tiên 1 ảnh thật doanh nghiệp.
+     * - Bài 2 ảnh (stock/hybrid): 1 ảnh kho + 1 ảnh Unsplash/Stock.
+     * - Bài >= 3 ảnh (stock/hybrid): tối đa 1 ảnh kho nếu kho nhỏ (<= 12 ảnh), hoặc tối đa 2 ảnh kho nếu kho lớn (> 12 ảnh); phần còn lại lấy từ Unsplash/Stock.
+     */
+    public function computeBrandLibraryQuota(int $missing, string $strategy, int $libraryCount): int
+    {
+        if ($missing <= 0 || $libraryCount <= 0) {
+            return 0;
+        }
+
+        if (! in_array($strategy, ['stock', 'hybrid'], true) || $missing < 2) {
+            return $missing;
+        }
+
+        if ($missing === 2) {
+            return 1;
+        }
+
+        $maxBrand = $libraryCount <= 12 ? 1 : min(2, $missing - 1);
+
+        return max(1, min($maxBrand, $missing - 1));
+    }
+
+    protected function countAvailableBrandLibraryImages(Article $article): int
+    {
+        $brand = $article->brandKnowledge;
+        if (! $brand && $article->website_id) {
+            $brand = \App\Models\BrandKnowledgeBase::query()
+                ->where('website_id', $article->website_id)
+                ->orderByDesc('is_default')
+                ->first();
+        }
+
+        $library = (array) data_get($brand?->business_profile, 'brand_media_library', []);
+        $count = 0;
+        foreach ($library as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $localPath = ltrim((string) ($item['local_path'] ?? ''), '/');
+            $sourceUrl = trim((string) ($item['source_url'] ?? ''));
+            if ($localPath === '' && $sourceUrl === '') {
+                continue;
+            }
+            if ($localPath !== '' && ! Storage::disk('public')->exists($localPath)) {
+                continue;
+            }
+            $count++;
+        }
+
+        return $count;
     }
 
     /**
@@ -117,7 +184,22 @@ class GeminiImageGenerationService
             }
         }
 
-        // Xếp hạng ảnh theo độ khớp từ khóa chủ đề bài viết + độ khớp loại dịch vụ với alt/caption/slug của ảnh
+        // Đếm tần suất mỗi ảnh kho đã xuất hiện trên các bài khác cùng Website để xoay vòng, tránh spam lặp ảnh
+        $usedElsewhereCounts = $this->brandLibraryUsageCountsOnWebsite($article);
+        $alreadyAttachedUrls = MediaAsset::query()
+            ->where('article_id', $article->id)
+            ->pluck('source_url')
+            ->filter()
+            ->map(static fn ($u) => trim((string) $u))
+            ->all();
+        $alreadyAttachedPaths = MediaAsset::query()
+            ->where('article_id', $article->id)
+            ->pluck('local_path')
+            ->filter()
+            ->map(static fn ($p) => ltrim((string) $p, '/'))
+            ->all();
+
+        // Xếp hạng ảnh theo độ khớp từ khóa chủ đề bài viết + độ khớp loại dịch vụ + ưu tiên ảnh ít lặp lại
         $scored = [];
         foreach ($library as $idx => $item) {
             if (! is_array($item)) {
@@ -129,6 +211,12 @@ class GeminiImageGenerationService
                 continue;
             }
             if ($localPath !== '' && ! Storage::disk('public')->exists($localPath)) {
+                continue;
+            }
+
+            // Bỏ qua ảnh đã gắn cho chính bài viết này (khi chạy lượt fallback bổ sung)
+            $effectiveSourceUrl = $sourceUrl !== '' ? $sourceUrl : ('/storage/'.$localPath);
+            if (in_array($effectiveSourceUrl, $alreadyAttachedUrls, true) || ($localPath !== '' && in_array($localPath, $alreadyAttachedPaths, true))) {
                 continue;
             }
 
@@ -145,6 +233,7 @@ class GeminiImageGenerationService
                 }
             }
 
+            $hasServiceConflict = false;
             if (! empty($articleClusters)) {
                 $imageClusters = [];
                 foreach ($serviceClusters as $cKey => $cPattern) {
@@ -158,26 +247,42 @@ class GeminiImageGenerationService
                     } else {
                         // Ảnh gắn đích danh 1 loại dịch vụ khác (vd: khu công nghiệp cho bài chung cư) -> trừ điểm mạnh
                         $score -= 10;
+                        $hasServiceConflict = true;
                     }
                 }
             }
 
-            $scored[] = ['idx' => $idx, 'score' => $score, 'item' => $item];
+            $usageCount = ($localPath !== '' ? ($usedElsewhereCounts['paths'][$localPath] ?? 0) : 0)
+                + ($sourceUrl !== '' ? ($usedElsewhereCounts['urls'][$sourceUrl] ?? 0) : 0);
+            // Trừ điểm nhẹ theo số lần đã lặp ở các bài khác để tự động xoay vòng kho ảnh
+            $rotationScore = $score - min(6, $usageCount * 2);
+
+            $scored[] = [
+                'idx' => $idx,
+                'score' => $score,
+                'rotation_score' => $rotationScore,
+                'usage_count' => $usageCount,
+                'has_conflict' => $hasServiceConflict,
+                'item' => $item,
+            ];
         }
 
         if (empty($scored)) {
             return 0;
         }
 
-        // Nếu kho ảnh có ít nhất 1 ảnh hợp ngữ cảnh (score >= 0), loại bỏ hẳn ảnh thuộc dịch vụ xung đột (score < 0)
-        $nonConflicting = array_values(array_filter($scored, static fn (array $row): bool => $row['score'] >= 0));
+        // Nếu kho ảnh có ít nhất 1 ảnh hợp ngữ cảnh (không xung đột loại dịch vụ), loại bỏ hẳn ảnh thuộc dịch vụ xung đột
+        $nonConflicting = array_values(array_filter($scored, static fn (array $row): bool => ! $row['has_conflict']));
         if (! empty($nonConflicting)) {
             $scored = $nonConflicting;
         }
 
         usort($scored, static function (array $a, array $b): int {
-            if ($a['score'] !== $b['score']) {
-                return $b['score'] <=> $a['score'];
+            if ($a['rotation_score'] !== $b['rotation_score']) {
+                return $b['rotation_score'] <=> $a['rotation_score'];
+            }
+            if ($a['usage_count'] !== $b['usage_count']) {
+                return $a['usage_count'] <=> $b['usage_count'];
             }
 
             return $a['idx'] <=> $b['idx'];
@@ -240,20 +345,50 @@ class GeminiImageGenerationService
 
     protected function createStockAssets(Article $article, int $missing, bool $attachToContent = true): int
     {
-        $query = $this->stockQuery($article);
-        $results = $this->stockSearch->search($query, $missing, $article->workspace_id);
+        if ($missing <= 0) {
+            return 0;
+        }
 
-        // Nếu query tiếng Việt dài không ra ảnh trên Pexels/Unsplash -> thử fallback query tiếng Anh theo chủ đề
-        if (empty($results)) {
-            $fallbackQuery = $this->englishFallbackStockQuery($article);
-            if ($fallbackQuery !== '' && mb_strtolower($fallbackQuery) !== mb_strtolower($query)) {
-                $results = $this->stockSearch->search($fallbackQuery, $missing, $article->workspace_id);
+        $usedStockUrls = $this->usedStockUrlsOnWebsite($article);
+        $fetchLimit = max($missing * 3, 6);
+
+        $candidateQueries = array_values(array_unique(array_filter([
+            $this->stockQuery($article),
+            $this->englishFallbackStockQuery($article),
+            ...$this->contextualEnglishStockQueries($article),
+        ])));
+
+        $freshResults = [];
+        $fallbackResults = [];
+        $seenUrls = [];
+        $usedQuery = $candidateQueries[0] ?? '';
+
+        foreach ($candidateQueries as $q) {
+            $batch = $this->stockSearch->search($q, $fetchLimit, $article->workspace_id);
+            foreach ($batch as $img) {
+                $url = trim((string) ($img['url'] ?? ''));
+                if ($url === '' || isset($seenUrls[$url])) {
+                    continue;
+                }
+                $seenUrls[$url] = true;
+                $img['_search_query'] = $q;
+                if (! in_array($url, $usedStockUrls, true)) {
+                    $freshResults[] = $img;
+                } else {
+                    $fallbackResults[] = $img;
+                }
+            }
+
+            if (count($freshResults) >= $missing) {
+                break;
             }
         }
 
+        $results = array_slice(array_merge($freshResults, $fallbackResults), 0, $missing);
         $created = 0;
 
         foreach ($results as $image) {
+            $queryForAsset = (string) ($image['_search_query'] ?? $usedQuery);
             $asset = MediaAsset::firstOrCreate(
                 [
                     'tenant_id' => $article->tenant_id,
@@ -272,7 +407,7 @@ class GeminiImageGenerationService
                         'role' => 'inline',
                         'keyword' => $article->focus_keyword,
                         'provider' => $image['provider'] ?? 'stock',
-                        'search_query' => $query,
+                        'search_query' => $queryForAsset,
                     ],
                 ]
             );
@@ -292,6 +427,104 @@ class GeminiImageGenerationService
         }
 
         return $created;
+    }
+
+    /**
+     * Đếm số lần mỗi ảnh kho thương hiệu đã được dùng ở các bài viết khác của cùng Website.
+     *
+     * @return array{paths: array<string, int>, urls: array<string, int>}
+     */
+    protected function brandLibraryUsageCountsOnWebsite(Article $article): array
+    {
+        if (! $article->website_id) {
+            return ['paths' => [], 'urls' => []];
+        }
+
+        $otherArticleIds = Article::query()
+            ->where('website_id', $article->website_id)
+            ->where('id', '!=', $article->id)
+            ->pluck('id');
+
+        if ($otherArticleIds->isEmpty()) {
+            return ['paths' => [], 'urls' => []];
+        }
+
+        $assets = MediaAsset::query()
+            ->whereIn('article_id', $otherArticleIds)
+            ->get(['local_path', 'source_url']);
+
+        $paths = [];
+        $urls = [];
+        foreach ($assets as $a) {
+            $lp = ltrim((string) ($a->local_path ?? ''), '/');
+            if ($lp !== '') {
+                $paths[$lp] = ($paths[$lp] ?? 0) + 1;
+            }
+            $su = trim((string) ($a->source_url ?? ''));
+            if ($su !== '') {
+                $urls[$su] = ($urls[$su] ?? 0) + 1;
+            }
+        }
+
+        return ['paths' => $paths, 'urls' => $urls];
+    }
+
+    /**
+     * Lấy danh sách URL ảnh stock đã dùng trên các bài khác của cùng Website để tránh lặp ảnh Unsplash/Pexels.
+     *
+     * @return array<int, string>
+     */
+    protected function usedStockUrlsOnWebsite(Article $article): array
+    {
+        if (! $article->website_id) {
+            return [];
+        }
+
+        $otherArticleIds = Article::query()
+            ->where('website_id', $article->website_id)
+            ->where('id', '!=', $article->id)
+            ->pluck('id');
+
+        if ($otherArticleIds->isEmpty()) {
+            return [];
+        }
+
+        return MediaAsset::query()
+            ->whereIn('article_id', $otherArticleIds)
+            ->whereNotNull('source_url')
+            ->pluck('source_url')
+            ->map(static fn ($u) => trim((string) $u))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Gợi ý thêm truy vấn tiếng Anh đa dạng theo ngữ cảnh ngành/mục bài để Unsplash trả ảnh sát nội dung từng phần.
+     *
+     * @return array<int, string>
+     */
+    protected function contextualEnglishStockQueries(Article $article): array
+    {
+        $text = mb_strtolower(trim((string) ($article->focus_keyword.' '.$article->title.' '.$article->website?->niche)), 'UTF-8');
+
+        if (preg_match('/bảo\s+vệ|an\s+ninh|vệ\s+sĩ|tuần\s+tra/u', $text)) {
+            return [
+                'office building security surveillance',
+                'commercial building access control lobby',
+                'business contract signing corporate office',
+            ];
+        }
+
+        if (preg_match('/nha\s+khoa|niềng\s+răng|implant|răng/u', $text)) {
+            return [
+                'modern dental clinic consultation',
+                'dentist examining patient smile',
+            ];
+        }
+
+        return [];
     }
 
     protected function generateAndStore(Article $article, string $prompt, bool $attachToContent = true): int
@@ -606,12 +839,12 @@ class GeminiImageGenerationService
         return match (true) {
             (bool) preg_match('/niềng\s+răng|chỉnh\s+nha|hàm\s+duy\s+trì|mắc\s+cài/u', $text) => 'orthodontic dental care',
             (bool) preg_match('/nha\s+khoa|răng|implant|veneer|tẩy\s+trắng/u', $text) => 'dental clinic dentist',
+            (bool) preg_match('/bảo\s+vệ|an\s+ninh|vệ\s+sĩ|tuần\s+tra|camera\s+giám\s+sát/u', $text) => 'security guard officer building',
             (bool) preg_match('/y\s+tế|bệnh\s+viện|phòng\s+khám|bác\s+sĩ|sức\s+khỏe/u', $text) => 'medical doctor clinic',
             (bool) preg_match('/spa|thẩm\s+mỹ|làm\s+đẹp|da\s+liễu/u', $text) => 'skincare dermatology clinic',
             (bool) preg_match('/bất\s+động\s+sản|căn\s+hộ|chung\s+cư|nhà\s+đất/u', $text) => 'modern apartment architecture',
-            (bool) preg_match('/luật|pháp\s+lý|doanh\s+nghiệp/u', $text) => 'law office consultation',
             (bool) preg_match('/tài\s+chính|ngân\s+hàng|đầu\s+tư|chứng\s+khoán/u', $text) => 'financial planning office',
-            (bool) preg_match('/bảo\s+vệ|an\s+ninh|vệ\s+sĩ|tuần\s+tra|camera\s+giám\s+sát/u', $text) => 'security guard officer building',
+            (bool) preg_match('/luật|pháp\s+lý|doanh\s+nghiệp/u', $text) => 'law office consultation',
             (bool) preg_match('/công\s+nghệ|phần\s+mềm|cloud|seo|marketing/u', $text) => 'software engineering office',
             default => '',
         };

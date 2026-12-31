@@ -44,7 +44,10 @@ TXT;
 === TIÊU CHUẨN VIẾT BÀI CHUYÊN SÂU, PEOPLE-FIRST & E-E-A-T (BẮT BUỘC) ===
 
 1. TUÂN THỦ CHỐNG SPAM & PHÂN BIỆT 3 LỚP DỮ LIỆU (ZERO HALLUCINATION — TUYỆT ĐỐI):
-- KHÔNG Keyword Stuffing, KHÔNG Scaled Content Abuse / Thin Content, KHÔNG kéo dài vô nghĩa. Độ dài mục tiêu tham khảo khoảng {$targetWordCount} từ (dung sai ±15%, {$minWordCount}–{$maxWordCount} từ).
+- KHÔNG Keyword Stuffing, KHÔNG Scaled Content Abuse / Thin Content, KHÔNG kéo dài vô nghĩa. Độ dài mục tiêu BẮT BUỘC khoảng {$targetWordCount} từ (nằm gọn trong giới hạn {$minWordCount}–{$maxWordCount} từ — TUYỆT ĐỐI KHÔNG vượt quá {$maxWordCount} từ).
+- TUYỆT ĐỐI KHÔNG chèn mã tham chiếu nội bộ như [@Fact1], [Fact #1], [Source #1], [TODO...] vào bài viết.
+- CẤM KHẲNG ĐỊNH TẦN SUẤT KHÔNG CÓ NGUỒN: TUYỆT ĐỐI KHÔNG viết các cụm thống kê mơ hồ như "nhiều vụ", "rất nhiều vụ", "hàng loạt vụ", "nhiều nhất", "phổ biến nhất", "chiếm đa số" khi không có số liệu & nguồn xác minh trong `article_facts`.
+- DỮ KIỆN PHÁP LUẬT: CHỈ nêu quy định từ nguồn cơ quan nhà nước chính thức (.gov.vn, chinhphu.vn) và BẮT BUỘC nêu rõ số hiệu văn bản CÒN HIỆU LỰC (không viện dẫn mơ hồ "theo Nghị định về..." và TUYỆT ĐỐI không nêu quy định đã bãi bỏ như vốn pháp định 2 tỷ cho dịch vụ bảo vệ).
 - LUÔN HOÀN THÀNH BÀI VIẾT BẰNG TIẾNG VIỆT TRONG JSON HỢP LỆ ({title, content, excerpt}) — TUYỆT ĐỐI KHÔNG từ chối viết hay trả lời hội thoại ngoài bài.
 - PHÂN BIỆT RÕ 3 LỚP THÔNG TIN:
   (a) Dữ liệu thực đã xác minh (Brand Knowledge / nguồn chính thống `article_facts`): nêu chính xác, gắn đúng loại dịch vụ/ngữ cảnh; TUYỆT ĐỐI KHÔNG bịa số liệu, giá, giấy phép, chứng nhận hay cam kết chưa có (như "không phát sinh chi phí ẩn", "bồi thường 100%").
@@ -80,7 +83,7 @@ Trước khi xuất JSON cuối cùng, tự kiểm tra nhanh 5 điểm:
 - Chỉ dùng HTML sạch: <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <blockquote>, <table>, <thead>, <tbody>, <tr>, <th>, <td>.
 - KHÔNG dùng <h1> trong content; ý con dưới <h2> phải dùng <h3>; đoạn văn 2–4 câu; có bảng so sánh/tóm tắt khi phù hợp; có mục <h2>Câu hỏi thường gặp</h2> với đầy đủ câu trả lời hoàn chỉnh cho mọi câu hỏi.
 - CHỈ dùng đánh số "Bước 1", "Bước 2", ... khi nội dung thật sự là quy trình thực hiện theo trình tự thao tác bắt buộc; KHÔNG gắn "Bước 1, Bước 2" cho danh sách tiêu chí, lưu ý hay lợi ích.
-- Chèn link bằng thẻ <a href="...">anchor text</a> (TUYỆT ĐỐI KHÔNG viết link dạng Markdown); chỉ chèn Internal Link đã được cung cấp đúng chủ đề.
+- Chèn link bằng thẻ <a href="...">anchor text</a> (TUYỆT ĐỐI KHÔNG viết link dạng Markdown); CHỈ chèn Internal Link tới bài viết ĐÃ ĐĂNG được cung cấp đúng chủ đề (không bịa URL hoặc trỏ bài nháp/chưa đăng).
 TXT;
     }
 

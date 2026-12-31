@@ -54,11 +54,7 @@ class WorkspaceKnowledgeMemoryService
             ->where('workspace_id', $article->workspace_id)
             ->when($article->website_id, fn ($q) => $q->where('website_id', $article->website_id))
             ->where('id', '!=', $article->id)
-            ->whereIn('status', [
-                ArticleStatus::PUBLISHED->value,
-                ArticleStatus::APPROVED->value,
-                ArticleStatus::REVIEW->value,
-            ])
+            ->where('status', ArticleStatus::PUBLISHED->value)
             ->whereNotNull('title')
             ->orderByDesc('id')
             ->limit(120)

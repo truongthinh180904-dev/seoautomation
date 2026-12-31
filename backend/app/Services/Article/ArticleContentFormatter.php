@@ -19,6 +19,7 @@ class ArticleContentFormatter
         }
 
         $content = $this->convertMarkdownLinksToHtml($content);
+        $content = self::stripInternalMarkers($content);
         $content = $this->stripDuplicateTitle($content, $title);
         $content = $this->normalizeHeadings($content);
         $content = $this->normalizeParagraphs($content);
@@ -27,6 +28,63 @@ class ArticleContentFormatter
         $content = $this->sanitizeHtml($content);
 
         return trim($content);
+    }
+
+    /**
+     * Phát hiện các mã tham chiếu / đánh dấu nội bộ hệ thống lọt vào nội dung bài viết
+     * (ví dụ: [@Fact1], [@Fact 12], [Fact #1], [Fact 1], [FACT_2], [Source #1], [Citation 1], [TODO:...], [INSERT ...]).
+     *
+     * @return array<int, string>
+     */
+    public static function detectInternalMarkers(string $content): array
+    {
+        if (trim($content) === '') {
+            return [];
+        }
+
+        $pattern = '/(?:\[\s*(?:@?Fact(?:\s*#?\s*\d+(?:\s*[,;&\-]\s*@?Fact\s*#?\s*\d+|\s*[,;&\-]\s*#?\d+)*|\s*_\s*\d+)|FACT[_\-\s#]*\d+|Source\s*#?\s*\d+|Citation\s*#?\s*\d+|Ref\s*#?\s*\d+|TODO\b[^\]]*|INSERT\b[^\]]*|PLACEHOLDER\b[^\]]*)\s*\]|【\s*(?:@?Fact[^】]*|Source[^】]*)\s*】)/iu';
+
+        if (! preg_match_all($pattern, $content, $matches)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_map('trim', $matches[0])));
+    }
+
+    /**
+     * Xóa sạch các mã tham chiếu nội bộ ([@Fact1], [Fact #1], [Source #1]...) khỏi văn bản/HTML
+     * và dọn khoảng trắng dư trước dấu câu mà không làm hỏng thẻ HTML.
+     */
+    public static function stripInternalMarkers(string $content): string
+    {
+        if (trim($content) === '') {
+            return $content;
+        }
+
+        $pattern = '/\s*(?:\[\s*(?:@?Fact(?:\s*#?\s*\d+(?:\s*[,;&\-]\s*@?Fact\s*#?\s*\d+|\s*[,;&\-]\s*#?\d+)*|\s*_\s*\d+)|FACT[_\-\s#]*\d+|Source\s*#?\s*\d+|Citation\s*#?\s*\d+|Ref\s*#?\s*\d+|TODO\b[^\]]*|INSERT\b[^\]]*|PLACEHOLDER\b[^\]]*)\s*\]|【\s*(?:@?Fact[^】]*|Source[^】]*)\s*】)/iu';
+
+        $parts = preg_split('/(<[^>]+>)/u', $content, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if (! is_array($parts)) {
+            $cleaned = (string) preg_replace($pattern, '', $content);
+
+            return (string) preg_replace('/[ \t]+([.,;:!?\)])/u', '$1', $cleaned);
+        }
+
+        foreach ($parts as &$part) {
+            if ($part === '' || str_starts_with($part, '<')) {
+                continue;
+            }
+            if (! preg_match($pattern, $part)) {
+                continue;
+            }
+            $part = (string) preg_replace($pattern, '', $part);
+            $part = (string) preg_replace('/[ \t]{2,}/u', ' ', $part);
+            $part = (string) preg_replace('/[ \t]+([.,;:!?\)])/u', '$1', $part);
+            $part = (string) preg_replace('/\(\s+\)/u', '', $part);
+        }
+        unset($part);
+
+        return implode('', $parts);
     }
 
     /**

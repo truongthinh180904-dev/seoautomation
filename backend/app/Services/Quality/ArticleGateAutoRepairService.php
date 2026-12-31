@@ -31,12 +31,17 @@ class ArticleGateAutoRepairService
      * @var array<int, string>
      */
     protected const AUTO_REPAIRABLE_GATES = [
+        'no_internal_markers',
         'article_facts_grounded',
+        'legal_facts_official_and_in_force',
+        'no_unsourced_frequency_claims',
         'unverified_claims_blocked',
         'timeline_consistency_checked',
         'no_duplicate_images',
         'cta_topic_aligned',
         'price_promise_verified',
+        'no_redundant_repetition',
+        'internal_links_published_only',
     ];
 
     public function __construct(
@@ -200,8 +205,9 @@ NGUYÊN TẮC BẮT BUỘC:
 3. XÓA mọi câu kinh nghiệm lâm sàng bịa đặt (ví dụ "Trong thực tế lâm sàng, nhiều bệnh nhân...").
 4. Sửa tiêu đề/nội dung có mốc thời gian mâu thuẫn để thống nhất hoàn toàn theo `article_facts`.
 5. Xóa quảng cáo dịch vụ lạc chủ đề trong phần Kết luận/CTA, chỉ giữ CTA đúng chủ đề bài viết.
-6. Giữ nguyên thẻ HTML, hình ảnh hợp lệ (không lặp lại cùng 1 ảnh), bảng biểu, đầy đủ câu trả lời FAQ và các đoạn đã đạt chuẩn.
-7. ĐỊNH DẠNG ĐẦU RA BẮT BUỘC (DUY NHẤT 1 JSON OBJECT, KHÔNG giải thích ngoài JSON, KHÔNG bọc markdown ```):
+6. TUYỆT ĐỐI KHÔNG để lại mã tham chiếu nội bộ ([@Fact1], [Fact #1], [Source #1]), KHÔNG dùng khẳng định tần suất không có nguồn ("nhiều vụ", "nhiều nhất", "phổ biến nhất"), KHÔNG viện dẫn quy định pháp luật đã bãi bỏ (như vốn pháp định 2 tỷ cho dịch vụ bảo vệ), KHÔNG lặp lại cùng một ý giữa các mục H2 và KHÔNG giữ liên kết nội bộ trỏ tới bài viết chưa đăng.
+7. Giữ nguyên thẻ HTML, hình ảnh hợp lệ (không lặp lại cùng 1 ảnh), bảng biểu, đầy đủ câu trả lời FAQ và các đoạn đã đạt chuẩn.
+8. ĐỊNH DẠNG ĐẦU RA BẮT BUỘC (DUY NHẤT 1 JSON OBJECT, KHÔNG giải thích ngoài JSON, KHÔNG bọc markdown ```):
 {
   "status": "repaired" | "unchanged" | "cannot_repair",
   "html": "Toàn bộ HTML bài viết sạch khi status=repaired (TUYỆT ĐỐI KHÔNG chứa lời giải thích, lời chào hay bình luận của AI; để chuỗi rỗng nếu status!=repaired)",
@@ -398,11 +404,31 @@ TXT;
      */
     protected function applyDeterministicRepairs(string $html, Article $article, array $repairableFailures): string
     {
-        $updated = $html;
+        $updated = ArticleContentFormatter::stripInternalMarkers($html);
 
         // A. Xóa ảnh bị lặp lại (no_duplicate_images)
         if (isset($repairableFailures['no_duplicate_images'])) {
             $updated = ArticleMutationService::deduplicateImagesInHtml($updated);
+        }
+
+        // A2. Gỡ thẻ <a> cho các liên kết nội bộ trỏ bài viết chưa đăng (giữ nguyên anchor text)
+        if (isset($repairableFailures['internal_links_published_only'])) {
+            $updated = $this->unwrapUnpublishedInternalLinks($updated, (array) ($repairableFailures['internal_links_published_only']['details'] ?? []));
+        }
+
+        // A3. Xóa các câu chứa quy định pháp luật đã bãi bỏ / thiếu văn bản còn hiệu lực
+        if (isset($repairableFailures['legal_facts_official_and_in_force'])) {
+            $updated = $this->stripBlockedClaimsFromHtml($updated, (array) ($repairableFailures['legal_facts_official_and_in_force']['details'] ?? []));
+        }
+
+        // A4. Trung hòa hoặc xóa các câu khẳng định tần suất không có nguồn ("nhiều vụ", "nhiều nhất")
+        if (isset($repairableFailures['no_unsourced_frequency_claims'])) {
+            $updated = $this->neutralizeUnsourcedFrequencyClaims($updated);
+        }
+
+        // A5. Loại bỏ đoạn/câu lặp ý giữa các mục H2 (no_redundant_repetition)
+        if (isset($repairableFailures['no_redundant_repetition'])) {
+            $updated = $this->repairRedundantRepetitionInHtml($updated, (array) ($repairableFailures['no_redundant_repetition']['details'] ?? []));
         }
 
         // B. Xóa/viết lại các claim chưa xác minh & kinh nghiệm lâm sàng bịa (unverified_claims_blocked)
@@ -455,6 +481,27 @@ TXT;
             }
         }
 
+        // Xóa hẳn dòng bảng <tr> nếu cả dòng chứa quy định/claim bị chặn (vd dòng bảng vốn pháp định 2 tỷ đã bãi bỏ)
+        $updated = preg_replace_callback('/<tr\b[^>]*>[\s\S]*?<\/tr>/iu', static function (array $m) use ($quotedNeedles): string {
+            if (stripos($m[0], '<th') !== false) {
+                return $m[0];
+            }
+            $rowPlain = trim(html_entity_decode((string) preg_replace('/<[^>]+>/u', ' ', $m[0]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $rowPlain = trim((string) preg_replace('/\s+/u', ' ', $rowPlain));
+            if ($rowPlain === '') {
+                return $m[0];
+            }
+            foreach ($quotedNeedles as $needle) {
+                $cleanNeedle = rtrim(trim($needle), '.');
+                $shortNeedle = mb_substr($cleanNeedle, 0, 45, 'UTF-8');
+                if ($shortNeedle !== '' && mb_stripos($rowPlain, $shortNeedle, 0, 'UTF-8') !== false) {
+                    return '';
+                }
+            }
+
+            return $m[0];
+        }, $html) ?? $html;
+
         // Bổ sung nhận diện câu kinh nghiệm lâm sàng bịa
         $updated = preg_replace_callback('/<(p|li)\b([^>]*)>([\s\S]*?)<\/\1>/iu', function (array $m) use ($quotedNeedles): string {
             $tag = $m[1];
@@ -495,9 +542,120 @@ TXT;
             }
 
             return "<{$tag}{$attrs}>".implode(' ', $kept)."</{$tag}>";
-        }, $html) ?? $html;
+        }, $updated) ?? $updated;
 
         return $updated;
+    }
+
+    /**
+     * Gỡ thẻ <a href="..."> cho các liên kết nội bộ trỏ bài chưa đăng, giữ lại anchor text sạch.
+     *
+     * @param  array<int, string>  $violationDetails
+     */
+    protected function unwrapUnpublishedInternalLinks(string $html, array $violationDetails): string
+    {
+        $badUrls = [];
+        foreach ($violationDetails as $detail) {
+            if (preg_match('/:\s*((?:https?:\/\/|\/)\S+)$/iu', trim($detail), $m)) {
+                $badUrls[] = rtrim(strtolower(trim($m[1])), '/');
+            }
+        }
+        if (empty($badUrls)) {
+            return $html;
+        }
+
+        return (string) preg_replace_callback(
+            '/<a\b[^>]*\bhref\s*=\s*(["\'])([^"\']+)\1[^>]*>([\s\S]*?)<\/a>/iu',
+            static function (array $m) use ($badUrls): string {
+                $href = rtrim(strtolower(trim(html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'))), '/');
+                if (in_array($href, $badUrls, true)) {
+                    return $m[3];
+                }
+
+                return $m[0];
+            },
+            $html
+        );
+    }
+
+    /**
+     * Trung hòa các cụm khẳng định tần suất không có nguồn ("nhiều vụ", "nhiều nhất", "phổ biến nhất") sang diễn đạt thận trọng có căn cứ.
+     */
+    protected function neutralizeUnsourcedFrequencyClaims(string $html): string
+    {
+        $replacements = [
+            '/(?<![\p{L}\p{N}])(?:rất\s+)?nhiều\s+vụ(?![\p{L}\p{N}])/iu' => 'một số sự cố',
+            '/(?<![\p{L}\p{N}])(?:hàng\s+loạt|hàng\s+trăm|hàng\s+nghìn|hàng\s+ngàn)\s+vụ(?![\p{L}\p{N}])/iu' => 'những sự cố đáng lưu ý',
+            '/(?<![\p{L}\p{N}])(?:đa\s+số|phần\s+lớn(?:\s+các)?)\s+vụ(?![\p{L}\p{N}])/iu' => 'không ít trường hợp',
+            '/(?<![\p{L}\p{N}])lặp\s+lại\s+nhiều\s+nhất(?![\p{L}\p{N}])/iu' => 'thường được các ban quản lý lưu ý',
+            '/(?<![\p{L}\p{N}])(xảy\s+ra|gặp|mắc\s+phải|phát\s+sinh|thường\s+gặp)\s+nhiều\s+nhất(?![\p{L}\p{N}])/iu' => '$1 đáng lưu ý',
+            '/(?<![\p{L}\p{N}])(nguyên\s+nhân|lý\s+do|sai\s+lầm|lỗ\s+hổng|tình\s+huống|sự\s+cố)\s+(?:phổ\s+biến|thường\s+gặp|xảy\s+ra)\s+nhất(?![\p{L}\p{N}])/iu' => '$1 thường gặp trong vận hành',
+            '/(?<![\p{L}\p{N}])chiếm\s+(?:đa\s+số|tỷ\s+lệ\s+cao\s+nhất|tỷ\s+lệ\s+lớn\s+nhất)(?![\p{L}\p{N}])/iu' => 'xuất hiện thường xuyên trong quá trình rà soát',
+        ];
+
+        $parts = preg_split('/(<[^>]+>)/u', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if (! is_array($parts)) {
+            return $html;
+        }
+
+        foreach ($parts as &$part) {
+            if ($part === '' || str_starts_with($part, '<')) {
+                continue;
+            }
+            foreach ($replacements as $pattern => $replacement) {
+                $part = (string) preg_replace($pattern, $replacement, $part);
+            }
+        }
+        unset($part);
+
+        return implode('', $parts);
+    }
+
+    /**
+     * Xóa các câu lặp ý xuất hiện ở mục H2 phía sau (dựa trên details từ gate `no_redundant_repetition`).
+     *
+     * @param  array<int, string>  $violationDetails
+     */
+    protected function repairRedundantRepetitionInHtml(string $html, array $violationDetails): string
+    {
+        $needles = [];
+        foreach ($violationDetails as $detail) {
+            if (preg_match('/:\s*"([^"]{15,})"\s*$/u', trim($detail), $m)) {
+                $needles[] = trim($m[1]);
+            }
+        }
+        if (empty($needles)) {
+            return $html;
+        }
+
+        return (string) preg_replace_callback('/<(p|li)\b([^>]*)>([\s\S]*?)<\/\1>/iu', static function (array $m) use ($needles): string {
+            $tag = $m[1];
+            $attrs = $m[2];
+            $inner = $m[3];
+            $sentences = preg_split('/(?<=[\.\!\?])\s+/u', $inner) ?: [$inner];
+            $kept = [];
+
+            foreach ($sentences as $sent) {
+                $plain = trim(html_entity_decode(strip_tags($sent), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                $isDup = false;
+                foreach ($needles as $needle) {
+                    $prefix = mb_substr($needle, 0, 55, 'UTF-8');
+                    if ($prefix !== '' && mb_stripos($plain, $prefix, 0, 'UTF-8') !== false) {
+                        $isDup = true;
+                        break;
+                    }
+                }
+                if (! $isDup && $plain !== '') {
+                    $kept[] = $sent;
+                }
+            }
+
+            if (empty($kept)) {
+                return '';
+            }
+
+            return "<{$tag}{$attrs}>".implode(' ', $kept)."</{$tag}>";
+        }, $html);
     }
 
     /**

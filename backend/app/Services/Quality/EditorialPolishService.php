@@ -92,8 +92,8 @@ NGUYÊN TẮC KHÓA CỨNG (VI PHẠM = BỊ HỆ THỐNG TỪ CHỐI):
 1. TUYỆT ĐỐI KHÔNG thêm, sửa, làm tròn hay bịa bất kỳ con số, mức giá, mốc thời gian, tỷ lệ %, tên cơ quan, URL hay cam kết thương mại mới nào (ví dụ cấm thêm "không phát sinh chi phí ẩn", "bồi thường 100%").
 2. CHỈ được thực hiện 4 việc:
    (a) Cắt từ đệm thừa ("thực sự", "vô cùng", "hết sức", "có thể nói rằng", "về cơ bản là").
-   (b) Xóa sạch cụm từ AI ("Trong thế giới ngày nay", "Điều quan trọng là", "Không thể phủ nhận", "Tóm lại", "Kết luận lại") và thay câu mở mục sáo rỗng bằng câu đi thẳng luận điểm.
-   (c) Nâng nhịp điệu câu (xen kẽ câu ngắn dứt khoát với câu phân tích sâu), mượt hóa chuyển đoạn, gom bỏ ý lặp giữa các H2 (giữ nguyên mở bài và FAQ).
+   (b) Xóa sạch cụm từ AI ("Trong thế giới ngày nay", "Điều quan trọng là", "Không thể phủ nhận", "Tóm lại", "Kết luận lại"), xóa mã nội bộ ([@Fact1], [Fact #1]), loại khẳng định tần suất không có nguồn ("nhiều vụ", "nhiều nhất", "phổ biến nhất") và thay câu mở mục sáo rỗng bằng câu đi thẳng luận điểm.
+   (c) Nâng nhịp điệu câu (xen kẽ câu ngắn dứt khoát với câu phân tích sâu), mượt hóa chuyển đoạn, gom bỏ ý lặp giữa các H2 để mỗi ý chỉ viết đúng 1 lần (giữ nguyên mở bài và FAQ) và giữ độ dài gọn sát mục tiêu.
    (d) Nếu tiêu đề cuối bài là "<h2>Kết luận</h2>" khô cứng, đổi thành tiêu đề hướng hành động tự nhiên phù hợp chủ đề.
 3. Giữ nguyên đầy đủ cấu trúc thẻ HTML, bảng biểu, hình ảnh, liên kết và toàn bộ câu hỏi + câu trả lời FAQ.
 4. TRẢ VỀ DUY NHẤT 1 JSON OBJECT HỢP LỆ (không bọc markdown ```):

@@ -39,8 +39,10 @@ class WritingAgent extends BaseAgent
         $semanticKeywords = implode(', ', $context['semantic_keywords'] ?? []);
         $entities = implode(', ', $context['entities'] ?? []);
         $targetWordCount = max(800, min(5000, (int) ($context['target_word_count'] ?? 1800)));
-        $minWordCount = max(650, (int) round($targetWordCount * 0.85));
-        $maxWordCount = (int) round($targetWordCount * 1.15);
+        $minRatio = (float) config('ai.content_length.min_ratio', 0.85);
+        $maxRatio = (float) config('ai.content_length.max_ratio', 1.05);
+        $minWordCount = max(650, (int) round($targetWordCount * $minRatio));
+        $maxWordCount = (int) round($targetWordCount * $maxRatio);
         $hasVerifiedAuthor = (bool) ($context['has_verified_author'] ?? false);
 
         $faqsToAnswer = '';

@@ -123,6 +123,46 @@ class SourceAuthorityPolicyService
     }
 
     /**
+     * Kiểm tra nguồn có phải cổng thông tin pháp luật / cơ quan nhà nước CHÍNH THỨC hay không.
+     * Dữ kiện pháp luật CHỈ được chấp nhận từ các cổng chính thức này (KHÔNG nhận blog, báo tư nhân, web thương mại).
+     */
+    public function isOfficialLegalSource(string $urlOrDomain): bool
+    {
+        $domain = $this->extractDomain($urlOrDomain);
+        if ($domain === '' || $this->isExcludedDomain($domain)) {
+            return false;
+        }
+
+        if (str_ends_with($domain, '.gov.vn') || str_ends_with($domain, '.gov')) {
+            return true;
+        }
+
+        $officialLegalHosts = [
+            'chinhphu.vn',
+            'quochoi.vn',
+            'vbpl.vn',
+            'toaan.gov.vn',
+            'vksndtc.gov.vn',
+            'mps.gov.vn',
+            'moj.gov.vn',
+            'moh.gov.vn',
+            'molisa.gov.vn',
+            'mof.gov.vn',
+            'moit.gov.vn',
+            'mic.gov.vn',
+            'dichvucong.gov.vn',
+        ];
+
+        foreach ($officialLegalHosts as $host) {
+            if ($domain === $host || str_ends_with($domain, '.'.$host)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Lọc bỏ domain bị cấm (Facebook, YouTube...) và sắp xếp nguồn theo thứ tự ưu tiên độ uy tín (Tier 1 -> Tier 2 -> Tier 3).
      *
      * @param  array<int, array<string, mixed>>  $sources

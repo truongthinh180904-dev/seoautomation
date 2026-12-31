@@ -367,6 +367,7 @@ class EditorialQualityUpgradeFourPhasesTest extends TestCase
     public function test_phase_3_brand_image_selector_penalizes_factory_photo_for_apartment_article(): void
     {
         Storage::fake('public');
+        Http::fake(['*' => Http::response(['results' => [], 'photos' => []], 200)]);
         Storage::disk('public')->put('media/brand/anninhanthienlong/bao-ve-khu-cong-nghiep-pccc.webp', 'kcn-bytes');
         Storage::disk('public')->put('media/brand/anninhanthienlong/van-phong-dai-dien-bao-ve-toa-nha.webp', 'toanha-bytes');
         Storage::disk('public')->put('media/brand/anninhanthienlong/kiem-soat-ra-vao-muc-tieu.webp', 'cong-bytes');

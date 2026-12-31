@@ -2,10 +2,13 @@
 
 namespace App\Services\Quality;
 
+use App\Enums\ArticleStatus;
 use App\Models\Article;
+use App\Models\ArticleFact;
 use App\Models\BrandKnowledgeBase;
 use App\Models\CompetitorAnalysis;
 use App\Models\Website;
+use App\Services\Article\ArticleContentFormatter;
 use App\Services\Brand\IndustryProfileRegistry;
 
 /**
@@ -42,18 +45,23 @@ class PublishContentGateService
 
         $checks = [
             $this->checkAiConversationalText($article),
+            $this->checkNoInternalMarkers($article),
             $this->checkPricePromiseAndAccuracy($article, $brand),
             $this->checkTopListPromise($article),
             $this->checkUnverifiedClaims($article, $brand),
             $this->checkMedicalReviewer($article, $website, $brand, $requireSystemApproval),
             $this->checkPostWritingFactCheck($article),
             $this->checkArticleFactsGrounding($article, $brand),
+            $this->checkLegalFactsOfficialAndInForce($article),
+            $this->checkNoUnsourcedFrequencyClaims($article, $brand),
             $this->checkTimelineConsistency($article),
             $this->checkNoDuplicateImages($article),
             $this->checkCtaTopicAlignment($article),
             $this->checkFaqAnswersComplete($article),
             $this->checkReferencesCleanAndUsed($article, $website, $brand),
             $this->checkNoRedundantRepetition($article),
+            $this->checkWordCountWithinTarget($article),
+            $this->checkInternalLinksPublishedOnly($article, $website),
         ];
 
         $blockingErrors = [];
@@ -107,6 +115,375 @@ class PublishContentGateService
             'passed' => true,
             'status' => 'passed',
             'message' => 'Không phát hiện văn hội thoại của AI trong nội dung bài viết',
+        ];
+    }
+
+    /**
+     * Gate 0B: Chặn tuyệt đối mã tham chiếu nội bộ hệ thống ([@Fact1], [Fact #1], [Source #1], [TODO...]) lọt vào bài viết.
+     */
+    protected function checkNoInternalMarkers(Article $article): array
+    {
+        $fields = [
+            (string) $article->title,
+            (string) $article->content,
+            (string) $article->excerpt,
+            (string) $article->seo_title,
+            (string) $article->seo_description,
+        ];
+        foreach ((array) ($article->faqs ?? []) as $faq) {
+            if (is_array($faq)) {
+                $fields[] = (string) ($faq['question'] ?? '');
+                $fields[] = (string) ($faq['answer'] ?? '');
+            }
+        }
+
+        $markers = ArticleContentFormatter::detectInternalMarkers(implode("\n", array_filter($fields)));
+
+        if (! empty($markers)) {
+            return [
+                'key' => 'no_internal_markers',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Phát hiện '.count($markers).' mã tham chiếu nội bộ còn sót trong bài viết ('.implode(', ', array_slice($markers, 0, 8)).').',
+                'details' => $markers,
+            ];
+        }
+
+        return [
+            'key' => 'no_internal_markers',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Không phát hiện mã tham chiếu nội bộ ([@Fact...], [Fact #...]) trong bài viết',
+        ];
+    }
+
+    /**
+     * Gate 6B: Dữ kiện pháp luật phải từ nguồn chính thức và nêu văn bản còn hiệu lực;
+     * chặn quy định/văn bản đã bãi bỏ (vd: vốn pháp định 2 tỷ cho dịch vụ bảo vệ) hoặc viện dẫn mơ hồ.
+     */
+    protected function checkLegalFactsOfficialAndInForce(Article $article): array
+    {
+        $facts = ArticleFact::query()
+            ->where('article_id', $article->id)
+            ->get();
+
+        $audit = app(LegalFactPolicyService::class)->auditArticleHtmlForLegalClaims(
+            (string) $article->content,
+            $facts
+        );
+
+        if (! $audit['passed']) {
+            return [
+                'key' => 'legal_facts_official_and_in_force',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Phát hiện '.count($audit['violations']).' lỗi dữ kiện pháp luật (phải từ nguồn chính thức và nêu văn bản còn hiệu lực) — '.implode(' | ', array_slice($audit['violations'], 0, 3)),
+                'details' => $audit['violations'],
+            ];
+        }
+
+        return [
+            'key' => 'legal_facts_official_and_in_force',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Dữ kiện pháp luật hợp lệ, không chứa quy định đã bãi bỏ hoặc viện dẫn mơ hồ',
+        ];
+    }
+
+    /**
+     * Gate 6C: Chặn khẳng định tần suất / thống kê so sánh nhất không có nguồn ("nhiều vụ", "nhiều nhất", "phổ biến nhất"...).
+     */
+    protected function checkNoUnsourcedFrequencyClaims(Article $article, ?BrandKnowledgeBase $brand = null): array
+    {
+        $html = (string) $article->content;
+        if (trim($html) === '') {
+            return [
+                'key' => 'no_unsourced_frequency_claims',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Không phát hiện khẳng định tần suất không có nguồn',
+            ];
+        }
+
+        $bodyHtml = (string) preg_replace(
+            '/<h2\b[^>]*>\s*Nguồn\s+tham\s+khảo\s*<\/h2>[\s\S]*?(?=<h2\b|<blockquote\b|$)/iu',
+            '',
+            $html
+        );
+        $spaced = preg_replace('/<\/(p|li|h[1-6]|tr|td|th|div|br)>/iu', ". \n", $bodyHtml) ?? $bodyHtml;
+        $plain = html_entity_decode(strip_tags($spaced), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $sentences = preg_split('/(?<=[\.\!\?])\s+|\n+/u', $plain) ?: [];
+
+        $frequencyPatterns = [
+            '/(?<![\p{L}\p{N}])(?:rất\s+)?nhiều\s+vụ(?![\p{L}\p{N}])/iu' => 'nhiều vụ',
+            '/(?<![\p{L}\p{N}])(?:hàng\s+loạt|hàng\s+trăm|hàng\s+nghìn|hàng\s+ngàn|đa\s+số|phần\s+lớn(?:\s+các)?)\s+vụ(?![\p{L}\p{N}])/iu' => 'tần suất vụ việc không có số liệu',
+            '/(?<![\p{L}\p{N}])(?:lặp\s+lại|xảy\s+ra|gặp|mắc\s+phải|phát\s+sinh|bị\s+phản\s+ánh|thường\s+gặp|bị\s+khiếu\s+nại)\s+nhiều\s+nhất(?![\p{L}\p{N}])/iu' => 'nhiều nhất',
+            '/(?<![\p{L}\p{N}])(?:tình\s+huống|sự\s+cố|rủi\s+ro|lỗi|vấn\s+đề|khiếu\s+nại)[\p{L}\p{N}\s,]{0,40}nhiều\s+nhất(?![\p{L}\p{N}])/iu' => 'nhiều nhất',
+            '/(?<![\p{L}\p{N}])(?:nguyên\s+nhân|lý\s+do|sai\s+lầm|lỗ\s+hổng|tình\s+huống|sự\s+cố)\s+(?:phổ\s+biến|thường\s+gặp|xảy\s+ra)\s+nhất(?![\p{L}\p{N}])/iu' => 'phổ biến nhất',
+            '/(?<![\p{L}\p{N}])chiếm\s+(?:đa\s+số|tỷ\s+lệ\s+cao\s+nhất|tỷ\s+lệ\s+lớn\s+nhất)(?![\p{L}\p{N}])/iu' => 'chiếm đa số/tỷ lệ cao nhất',
+        ];
+
+        $verifiedFacts = ArticleFact::query()
+            ->where('article_id', $article->id)
+            ->where('verification_status', ArticleFact::STATUS_VERIFIED)
+            ->get();
+
+        $verifiedClaims = [];
+        foreach ((array) data_get($brand?->eeat_credentials, 'verified_claims', []) as $vc) {
+            if (is_array($vc) && ! empty($vc['claim']) && ! empty($vc['evidence']) && ! empty($vc['verified_by'])) {
+                $verifiedClaims[] = mb_strtolower((string) $vc['claim'], 'UTF-8');
+            }
+        }
+
+        $violations = [];
+        foreach ($sentences as $rawSentence) {
+            $sent = trim((string) preg_replace('/\s+/u', ' ', $rawSentence));
+            if (mb_strlen($sent, 'UTF-8') < 12) {
+                continue;
+            }
+
+            $matchedPhrase = null;
+            foreach ($frequencyPatterns as $pattern => $label) {
+                if (preg_match($pattern, $sent, $m)) {
+                    $matchedPhrase = trim($m[0]);
+                    break;
+                }
+            }
+
+            if ($matchedPhrase === null) {
+                continue;
+            }
+
+            // Kiểm tra câu có được chống lưng bởi article_facts (verified) hoặc verified_claims hay không
+            $isSupported = false;
+            $sentLower = mb_strtolower($sent, 'UTF-8');
+
+            foreach ($verifiedFacts as $fact) {
+                $factText = mb_strtolower(trim((string) $fact->quote_text.' '.(string) $fact->claim_text), 'UTF-8');
+                if (str_contains($factText, mb_strtolower($matchedPhrase, 'UTF-8'))) {
+                    $isSupported = true;
+                    break;
+                }
+                if ($this->textMatchesReference($sent, $factText)) {
+                    $isSupported = true;
+                    break;
+                }
+            }
+
+            if (! $isSupported) {
+                foreach ($verifiedClaims as $vcText) {
+                    if (str_contains($vcText, mb_strtolower($matchedPhrase, 'UTF-8')) || $this->textMatchesReference($sent, $vcText)) {
+                        $isSupported = true;
+                        break;
+                    }
+                }
+            }
+
+            if (! $isSupported) {
+                $violations[] = sprintf(
+                    'Khẳng định tần suất không có nguồn ("%s"): "%s"',
+                    $matchedPhrase,
+                    mb_substr($sent, 0, 150, 'UTF-8')
+                );
+            }
+        }
+
+        if (! empty($violations)) {
+            $violations = array_values(array_unique($violations));
+
+            return [
+                'key' => 'no_unsourced_frequency_claims',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Phát hiện '.count($violations).' khẳng định tần suất không có nguồn ("nhiều vụ", "nhiều nhất", "phổ biến nhất"...) — '.implode(' | ', array_slice($violations, 0, 3)),
+                'details' => $violations,
+            ];
+        }
+
+        return [
+            'key' => 'no_unsourced_frequency_claims',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Không phát hiện khẳng định tần suất không có nguồn',
+        ];
+    }
+
+    /**
+     * Gate 13: Độ dài bài viết phải nằm trong giới hạn cho phép so với độ dài mục tiêu (target_word_count).
+     */
+    protected function checkWordCountWithinTarget(Article $article): array
+    {
+        $target = (int) (
+            data_get($article->outline, 'content_brief.target_word_count')
+            ?: data_get($article->pipeline_status, 'content_brief.target_word_count')
+            ?: data_get($article->media_plan, 'target_word_count')
+            ?: ($article->keyword?->target_word_count ?? 0)
+        );
+
+        if ($target <= 0) {
+            return [
+                'key' => 'word_count_within_target',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Không có giới hạn độ dài mục tiêu bắt buộc cho bài viết này',
+            ];
+        }
+
+        $bodyHtml = (string) preg_replace(
+            '/<h2\b[^>]*>\s*Nguồn\s+tham\s+khảo\s*<\/h2>[\s\S]*?(?=<h2\b|<blockquote\b|$)/iu',
+            '',
+            (string) $article->content
+        );
+        $actualWords = app(ArticleContentFormatter::class)->wordCount($bodyHtml);
+
+        $minRatio = (float) config('ai.content_length.min_ratio', 0.85);
+        $maxRatio = (float) config('ai.content_length.max_ratio', 1.05);
+        $minAllowed = max(300, (int) round($target * $minRatio));
+        $maxAllowed = (int) round($target * $maxRatio);
+
+        if ($actualWords > $maxAllowed) {
+            return [
+                'key' => 'word_count_within_target',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => "Chặn đăng: Bài viết quá dài ({$actualWords} từ), vượt trần độ dài mục tiêu {$target} từ (tối đa {$maxAllowed} từ).",
+                'details' => [
+                    "Thực tế: {$actualWords} từ | Mục tiêu: {$target} từ | Giới hạn cho phép: {$minAllowed}–{$maxAllowed} từ",
+                ],
+            ];
+        }
+
+        if ($actualWords < $minAllowed) {
+            return [
+                'key' => 'word_count_within_target',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => "Chặn đăng: Bài viết quá ngắn ({$actualWords} từ), dưới ngưỡng tối thiểu của mục tiêu {$target} từ (tối thiểu {$minAllowed} từ).",
+                'details' => [
+                    "Thực tế: {$actualWords} từ | Mục tiêu: {$target} từ | Giới hạn cho phép: {$minAllowed}–{$maxAllowed} từ",
+                ],
+            ];
+        }
+
+        return [
+            'key' => 'word_count_within_target',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => "Độ dài bài viết ({$actualWords} từ) nằm đúng trong giới hạn mục tiêu {$target} từ ({$minAllowed}–{$maxAllowed} từ)",
+        ];
+    }
+
+    /**
+     * Gate 14: Internal link CHỈ được trỏ tới bài viết ĐÃ ĐĂNG (`status = published`), cấm trỏ bài draft/review/approved/failed.
+     */
+    protected function checkInternalLinksPublishedOnly(Article $article, ?Website $website = null): array
+    {
+        $html = (string) $article->content;
+        if (trim($html) === '') {
+            return [
+                'key' => 'internal_links_published_only',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Tất cả liên kết nội bộ đều hợp lệ (chỉ trỏ bài đã đăng)',
+            ];
+        }
+
+        $bodyHtml = (string) preg_replace(
+            '/<h2\b[^>]*>\s*Nguồn\s+tham\s+khảo\s*<\/h2>[\s\S]*?(?=<h2\b|<blockquote\b|$)/iu',
+            '',
+            $html
+        );
+
+        if (! preg_match_all('/<a\b[^>]*\bhref\s*=\s*(["\'])([^"\']+)\1[^>]*>([\s\S]*?)<\/a>/iu', $bodyHtml, $links, PREG_SET_ORDER)) {
+            return [
+                'key' => 'internal_links_published_only',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Tất cả liên kết nội bộ đều hợp lệ (chỉ trỏ bài đã đăng)',
+            ];
+        }
+
+        $authority = app(SourceAuthorityPolicyService::class);
+        $ownUrl = (string) ($website?->domain ?: $website?->url ?: '');
+        $ownDomain = $authority->extractDomain($ownUrl);
+
+        $siteArticles = $article->website_id
+            ? Article::query()
+                ->where('website_id', $article->website_id)
+                ->get(['id', 'title', 'slug', 'wp_slug', 'wordpress_post_url', 'canonical_url', 'status'])
+            : collect();
+
+        $violations = [];
+
+        foreach ($links as $link) {
+            $href = trim(html_entity_decode($link[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if ($href === '' || str_starts_with($href, '#') || str_starts_with($href, 'mailto:') || str_starts_with($href, 'tel:')) {
+                continue;
+            }
+
+            $isRelative = str_starts_with($href, '/') && ! str_starts_with($href, '//');
+            $hrefDomain = $isRelative ? $ownDomain : $authority->extractDomain($href);
+
+            // Chỉ kiểm tra internal link trỏ về chính website hoặc đường dẫn nội bộ
+            if (! $isRelative && ($ownDomain === '' || $hrefDomain !== $ownDomain)) {
+                continue;
+            }
+
+            $normHref = rtrim(strtolower($href), '/');
+            $path = trim((string) parse_url($href, PHP_URL_PATH), '/');
+            $slugCandidate = $path !== '' ? basename($path) : '';
+
+            if ($path === '' && ! $isRelative) {
+                // Trang chủ doanh nghiệp -> hợp lệ
+                continue;
+            }
+
+            foreach ($siteArticles as $cand) {
+                $candStatus = $cand->status instanceof ArticleStatus ? $cand->status->value : (string) $cand->status;
+                $candWpUrl = rtrim(strtolower(trim((string) ($cand->wordpress_post_url ?? ''))), '/');
+                $candCanonUrl = rtrim(strtolower(trim((string) ($cand->canonical_url ?? ''))), '/');
+                $candSlug = trim((string) ($cand->slug ?? ''));
+                $candWpSlug = trim((string) ($cand->wp_slug ?? ''));
+
+                $matchesArticle = ($candWpUrl !== '' && $normHref === $candWpUrl)
+                    || ($candCanonUrl !== '' && $normHref === $candCanonUrl)
+                    || ($slugCandidate !== '' && $candSlug !== '' && strtolower($slugCandidate) === strtolower($candSlug))
+                    || ($slugCandidate !== '' && $candWpSlug !== '' && strtolower($slugCandidate) === strtolower($candWpSlug))
+                    || ($isRelative && $path === 'articles/'.$cand->id);
+
+                if (! $matchesArticle) {
+                    continue;
+                }
+
+                if ($candStatus !== ArticleStatus::PUBLISHED->value) {
+                    $violations[] = sprintf(
+                        'Liên kết nội bộ trỏ tới bài viết CHƯA ĐĂNG (#%d, trạng thái: %s): %s',
+                        $cand->id,
+                        $candStatus,
+                        $href
+                    );
+                }
+                break;
+            }
+        }
+
+        if (! empty($violations)) {
+            $violations = array_values(array_unique($violations));
+
+            return [
+                'key' => 'internal_links_published_only',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Phát hiện '.count($violations).' liên kết nội bộ trỏ tới bài viết chưa đăng — '.implode('; ', $violations),
+                'details' => $violations,
+            ];
+        }
+
+        return [
+            'key' => 'internal_links_published_only',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Tất cả liên kết nội bộ đều hợp lệ (chỉ trỏ bài đã đăng)',
         ];
     }
 
@@ -1008,7 +1385,7 @@ class PublishContentGateService
                         }
                     }
                     $tokens = array_values(array_unique($tokens));
-                    if (count($tokens) < 8) {
+                    if (count($tokens) < 6) {
                         continue;
                     }
                     $sectionSentences[] = [
@@ -1026,26 +1403,35 @@ class PublishContentGateService
 
         for ($i = 0; $i < $count; $i++) {
             for ($j = $i + 1; $j < $count; $j++) {
-                // Chỉ so sánh giữa 2 mục H2 khác nhau để phát hiện lặp ý giữa các phần thân bài
-                if ($sectionSentences[$i]['section_idx'] === $sectionSentences[$j]['section_idx']) {
-                    continue;
-                }
-
+                $sameSection = $sectionSentences[$i]['section_idx'] === $sectionSentences[$j]['section_idx'];
                 $tokensA = $sectionSentences[$i]['tokens'];
                 $tokensB = $sectionSentences[$j]['tokens'];
                 $shared = count(array_intersect($tokensA, $tokensB));
                 $minLen = min(count($tokensA), count($tokensB));
                 $overlap = $minLen > 0 ? ($shared / $minLen) : 0.0;
 
-                if ($shared >= 7 && $overlap >= 0.65) {
-                    $pairKey = $sectionSentences[$i]['section_idx'].'-'.$sectionSentences[$j]['section_idx'];
+                // Phát hiện lặp ý giữa 2 mục H2 khác nhau (>= 6 từ khóa chung & >= 62% trùng)
+                // hoặc lặp gần như nguyên ý ngay trong cùng 1 mục H2 (>= 7 từ khóa chung & >= 78% trùng)
+                $isCrossSectionDup = ! $sameSection && $shared >= 6 && $overlap >= 0.62;
+                $isSameSectionDup = $sameSection && $shared >= 7 && $overlap >= 0.78;
+
+                if ($isCrossSectionDup || $isSameSectionDup) {
+                    $pairKey = $sameSection
+                        ? 'same-'.$sectionSentences[$i]['section_idx'].'-'.$i
+                        : $sectionSentences[$i]['section_idx'].'-'.$sectionSentences[$j]['section_idx'];
                     if (! isset($duplicates[$pairKey])) {
-                        $duplicates[$pairKey] = sprintf(
-                            'Lặp ý giữa "%s" và "%s": "%s"',
-                            $sectionSentences[$i]['heading'],
-                            $sectionSentences[$j]['heading'],
-                            mb_substr($sectionSentences[$j]['text'], 0, 120, 'UTF-8')
-                        );
+                        $duplicates[$pairKey] = $sameSection
+                            ? sprintf(
+                                'Lặp ý ngay trong mục "%s": "%s"',
+                                $sectionSentences[$i]['heading'],
+                                mb_substr($sectionSentences[$j]['text'], 0, 120, 'UTF-8')
+                            )
+                            : sprintf(
+                                'Lặp ý giữa "%s" và "%s": "%s"',
+                                $sectionSentences[$i]['heading'],
+                                $sectionSentences[$j]['heading'],
+                                mb_substr($sectionSentences[$j]['text'], 0, 120, 'UTF-8')
+                            );
                     }
                 }
             }
