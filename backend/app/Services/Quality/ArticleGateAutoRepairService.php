@@ -44,7 +44,9 @@ class ArticleGateAutoRepairService
         'cta_topic_aligned',
         'price_promise_verified',
         'no_redundant_repetition',
+        'brand_policy_properly_attributed',
         'content_coherence_integrity',
+        'word_count_within_target',
         'internal_links_published_only',
     ];
 
@@ -140,12 +142,14 @@ class ArticleGateAutoRepairService
                 }
             }
 
-            // 2. Làm sạch cấu trúc an toàn (chỉ thao tác an toàn đa ngành, KHÔNG cắt câu làm cụt nghĩa, KHÔNG chèn chữ sẵn, KHÔNG đổi từ cơ học)
-            $updatedHtml = $this->applyDeterministicRepairs($updatedHtml, $current, $repairableFailures);
+            // 2. Làm sạch cấu trúc an toàn (chỉ chạy khi AI không bị từ chối ở bước 1)
+            if ($rewriteRejectedReason === null) {
+                $updatedHtml = $this->applyDeterministicRepairs($updatedHtml, $current, $repairableFailures);
 
-            // 3. Khử lặp ảnh và làm mới mục Nguồn tham khảo sạch
-            $updatedHtml = ArticleMutationService::deduplicateImagesInHtml($updatedHtml);
-            $updatedHtml = $this->factVerifier->appendOrRefreshReferenceSection($updatedHtml, $current);
+                // 3. Khử lặp ảnh và làm mới mục Nguồn tham khảo sạch
+                $updatedHtml = ArticleMutationService::deduplicateImagesInHtml($updatedHtml);
+                $updatedHtml = $this->factVerifier->appendOrRefreshReferenceSection($updatedHtml, $current);
+            }
 
             // 4. KIỂM TRA TOÀN VẸN NGỮ NGHĨA SAU KHI SỬA:
             // Danh sách đủ số thứ tự, bảng không có ô vô nghĩa, không có câu trỏ tới ý đã xóa, không có tiêu đề rỗng.
@@ -241,9 +245,14 @@ NGUYÊN TẮC BẮT BUỘC (VI PHẠM BẤT KỲ MỤC NÀO = BỊ TỪ CHỐI V
 2. MỤC KHÔNG CÒN DỮ KIỆN HỢP LỆ THÌ BỎ TRỌN CẢ TIÊU ĐỀ (<h2>/<h3>) LẪN NỘI DUNG BÊN DƯỚI (ví dụ: mục về quy định pháp luật đã bãi bỏ như vốn pháp định 2 tỷ cho dịch vụ bảo vệ -> xóa toàn bộ <h3> và đoạn dưới).
 3. KHÔNG ĐƯỢC SỬA CÂU BỊA CHỈ BẰNG CÁCH ĐỔI TỪ: TUYỆT ĐỐI KHÔNG đổi "nhiều vụ" thành "một số vụ" / "một số sự cố" hay đổi "nhiều nhất" thành "thường gặp" để lách gate. Hãy viết lại cả đoạn sang phân tích rủi ro theo cơ chế vận hành/nguyên tắc (không khẳng định tần suất xảy ra khi không có nguồn) HOẶC bỏ hẳn nhận định không có căn cứ.
 4. CHỈ dùng số liệu/quy định pháp luật còn hiệu lực từ `article_facts` đã xác minh hoặc dữ liệu doanh nghiệp đã xác minh; KHÔNG ghép 2 nguồn vào 1 câu; KHÔNG chèn chữ mẫu viết sẵn (như "Theo hướng dẫn của bác sĩ", "N/A", "Đang cập nhật").
-5. BẢNG BIỂU: nếu một dòng bảng chứa dữ kiện bị loại/không xác minh thì xóa trọn cả dòng <tr> đó hoặc viết lại dòng có căn cứ rõ ràng — KHÔNG bao giờ để ô trống hay ô vô nghĩa.
-6. KHÔNG để lại mã tham chiếu nội bộ ([@Fact1], [Fact #1], [Source #1]), KHÔNG giữ liên kết nội bộ trỏ bài chưa đăng, KHÔNG lặp ý giữa các H2, giữ nguyên hình ảnh hợp lệ và đầy đủ câu hỏi + câu trả lời FAQ.
-7. ĐỊNH DẠNG ĐẦU RA BẮT BUỘC (DUY NHẤT 1 JSON OBJECT, KHÔNG giải thích ngoài JSON, KHÔNG bọc markdown ```):
+5. BẢNG BIỂU: nếu một dòng bảng chứa dữ kiện bị loại/không xác minh thì xóa trọn cả dòng <tr> đó hoặc viết lại dòng có căn cứ rõ ràng — KHÔNG bao giờ để ô trống, ô vô nghĩa hay nhồi đoạn văn dài vào ô nhãn cột 1.
+6. CHÍNH SÁCH DOANH NGHIỆP: mọi bảng giá, thời gian thay thế/triển khai, quy trình giao ca/bồi thường thuộc Brand Knowledge PHẢI ghi rõ tên doanh nghiệp, KHÔNG viết thành "tiêu chuẩn ngành" hay "nguyên tắc chung trong ngành".
+7. ĐỘ DÀI & KHÔNG KỂ LẠI THÂN BÀI: giữ gọn đúng giới hạn độ dài mục tiêu; phần giới thiệu công ty (≤ 180 từ) và mỗi câu trả lời FAQ (súc tích 2–3 câu) KHÔNG kể lại chi tiết đã nói ở thân bài.
+8. KHÔNG để lại mã tham chiếu nội bộ ([@Fact1], [Fact #1], [Source #1]), KHÔNG dùng link dạng Markdown [text](url), KHÔNG giữ liên kết nội bộ trỏ bài chưa đăng/HTTP != 200, KHÔNG lặp ý giữa các H2, giữ nguyên hình ảnh hợp lệ và đầy đủ câu hỏi + câu trả lời FAQ.
+9. CHÍNH SÁCH TRẢ VỀ `status`:
+   - Với MỌI lỗi biên tập HTML (sửa ô bảng bị nhồi đoạn văn, ghi rõ tên doanh nghiệp cho chính sách thay vì "tiêu chuẩn ngành", bỏ câu/mục lặp ý, rút gọn phần giới thiệu công ty & FAQ để đúng giới hạn độ dài, gỡ thẻ <a> liên kết chưa đăng): BẮT BUỘC thực hiện chỉnh sửa đầy đủ và trả về `"status": "repaired"` kèm toàn bộ HTML hoàn chỉnh.
+   - CHỈ được dùng `"status": "cannot_repair"` khi thiếu hoàn toàn dữ kiện xác minh từ hệ thống mà không thể tự tạo (ví dụ: không có nguồn chính thức cho một quy định bắt buộc mà bỏ đi sẽ mất chủ đề bài).
+10. ĐỊNH DẠNG ĐẦU RA BẮT BUỘC (DUY NHẤT 1 JSON OBJECT, KHÔNG giải thích ngoài JSON, KHÔNG bọc markdown ```):
 {
   "status": "repaired" | "unchanged" | "cannot_repair",
   "html": "Toàn bộ HTML bài viết sạch, mạch lạc khi status=repaired (để chuỗi rỗng nếu status!=repaired)",
@@ -265,7 +274,7 @@ TXT;
                 model: '',
                 agentType: AgentType::WRITING,
                 tenantId: $article->tenant_id,
-                maxTokens: 12000,
+                maxTokens: 16000,
                 temperature: 0.2,
                 articleId: $article->id,
                 keywordId: $article->keyword_id,
@@ -497,6 +506,7 @@ TXT;
     protected function applyDeterministicRepairs(string $html, Article $article, array $repairableFailures): string
     {
         $updated = ArticleContentFormatter::stripInternalMarkers($html);
+        $updated = $this->formatter->convertMarkdownLinksToHtml($updated);
 
         // A. Xóa ảnh bị lặp lại (no_duplicate_images)
         if (isset($repairableFailures['no_duplicate_images'])) {

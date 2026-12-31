@@ -68,12 +68,18 @@ class WorkspaceKnowledgeMemoryService
         $queryEmbedding = $this->maybeFetchEmbedding($queryText);
 
         $scored = [];
+        $urlVerifier = app(\App\Services\Security\LiveUrlVerifierService::class);
         foreach ($candidates as $cand) {
             $candUrl = trim((string) ($cand->wordpress_post_url ?: $cand->canonical_url ?: ''));
             if ($candUrl === '' && $baseUrl !== '' && filled($cand->wp_slug ?: $cand->slug)) {
                 $candUrl = $baseUrl.'/'.ltrim((string) ($cand->wp_slug ?: $cand->slug), '/');
             }
             if ($candUrl === '' || ! str_starts_with($candUrl, 'http')) {
+                continue;
+            }
+
+            // Link chỉ được đề xuất/chèn khi URL đích thực sự trả về HTTP 200
+            if (! $urlVerifier->isLive200($candUrl)) {
                 continue;
             }
 

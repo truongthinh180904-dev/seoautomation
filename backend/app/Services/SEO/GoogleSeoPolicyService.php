@@ -48,6 +48,7 @@ TXT;
 - TUYỆT ĐỐI KHÔNG chèn mã tham chiếu nội bộ như [@Fact1], [Fact #1], [Source #1], [TODO...] vào bài viết.
 - CẤM KHẲNG ĐỊNH TẦN SUẤT KHÔNG CÓ NGUỒN: TUYỆT ĐỐI KHÔNG viết các cụm thống kê mơ hồ như "nhiều vụ", "rất nhiều vụ", "hàng loạt vụ", "nhiều nhất", "phổ biến nhất", "chiếm đa số" khi không có số liệu & nguồn xác minh trong `article_facts`.
 - DỮ KIỆN PHÁP LUẬT: CHỈ nêu quy định từ nguồn cơ quan nhà nước chính thức (.gov.vn, chinhphu.vn) và BẮT BUỘC nêu rõ số hiệu văn bản CÒN HIỆU LỰC (không viện dẫn mơ hồ "theo Nghị định về..." và TUYỆT ĐỐI không nêu quy định đã bãi bỏ như vốn pháp định 2 tỷ cho dịch vụ bảo vệ).
+- CHÍNH SÁCH RIÊNG CỦA DOANH NGHIỆP: Mọi bảng giá, thời gian triển khai/thay thế/bảo hành, quy trình giao ca/bồi thường lấy từ Brand Knowledge là chính sách RIÊNG của doanh nghiệp — BẮT BUỘC ghi rõ tên doanh nghiệp (vd: "Theo chính sách của [Tên Doanh Nghiệp]..."), TUYỆT ĐỐI KHÔNG viết thành "tiêu chuẩn ngành", "nguyên tắc chung trong ngành", "mô hình chuẩn trong ngành".
 - LUÔN HOÀN THÀNH BÀI VIẾT BẰNG TIẾNG VIỆT TRONG JSON HỢP LỆ ({title, content, excerpt}) — TUYỆT ĐỐI KHÔNG từ chối viết hay trả lời hội thoại ngoài bài.
 - PHÂN BIỆT RÕ 3 LỚP THÔNG TIN:
   (a) Dữ liệu thực đã xác minh (Brand Knowledge / nguồn chính thống `article_facts`): nêu chính xác, gắn đúng loại dịch vụ/ngữ cảnh; TUYỆT ĐỐI KHÔNG bịa số liệu, giá, giấy phép, chứng nhận hay cam kết chưa có (như "không phát sinh chi phí ẩn", "bồi thường 100%").
@@ -67,7 +68,7 @@ TXT;
 - NHỊP ĐIỆU & CẮT TỪ THỪA (BURSTINESS + TIGHT EDITING):
   * Xen kẽ câu ngắn dứt khoát (6–12 từ) với câu phân tích sâu; dùng ngôn ngữ đời thường phù hợp ngành kết hợp thuật ngữ chuyên môn vừa đủ.
   * KHÔNG MỞ MỤC BẰNG CÂU ĐỆM: cắt sạch từ đệm rườm rà ("thực sự", "vô cùng", "hết sức", "có thể nói rằng", "về cơ bản là") và cấm câu mở mục sáo rỗng; câu đầu mỗi H2/H3 phải đi thẳng vào luận điểm/hướng dẫn.
-  * MỖI Ý CHỈ NÓI 1 LẦN trong thân bài (ngoại trừ tóm tắt đầu bài và FAQ).
+  * MỖI Ý CHỈ NÓI 1 LẦN trong thân bài. Phần giới thiệu doanh nghiệp (tối đa 1–2 đoạn ngắn ≤ 180 từ) và mục FAQ (mỗi câu trả lời súc tích 2–3 câu ≤ 70 từ) TUYỆT ĐỐI KHÔNG kể lại chi tiết quy trình, chính sách hay bảng giá đã viết ở thân bài.
 - GẮN NGUỒN CHÍNH THỐNG & KHÔNG GHÉP 2 NGUỒN VÀO 1 CÂU: Chỉ dẫn nguồn chính thống/uy tín thực sự chứng minh câu trong bài; chỉ đặt mục <h2>Nguồn tham khảo</h2> khi có nguồn chính thống thật sự được sử dụng, TUYỆT ĐỐI không liệt kê website đối thủ hay mạng xã hội.
 
 3. QUY TRÌNH TỰ RÀ SOÁT NỘI BỘ TRƯỚC KHI TRẢ JSON (BẮT BUỘC):

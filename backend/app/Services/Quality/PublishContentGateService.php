@@ -10,6 +10,7 @@ use App\Models\CompetitorAnalysis;
 use App\Models\Website;
 use App\Services\Article\ArticleContentFormatter;
 use App\Services\Brand\IndustryProfileRegistry;
+use App\Services\Security\LiveUrlVerifierService;
 
 /**
  * Bộ kiểm tra chặn đăng bằng code (deterministic) trước khi cho phép xuất bản trên MỌI kênh:
@@ -54,6 +55,7 @@ class PublishContentGateService
             $this->checkArticleFactsGrounding($article, $brand),
             $this->checkLegalFactsOfficialAndInForce($article),
             $this->checkNoUnsourcedFrequencyClaims($article, $brand),
+            $this->checkBrandPolicyProperlyAttributed($article, $website, $brand),
             $this->checkTimelineConsistency($article),
             $this->checkNoDuplicateImages($article),
             $this->checkCtaTopicAlignment($article),
@@ -310,7 +312,8 @@ class PublishContentGateService
     }
 
     /**
-     * Gate 13: Độ dài bài viết phải nằm trong giới hạn cho phép so với độ dài mục tiêu (target_word_count).
+     * Gate 13: Độ dài bài viết phải nằm trong giới hạn cho phép theo độ dài mục tiêu (target_word_count)
+     * hoặc theo loại bài (content_type / length_tier).
      */
     protected function checkWordCountWithinTarget(Article $article): array
     {
@@ -321,7 +324,55 @@ class PublishContentGateService
             ?: ($article->keyword?->target_word_count ?? 0)
         );
 
-        if ($target <= 0) {
+        $minRatio = (float) config('ai.content_length.min_ratio', 0.85);
+        $maxRatio = (float) config('ai.content_length.max_ratio', 1.05);
+        $minAllowed = 0;
+        $maxAllowed = 0;
+        $limitSource = '';
+
+        if ($target > 0) {
+            $minAllowed = max(300, (int) round($target * $minRatio));
+            $maxAllowed = (int) round($target * $maxRatio);
+            $limitSource = "mục tiêu {$target} từ";
+        } else {
+            // Giới hạn theo loại bài (content_type / length_tier) khi không có target_word_count tường minh
+            $contentType = strtolower(trim((string) (
+                data_get($article->outline, 'content_brief.content_type')
+                ?: data_get($article->pipeline_status, 'content_brief.content_type')
+                ?: ($article->keyword?->content_type ?? '')
+            )));
+            $lengthTier = strtolower(trim((string) (
+                data_get($article->outline, 'content_brief.length_tier')
+                ?: data_get($article->pipeline_status, 'content_brief.length_tier')
+                ?: ($article->keyword?->length_tier ?? '')
+            )));
+
+            $typeBounds = [
+                'news' => [700, 1350],
+                'short' => [700, 1350],
+                'blog_post' => [1100, 2100],
+                'informational' => [1100, 2100],
+                'standard' => [1100, 2100],
+                'how_to_guide' => [1400, 2600],
+                'comparison' => [1400, 2600],
+                'commercial_article' => [1400, 2600],
+                'service_landing_page' => [1400, 2600],
+                'comprehensive' => [1400, 2600],
+                'pillar' => [2400, 3150],
+                'pillar_page' => [2400, 3150],
+                'advanced' => [2400, 3150],
+            ];
+
+            if ($lengthTier !== '' && $lengthTier !== 'auto' && isset($typeBounds[$lengthTier])) {
+                [$minAllowed, $maxAllowed] = $typeBounds[$lengthTier];
+                $limitSource = "mức độ dài '{$lengthTier}'";
+            } elseif ($contentType !== '' && $contentType !== 'auto' && isset($typeBounds[$contentType])) {
+                [$minAllowed, $maxAllowed] = $typeBounds[$contentType];
+                $limitSource = "loại bài '{$contentType}'";
+            }
+        }
+
+        if ($maxAllowed <= 0) {
             return [
                 'key' => 'word_count_within_target',
                 'passed' => true,
@@ -339,19 +390,14 @@ class PublishContentGateService
         $bodyHtml = (string) preg_replace('/<figcaption\b[^>]*>[\s\S]*?<\/figcaption>/iu', '', $bodyHtml);
         $actualWords = app(ArticleContentFormatter::class)->wordCount($bodyHtml);
 
-        $minRatio = (float) config('ai.content_length.min_ratio', 0.85);
-        $maxRatio = (float) config('ai.content_length.max_ratio', 1.05);
-        $minAllowed = max(300, (int) round($target * $minRatio));
-        $maxAllowed = (int) round($target * $maxRatio);
-
         if ($actualWords > $maxAllowed) {
             return [
                 'key' => 'word_count_within_target',
                 'passed' => false,
                 'status' => 'failed',
-                'message' => "Chặn đăng: Bài viết quá dài ({$actualWords} từ), vượt trần độ dài mục tiêu {$target} từ (tối đa {$maxAllowed} từ).",
+                'message' => "Chặn đăng: Bài viết quá dài ({$actualWords} từ), vượt trần theo {$limitSource} (tối đa {$maxAllowed} từ).",
                 'details' => [
-                    "Thực tế: {$actualWords} từ | Mục tiêu: {$target} từ | Giới hạn cho phép: {$minAllowed}–{$maxAllowed} từ",
+                    "Thực tế: {$actualWords} từ | Quy chuẩn: {$limitSource} | Giới hạn cho phép: {$minAllowed}–{$maxAllowed} từ",
                 ],
             ];
         }
@@ -361,9 +407,9 @@ class PublishContentGateService
                 'key' => 'word_count_within_target',
                 'passed' => false,
                 'status' => 'failed',
-                'message' => "Chặn đăng: Bài viết quá ngắn ({$actualWords} từ), dưới ngưỡng tối thiểu của mục tiêu {$target} từ (tối thiểu {$minAllowed} từ).",
+                'message' => "Chặn đăng: Bài viết quá ngắn ({$actualWords} từ), dưới ngưỡng tối thiểu theo {$limitSource} (tối thiểu {$minAllowed} từ).",
                 'details' => [
-                    "Thực tế: {$actualWords} từ | Mục tiêu: {$target} từ | Giới hạn cho phép: {$minAllowed}–{$maxAllowed} từ",
+                    "Thực tế: {$actualWords} từ | Quy chuẩn: {$limitSource} | Giới hạn cho phép: {$minAllowed}–{$maxAllowed} từ",
                 ],
             ];
         }
@@ -372,7 +418,7 @@ class PublishContentGateService
             'key' => 'word_count_within_target',
             'passed' => true,
             'status' => 'passed',
-            'message' => "Độ dài bài viết ({$actualWords} từ) nằm đúng trong giới hạn mục tiêu {$target} từ ({$minAllowed}–{$maxAllowed} từ)",
+            'message' => "Độ dài bài viết ({$actualWords} từ) nằm đúng trong giới hạn theo {$limitSource} ({$minAllowed}–{$maxAllowed} từ)",
         ];
     }
 
@@ -408,17 +454,41 @@ class PublishContentGateService
     }
 
     /**
-     * Gate 14: Internal link CHỈ được trỏ tới bài viết ĐÃ ĐĂNG (`status = published`), cấm trỏ bài draft/review/approved/failed.
+     * Gate 14: Internal link CHỈ được trỏ tới bài viết ĐÃ ĐĂNG (`status = published`) và URL trả về HTTP 200 thật;
+     * đồng thời CẤM link còn sót cú pháp Markdown `[text](url)` trong HTML/excerpt/FAQ.
      */
     protected function checkInternalLinksPublishedOnly(Article $article, ?Website $website = null): array
     {
         $html = (string) $article->content;
-        if (trim($html) === '') {
+        $violations = [];
+
+        // 1. Chặn tuyệt đối link còn sót dạng Markdown [anchor](url) trong nội dung, excerpt và FAQ
+        $markdownScanParts = [
+            $html,
+            (string) $article->excerpt,
+        ];
+        foreach ((array) ($article->faqs ?? []) as $faq) {
+            if (is_array($faq)) {
+                $markdownScanParts[] = (string) ($faq['answer'] ?? '');
+            }
+        }
+        $combinedForMd = implode("\n", array_filter($markdownScanParts));
+        if (preg_match_all('/(?<!!)\[([^\[\]\n]{1,200})\]\(\s*(https?:\/\/[^\s\)]+|\/[^\s\)]+)\s*\)/u', $combinedForMd, $mdMatches, PREG_SET_ORDER)) {
+            foreach ($mdMatches as $md) {
+                $violations[] = sprintf(
+                    'Phát hiện liên kết còn ở dạng Markdown chưa chuyển HTML (%s): %s',
+                    trim($md[1]),
+                    trim($md[2])
+                );
+            }
+        }
+
+        if (trim($html) === '' && empty($violations)) {
             return [
                 'key' => 'internal_links_published_only',
                 'passed' => true,
                 'status' => 'passed',
-                'message' => 'Tất cả liên kết nội bộ đều hợp lệ (chỉ trỏ bài đã đăng)',
+                'message' => 'Tất cả liên kết nội bộ đều hợp lệ (chỉ trỏ bài đã đăng, trả HTTP 200, không có link Markdown)',
             ];
         }
 
@@ -428,76 +498,105 @@ class PublishContentGateService
             $html
         );
 
-        if (! preg_match_all('/<a\b[^>]*\bhref\s*=\s*(["\'])([^"\']+)\1[^>]*>([\s\S]*?)<\/a>/iu', $bodyHtml, $links, PREG_SET_ORDER)) {
-            return [
-                'key' => 'internal_links_published_only',
-                'passed' => true,
-                'status' => 'passed',
-                'message' => 'Tất cả liên kết nội bộ đều hợp lệ (chỉ trỏ bài đã đăng)',
-            ];
-        }
+        $links = [];
+        preg_match_all('/<a\b[^>]*\bhref\s*=\s*(["\'])([^"\']+)\1[^>]*>([\s\S]*?)<\/a>/iu', $bodyHtml, $links, PREG_SET_ORDER);
 
-        $authority = app(SourceAuthorityPolicyService::class);
-        $ownUrl = (string) ($website?->domain ?: $website?->url ?: '');
-        $ownDomain = $authority->extractDomain($ownUrl);
+        if (! empty($links)) {
+            $authority = app(SourceAuthorityPolicyService::class);
+            $urlVerifier = app(LiveUrlVerifierService::class);
+            $shouldVerifyLive = $urlVerifier->shouldVerifyLive();
+            $ownUrl = (string) ($website?->domain ?: $website?->url ?: '');
+            $ownDomain = $authority->extractDomain($ownUrl);
 
-        $siteArticles = $article->website_id
-            ? Article::query()
-                ->where('website_id', $article->website_id)
-                ->get(['id', 'title', 'slug', 'wp_slug', 'wordpress_post_url', 'canonical_url', 'status'])
-            : collect();
+            $siteArticles = $article->website_id
+                ? Article::query()
+                    ->where('website_id', $article->website_id)
+                    ->get(['id', 'title', 'slug', 'wp_slug', 'wordpress_post_url', 'canonical_url', 'status'])
+                : collect();
 
-        $violations = [];
-
-        foreach ($links as $link) {
-            $href = trim(html_entity_decode($link[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-            if ($href === '' || str_starts_with($href, '#') || str_starts_with($href, 'mailto:') || str_starts_with($href, 'tel:')) {
-                continue;
-            }
-
-            $isRelative = str_starts_with($href, '/') && ! str_starts_with($href, '//');
-            $hrefDomain = $isRelative ? $ownDomain : $authority->extractDomain($href);
-
-            // Chỉ kiểm tra internal link trỏ về chính website hoặc đường dẫn nội bộ
-            if (! $isRelative && ($ownDomain === '' || $hrefDomain !== $ownDomain)) {
-                continue;
-            }
-
-            $normHref = rtrim(strtolower($href), '/');
-            $path = trim((string) parse_url($href, PHP_URL_PATH), '/');
-            $slugCandidate = $path !== '' ? basename($path) : '';
-
-            if ($path === '' && ! $isRelative) {
-                // Trang chủ doanh nghiệp -> hợp lệ
-                continue;
-            }
-
-            foreach ($siteArticles as $cand) {
-                $candStatus = $cand->status instanceof ArticleStatus ? $cand->status->value : (string) $cand->status;
-                $candWpUrl = rtrim(strtolower(trim((string) ($cand->wordpress_post_url ?? ''))), '/');
-                $candCanonUrl = rtrim(strtolower(trim((string) ($cand->canonical_url ?? ''))), '/');
-                $candSlug = trim((string) ($cand->slug ?? ''));
-                $candWpSlug = trim((string) ($cand->wp_slug ?? ''));
-
-                $matchesArticle = ($candWpUrl !== '' && $normHref === $candWpUrl)
-                    || ($candCanonUrl !== '' && $normHref === $candCanonUrl)
-                    || ($slugCandidate !== '' && $candSlug !== '' && strtolower($slugCandidate) === strtolower($candSlug))
-                    || ($slugCandidate !== '' && $candWpSlug !== '' && strtolower($slugCandidate) === strtolower($candWpSlug))
-                    || ($isRelative && $path === 'articles/'.$cand->id);
-
-                if (! $matchesArticle) {
+            foreach ($links as $link) {
+                $href = trim(html_entity_decode($link[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                if ($href === '' || str_starts_with($href, '#') || str_starts_with($href, 'mailto:') || str_starts_with($href, 'tel:')) {
                     continue;
                 }
 
-                if ($candStatus !== ArticleStatus::PUBLISHED->value) {
-                    $violations[] = sprintf(
-                        'Liên kết nội bộ trỏ tới bài viết CHƯA ĐĂNG (#%d, trạng thái: %s): %s',
-                        $cand->id,
-                        $candStatus,
-                        $href
-                    );
+                $isRelative = str_starts_with($href, '/') && ! str_starts_with($href, '//');
+                $hrefDomain = $isRelative ? $ownDomain : $authority->extractDomain($href);
+
+                // Chỉ kiểm tra internal link trỏ về chính website hoặc đường dẫn nội bộ
+                if (! $isRelative && ($ownDomain === '' || $hrefDomain !== $ownDomain)) {
+                    continue;
                 }
-                break;
+
+                $normHref = rtrim(strtolower($href), '/');
+                $path = trim((string) parse_url($href, PHP_URL_PATH), '/');
+                $slugCandidate = $path !== '' ? basename($path) : '';
+
+                if ($path === '' && ! $isRelative) {
+                    // Trang chủ doanh nghiệp -> hợp lệ
+                    continue;
+                }
+
+                // Tách hậu tố ngẫu nhiên 5 ký tự cuối slug (vd: -iGOhm, -t9dHR) để bắt cả URL bị AI gõ lệch vài ký tự
+                $candidateSuffix = '';
+                if ($slugCandidate !== '' && preg_match('/-([A-Za-z0-9]{5})$/', $slugCandidate, $sm)) {
+                    $candidateSuffix = $sm[1];
+                }
+
+                $matchedUnpublished = false;
+                foreach ($siteArticles as $cand) {
+                    $candStatus = $cand->status instanceof ArticleStatus ? $cand->status->value : (string) $cand->status;
+                    $candWpUrl = rtrim(strtolower(trim((string) ($cand->wordpress_post_url ?? ''))), '/');
+                    $candCanonUrl = rtrim(strtolower(trim((string) ($cand->canonical_url ?? ''))), '/');
+                    $candSlug = trim((string) ($cand->slug ?? ''));
+                    $candWpSlug = trim((string) ($cand->wp_slug ?? ''));
+
+                    $candSuffix = '';
+                    if ($candSlug !== '' && preg_match('/-([A-Za-z0-9]{5})$/', $candSlug, $csm)) {
+                        $candSuffix = $csm[1];
+                    }
+
+                    $matchesArticle = ($candWpUrl !== '' && $normHref === $candWpUrl)
+                        || ($candCanonUrl !== '' && $normHref === $candCanonUrl)
+                        || ($slugCandidate !== '' && $candSlug !== '' && strtolower($slugCandidate) === strtolower($candSlug))
+                        || ($slugCandidate !== '' && $candWpSlug !== '' && strtolower($slugCandidate) === strtolower($candWpSlug))
+                        || ($candidateSuffix !== '' && $candSuffix !== '' && $candidateSuffix === $candSuffix)
+                        || ($isRelative && $path === 'articles/'.$cand->id);
+
+                    if (! $matchesArticle) {
+                        continue;
+                    }
+
+                    if ($candStatus !== ArticleStatus::PUBLISHED->value) {
+                        $violations[] = sprintf(
+                            'Liên kết nội bộ trỏ tới bài viết CHƯA ĐĂNG (#%d, trạng thái: %s): %s',
+                            $cand->id,
+                            $candStatus,
+                            $href
+                        );
+                        $matchedUnpublished = true;
+                    }
+                    break;
+                }
+
+                if ($matchedUnpublished) {
+                    continue;
+                }
+
+                // Kiểm tra URL trả HTTP 200 thật (bắt link 404/hỏng/slug bị AI bịa dù không khớp DB)
+                if ($shouldVerifyLive && ! $isRelative && preg_match('/^https?:\/\//i', $href)) {
+                    $check = $urlVerifier->verify($href);
+                    if (! $check['ok']) {
+                        $statusDetail = $check['status'] !== null
+                            ? 'HTTP '.$check['status']
+                            : (string) ($check['error'] ?: 'không phản hồi');
+                        $violations[] = sprintf(
+                            'Liên kết nội bộ không trả HTTP 200 thật (%s): %s',
+                            $statusDetail,
+                            $href
+                        );
+                    }
+                }
             }
         }
 
@@ -508,7 +607,7 @@ class PublishContentGateService
                 'key' => 'internal_links_published_only',
                 'passed' => false,
                 'status' => 'failed',
-                'message' => 'Chặn đăng: Phát hiện '.count($violations).' liên kết nội bộ trỏ tới bài viết chưa đăng — '.implode('; ', $violations),
+                'message' => 'Chặn đăng: Phát hiện '.count($violations).' lỗi liên kết nội bộ (chưa đăng / không trả HTTP 200 / còn dạng Markdown) — '.implode('; ', $violations),
                 'details' => $violations,
             ];
         }
@@ -517,8 +616,532 @@ class PublishContentGateService
             'key' => 'internal_links_published_only',
             'passed' => true,
             'status' => 'passed',
-            'message' => 'Tất cả liên kết nội bộ đều hợp lệ (chỉ trỏ bài đã đăng)',
+            'message' => 'Tất cả liên kết nội bộ đều hợp lệ (chỉ trỏ bài đã đăng, trả HTTP 200, không có link Markdown)',
         ];
+    }
+
+    /**
+     * Gate 7C: Chính sách riêng của doanh nghiệp (bảng giá, SLA thay thế/triển khai, quy trình giao ca, bảo hành/bồi thường)
+     * PHẢI ghi rõ tên doanh nghiệp; CẤM viết thành "tiêu chuẩn ngành", "nguyên tắc chung trong ngành" hay gán cho thị trường chung.
+     * Thiết kế 100% đa ngành: đọc động từ BrandKnowledgeBase (brand_name, pricing_info, sales_policy, warranty_policy, verified_claims).
+     */
+    protected function checkBrandPolicyProperlyAttributed(
+        Article $article,
+        ?Website $website = null,
+        ?BrandKnowledgeBase $brand = null
+    ): array {
+        if (! $brand) {
+            return [
+                'key' => 'brand_policy_properly_attributed',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Không có hồ sơ chính sách doanh nghiệp cần đối chiếu quy chiếu thương hiệu',
+            ];
+        }
+
+        $brandAliases = $this->collectBrandAttributionAliases($brand, $website);
+        if (empty($brandAliases)) {
+            return [
+                'key' => 'brand_policy_properly_attributed',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Không xác định tên doanh nghiệp để đối chiếu quy chiếu chính sách',
+            ];
+        }
+
+        $brandDisplayName = trim((string) ($brand->brand_name ?: $website?->name ?: $brandAliases[0]));
+        $bp = is_array($brand->business_profile) ? $brand->business_profile : [];
+        $eeat = is_array($brand->eeat_credentials) ? $brand->eeat_credentials : [];
+
+        // Thu thập nguồn chính sách riêng của doanh nghiệp
+        $policyTexts = array_values(array_filter([
+            trim((string) ($bp['sales_policy'] ?? '')),
+            trim((string) ($bp['warranty_policy'] ?? '')),
+        ]));
+        foreach ($this->collectValidVerifiedClaims($eeat, $bp) as $vc) {
+            $policyTexts[] = $vc['claim'];
+        }
+        $pricingTexts = array_values(array_filter([
+            trim((string) ($bp['pricing_info'] ?? '')),
+        ]));
+        if (is_array($brand->product_catalog)) {
+            foreach ($brand->product_catalog as $prod) {
+                if (is_array($prod) && ! empty($prod['price_range'])) {
+                    $pricingTexts[] = trim((string) $prod['price_range']);
+                }
+            }
+        }
+
+        $allBrandPolicyText = implode("\n", array_merge($policyTexts, $pricingTexts));
+        if (trim($allBrandPolicyText) === '') {
+            return [
+                'key' => 'brand_policy_properly_attributed',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Hồ sơ doanh nghiệp không có chính sách/đơn giá riêng cần kiểm tra quy chiếu',
+            ];
+        }
+
+        // Loại trừ các cặp số-đơn vị đã có nguồn bên ngoài (non-brand_verified) xác minh trong article_facts
+        $externalFacts = ArticleFact::query()
+            ->where('article_id', $article->id)
+            ->where('verification_status', ArticleFact::STATUS_VERIFIED)
+            ->where(function ($q) {
+                $q->whereNull('source_origin')
+                    ->orWhere('source_origin', '!=', ArticleFact::ORIGIN_BRAND_VERIFIED);
+            })
+            ->get(['claim_text', 'quote_text']);
+
+        $externalPairs = [];
+        $externalPrices = [];
+        foreach ($externalFacts as $ef) {
+            $efText = trim((string) $ef->quote_text.' '.(string) $ef->claim_text);
+            foreach ($this->extractBrandPolicyQuantitativePairs($efText) as $pair) {
+                $externalPairs[$pair] = true;
+            }
+            foreach ($this->extractBrandPriceTokens($efText) as $pr) {
+                $externalPrices[$pr] = true;
+            }
+        }
+
+        $brandPolicyPairs = array_values(array_diff(
+            $this->extractBrandPolicyQuantitativePairs(implode("\n", $policyTexts)),
+            array_keys($externalPairs)
+        ));
+        $brandAllPairs = array_values(array_diff(
+            $this->extractBrandPolicyQuantitativePairs($allBrandPolicyText),
+            array_keys($externalPairs)
+        ));
+        $brandPrices = array_values(array_diff(
+            $this->extractBrandPriceTokens(implode("\n", $pricingTexts)),
+            array_keys($externalPrices)
+        ));
+        $brandClauses = $this->extractBrandPolicyClauses(implode("\n", $policyTexts));
+
+        if (empty($brandAllPairs) && empty($brandPrices) && empty($brandClauses)) {
+            return [
+                'key' => 'brand_policy_properly_attributed',
+                'passed' => true,
+                'status' => 'passed',
+                'message' => 'Chính sách doanh nghiệp được quy chiếu đúng tên thương hiệu',
+            ];
+        }
+
+        $html = (string) $article->content;
+        $bodyHtml = (string) preg_replace(
+            '/<h2\b[^>]*>\s*Nguồn\s+tham\s+khảo\s*<\/h2>[\s\S]*?(?=<h2\b|<blockquote\b|$)/iu',
+            '',
+            $html
+        );
+
+        // Xác định bài viết tổng quan/hướng dẫn chọn/so sánh/top-list để siết quy chiếu bảng giá riêng của doanh nghiệp
+        $titleAndKw = mb_strtolower(trim((string) $article->title.' '.(string) $article->focus_keyword), 'UTF-8');
+        $isGeneralGuideArticle = (bool) preg_match(
+            '/cách\s+chọn|kinh\s+nghiệm|tiêu\s+chí|hướng\s+dẫn|lưu\s+ý|so\s+sánh|phân\s+biệt|\btop\s+\d+|là\s+gì|nên\s+chọn|đánh\s+giá|\breview\b/u',
+            $titleAndKw
+        );
+
+        $industryFramingPattern = '/(?:tiêu\s+chuẩn(?:\s+hợp\s+lý|\s+chung|\s+tối\s+thiểu)?|nguyên\s+tắc(?:\s+chung|\s+cơ\s+bản)?|thông\s+lệ(?:\s+chung)?|mô\s+hình\s+chuẩn|mặt\s+bằng\s+chung)\s+(?:trong|của)\s+(?:ngành|thị\s+trường|lĩnh\s+vực)|một\s+quy\s+trình(?:\s+[\p{L}\s]{0,20})?\s+chuẩn\s+(?:phải|thường|cần)\s+yêu\s+cầu|(?:các|một|những)\s+(?:công\s+ty|đơn\s+vị|nhà\s+cung\s+cấp|doanh\s+nghiệp|phòng\s+khám|cơ\s+sở)(?:\s+[\p{L}]{1,15}){0,2}\s+(?:uy\s+tín|chuyên\s+nghiệp|hàng\s+đầu)\s+(?:thường|cần|phải|sẽ|luôn)/iu';
+
+        $violations = [];
+        $currentHeading = '';
+
+        // Duyệt tuần tự heading + đoạn văn/mục danh sách trong HTML để giữ đúng ngữ cảnh tiêu đề gần nhất
+        if (preg_match_all('/<(h2|h3|p|li)\b[^>]*>([\s\S]*?)<\/\1>/iu', $bodyHtml, $nodes, PREG_SET_ORDER)) {
+            foreach ($nodes as $node) {
+                $tag = strtolower($node[1]);
+                $plain = $this->htmlToSpacedPlainText($node[2]);
+                if ($plain === '') {
+                    continue;
+                }
+
+                if ($tag === 'h2' || $tag === 'h3') {
+                    $currentHeading = $plain;
+                    continue;
+                }
+
+                $this->scanTextBlockForBrandAttribution(
+                    $plain,
+                    $currentHeading,
+                    $brandDisplayName,
+                    $brandAliases,
+                    $brandPolicyPairs,
+                    $brandAllPairs,
+                    $brandPrices,
+                    $brandClauses,
+                    $industryFramingPattern,
+                    $isGeneralGuideArticle,
+                    $violations
+                );
+            }
+        }
+
+        // Quét thêm mảng $article->faqs (JSON) nếu chưa nằm trong HTML
+        foreach ((array) ($article->faqs ?? []) as $faq) {
+            if (! is_array($faq)) {
+                continue;
+            }
+            $faqQ = trim((string) ($faq['question'] ?? ''));
+            $faqA = $this->htmlToSpacedPlainText((string) ($faq['answer'] ?? ''));
+            if ($faqA === '') {
+                continue;
+            }
+            $this->scanTextBlockForBrandAttribution(
+                $faqA,
+                $faqQ,
+                $brandDisplayName,
+                $brandAliases,
+                $brandPolicyPairs,
+                $brandAllPairs,
+                $brandPrices,
+                $brandClauses,
+                $industryFramingPattern,
+                $isGeneralGuideArticle,
+                $violations
+            );
+        }
+
+        if (! empty($violations)) {
+            $violations = array_values(array_unique($violations));
+
+            return [
+                'key' => 'brand_policy_properly_attributed',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Phát hiện '.count($violations).' đoạn viết chính sách/đơn giá riêng của '.$brandDisplayName.' mà không ghi rõ tên doanh nghiệp hoặc viết thành "tiêu chuẩn ngành".',
+                'details' => array_slice($violations, 0, 8),
+            ];
+        }
+
+        return [
+            'key' => 'brand_policy_properly_attributed',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Chính sách và đơn giá của doanh nghiệp đều được ghi rõ tên thương hiệu, không viết thành "tiêu chuẩn ngành"',
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $brandAliases
+     * @param  array<int, string>  $brandPolicyPairs
+     * @param  array<int, string>  $brandAllPairs
+     * @param  array<int, string>  $brandPrices
+     * @param  array<int, array<int, string>>  $brandClauses
+     * @param  array<int, string>  $violations
+     */
+    protected function scanTextBlockForBrandAttribution(
+        string $plain,
+        string $currentHeading,
+        string $brandDisplayName,
+        array $brandAliases,
+        array $brandPolicyPairs,
+        array $brandAllPairs,
+        array $brandPrices,
+        array $brandClauses,
+        string $industryFramingPattern,
+        bool $isGeneralGuideArticle,
+        array &$violations
+    ): void {
+        if (mb_strlen($plain, 'UTF-8') < 25) {
+            return;
+        }
+
+        $blockMentionsBrand = $this->mentionsAnyBrandAlias($plain, $brandAliases);
+        $headingMentionsBrand = $currentHeading !== '' && $this->mentionsAnyBrandAlias($currentHeading, $brandAliases);
+
+        // Kiểm tra từng câu để bắt chuẩn xác hành vi viết chính sách doanh nghiệp thành "tiêu chuẩn ngành"
+        $sentences = preg_split('/(?<=[\.\!\?])\s+/u', $plain) ?: [$plain];
+        foreach ($sentences as $sent) {
+            $sentClean = trim($sent);
+            if (mb_strlen($sentClean, 'UTF-8') < 25) {
+                continue;
+            }
+            if (! preg_match($industryFramingPattern, $sentClean)) {
+                continue;
+            }
+            if ($this->mentionsAnyBrandAlias($sentClean, $brandAliases)) {
+                continue;
+            }
+
+            $sentPairs = $this->extractBrandPolicyQuantitativePairs($sentClean);
+            $matchedPairs = array_intersect($sentPairs, $brandAllPairs);
+            $sentPrices = $this->extractBrandPriceTokens($sentClean);
+            $matchedPrices = array_intersect($sentPrices, $brandPrices);
+            $matchesBrandClause = $this->textMatchesAnyBrandPolicyClause($sentClean, $brandClauses);
+
+            if (! empty($matchedPairs) || ! empty($matchedPrices) || $matchesBrandClause) {
+                $violations[] = sprintf(
+                    'Chính sách riêng của %s bị viết thành "tiêu chuẩn ngành": "%s"',
+                    $brandDisplayName,
+                    mb_substr($sentClean, 0, 150, 'UTF-8')
+                );
+            }
+        }
+
+        // Nếu cả đoạn lẫn tiêu đề mục đều KHÔNG nhắc tên doanh nghiệp:
+        if (! $blockMentionsBrand && ! $headingMentionsBrand) {
+            $blockPairs = $this->extractBrandPolicyQuantitativePairs($plain);
+            $matchedPolicyPairs = array_values(array_unique(array_intersect($blockPairs, $brandPolicyPairs)));
+
+            // 1. Trích >= 2 thông số SLA/chính sách riêng của doanh nghiệp mà không ghi tên doanh nghiệp
+            if (count($matchedPolicyPairs) >= 2) {
+                $violations[] = sprintf(
+                    'Chính sách/cam kết riêng của %s (%s) chưa ghi rõ tên doanh nghiệp: "%s"',
+                    $brandDisplayName,
+                    implode(', ', array_slice($matchedPolicyPairs, 0, 3)),
+                    mb_substr($plain, 0, 150, 'UTF-8')
+                );
+
+                return;
+            }
+
+            // 2. Trong bài hướng dẫn/chọn mua (hoặc bài đầy đủ >= 3 H2), nêu đơn giá riêng của doanh nghiệp mà không ghi tên doanh nghiệp
+            if ($isGeneralGuideArticle) {
+                $blockPrices = $this->extractBrandPriceTokens($plain);
+                $matchedPrices = array_values(array_unique(array_intersect($blockPrices, $brandPrices)));
+                if (! empty($matchedPrices)) {
+                    $violations[] = sprintf(
+                        'Đơn giá tham khảo riêng của %s (%s) chưa ghi rõ tên doanh nghiệp: "%s"',
+                        $brandDisplayName,
+                        implode(', ', array_slice($matchedPrices, 0, 2)),
+                        mb_substr($plain, 0, 150, 'UTF-8')
+                    );
+                }
+            }
+        }
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function collectBrandAttributionAliases(BrandKnowledgeBase $brand, ?Website $website = null): array
+    {
+        $rawNames = array_filter([
+            trim((string) $brand->brand_name),
+            trim((string) ($website?->name ?? '')),
+        ]);
+
+        $aliases = [];
+        foreach ($rawNames as $raw) {
+            $norm = $this->normalizeText($raw);
+            if ($norm !== '' && mb_strlen($norm, 'UTF-8') >= 4) {
+                $aliases[] = $norm;
+            }
+
+            // Tách tên lõi thương hiệu (bỏ tiền tố pháp lý/loại hình chung đa ngành)
+            $stripped = trim((string) preg_replace(
+                '/^(?:công\s+ty\s+tnhh|công\s+ty\s+cổ\s+phần|công\s+ty\s+cp|công\s+ty|doanh\s+nghiệp|tập\s+đoàn|trung\s+tâm|hệ\s+thống|phòng\s+khám|bệnh\s+viện|nha\s+khoa|dịch\s+vụ|thương\s+mại|sản\s+xuất|đầu\s+tư|bảo\s+vệ|an\s+ninh)\s+/iu',
+                '',
+                $raw
+            ));
+            // Lặp tối đa 3 lần để bỏ chuỗi tiền tố ghép (vd: "Công ty TNHH Dịch vụ Bảo vệ An Ninh An Thiên Long" -> "An Thiên Long")
+            for ($i = 0; $i < 3; $i++) {
+                $next = trim((string) preg_replace(
+                    '/^(?:tnhh|cổ\s+phần|cp|mtv|dịch\s+vụ|thương\s+mại|sản\s+xuất|đầu\s+tư|bảo\s+vệ|an\s+ninh|chuyên\s+nghiệp|đa\s+khoa|quốc\s+tế|thẩm\s+mỹ)\s+/iu',
+                    '',
+                    $stripped
+                ));
+                if ($next === $stripped) {
+                    break;
+                }
+                $stripped = $next;
+            }
+
+            $coreNorm = $this->normalizeText($stripped);
+            if ($coreNorm !== '' && mb_strlen($coreNorm, 'UTF-8') >= 5) {
+                $aliases[] = $coreNorm;
+            }
+
+            // Tách thêm tên thương hiệu rút gọn khi bỏ hậu tố ngành/khu vực (vd: "Nha Khoa Smile Thẩm Mỹ" -> "nha khoa smile")
+            $trimmedTail = trim((string) preg_replace(
+                '/\s+(?:thẩm\s+mỹ|việt\s+nam|sài\s+gòn|tp\.?\s*hcm|hà\s+nội|chuyên\s+nghiệp|toàn\s+quốc|quốc\s+tế|clinic|dental|group|jsc|corp|corporation|limited|ltd)$/iu',
+                '',
+                $raw
+            ));
+            $tailNorm = $this->normalizeText($trimmedTail);
+            if ($tailNorm !== '' && mb_strlen($tailNorm, 'UTF-8') >= 6) {
+                $aliases[] = $tailNorm;
+            }
+        }
+
+        // Thêm tên miền lõi nếu có (vd: anninhanthienlong)
+        $domain = app(SourceAuthorityPolicyService::class)->extractDomain((string) ($website?->domain ?: $website?->url ?: ''));
+        if ($domain !== '') {
+            $hostBase = explode('.', $domain)[0] ?? '';
+            if (mb_strlen($hostBase, 'UTF-8') >= 6) {
+                $aliases[] = strtolower($hostBase);
+            }
+        }
+
+        return array_values(array_unique($aliases));
+    }
+
+    /**
+     * @param  array<int, string>  $brandAliases
+     */
+    protected function mentionsAnyBrandAlias(string $text, array $brandAliases): bool
+    {
+        $norm = $this->normalizeText($text);
+        if ($norm === '') {
+            return false;
+        }
+
+        foreach ($brandAliases as $alias) {
+            if ($alias !== '' && str_contains($norm, $alias)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Trích các cặp (số | đơn vị thời gian/tần suất/tỷ lệ/ca) để đối chiếu chính sách SLA đa ngành.
+     *
+     * @return array<int, string>
+     */
+    protected function extractBrandPolicyQuantitativePairs(string $text): array
+    {
+        $pairs = [];
+
+        // Bắt dạng khoảng "24-48 giờ", "24 đến 48 giờ", "3-5 ngày" -> trích cả 2 đầu số
+        if (preg_match_all('/\b(\d+(?:[.,]\d+)?)\s*(?:-|–|đến|tới)\s*(\d+(?:[.,]\d+)?)\s*(giờ|h\b|tiếng|phút|ngày|tuần|tháng|năm|ca|%)\b/iu', $text, $rangeMatches, PREG_SET_ORDER)) {
+            foreach ($rangeMatches as $m) {
+                $unit = $this->normalizePolicyUnit($m[3]);
+                $pairs[] = str_replace(',', '.', $m[1]).'|'.$unit;
+                $pairs[] = str_replace(',', '.', $m[2]).'|'.$unit;
+            }
+        }
+
+        // Bắt dạng đơn "12 giờ", "2 giờ", "15 phút", "2 ca", "10 năm", "99.9%"
+        if (preg_match_all('/\b(\d+(?:[.,]\d+)?)\s*(giờ|tiếng|phút|ngày|tuần|tháng|năm|ca|%)\b/iu', $text, $singleMatches, PREG_SET_ORDER)) {
+            foreach ($singleMatches as $m) {
+                $unit = $this->normalizePolicyUnit($m[2]);
+                $pairs[] = str_replace(',', '.', $m[1]).'|'.$unit;
+            }
+        }
+
+        // Bắt "2 ca x 12 giờ"
+        if (preg_match_all('/\b(\d+)\s*ca\s*[x×]\s*(\d+)\s*(?:giờ|h|tiếng)\b/iu', $text, $shiftMatches, PREG_SET_ORDER)) {
+            foreach ($shiftMatches as $m) {
+                $pairs[] = $m[1].'|ca';
+                $pairs[] = $m[2].'|gio';
+            }
+        }
+
+        return array_values(array_unique($pairs));
+    }
+
+    protected function normalizePolicyUnit(string $unit): string
+    {
+        $u = mb_strtolower(trim($unit), 'UTF-8');
+
+        return match ($u) {
+            'giờ', 'h', 'tiếng' => 'gio',
+            'phút' => 'phut',
+            'ngày' => 'ngay',
+            'tuần' => 'tuan',
+            'tháng' => 'thang',
+            'năm' => 'nam',
+            'ca' => 'ca',
+            '%' => 'pct',
+            default => $u,
+        };
+    }
+
+    /**
+     * Trích các mốc đơn giá đặc trưng của doanh nghiệp (vd: 16500000, 66000000, 3500000).
+     *
+     * @return array<int, string>
+     */
+    protected function extractBrandPriceTokens(string $text): array
+    {
+        $prices = [];
+
+        // Giá dạng 16.500.000 hoặc 66,000,000 (kèm đơn vị tiền tệ hoặc tối thiểu 2 dấu phân cách nghìn)
+        if (preg_match_all('/\b(\d{1,3}(?:[.,]\d{3}){2,})\b/u', $text, $m)) {
+            foreach ($m[1] as $raw) {
+                $digits = preg_replace('/\D/', '', $raw);
+                if ($digits !== '' && (int) $digits >= 100000) {
+                    $prices[] = $digits;
+                }
+            }
+        }
+
+        // Giá dạng "16,5 triệu", "66 triệu", "3.5tr" -> chuẩn hóa ra đồng
+        if (preg_match_all('/\b(\d+(?:[.,]\d+)?)\s*(?:triệu|tr)\b/iu', $text, $tm)) {
+            foreach ($tm[1] as $raw) {
+                $num = (float) str_replace(',', '.', $raw);
+                if ($num > 0) {
+                    $prices[] = (string) ((int) round($num * 1000000));
+                }
+            }
+        }
+
+        return array_values(array_unique($prices));
+    }
+
+    /**
+     * Tách các mệnh đề chính sách định tính của doanh nghiệp (sales_policy, warranty_policy, verified_claims) thành tập token.
+     *
+     * @return array<int, array<int, string>>
+     */
+    protected function extractBrandPolicyClauses(string $text): array
+    {
+        $stop = array_flip([
+            'là', 'của', 'và', 'các', 'cho', 'trong', 'với', 'được', 'có', 'từ', 'tại', 'theo', 'về', 'khi', 'để',
+            'này', 'đó', 'những', 'một', 'như', 'hay', 'hoặc', 'nhưng', 'vì', 'do', 'nên', 'thì', 'đã', 'đang', 'sẽ',
+            'cần', 'phải', 'việc', 'người', 'hơn', 'nhất', 'rất', 'cũng', 'trên', 'dưới', 'sau', 'trước', 'bằng', 'không',
+            'khách', 'hàng', 'doanh', 'nghiệp', 'công', 'dịch', 'cam', 'kết', 'chính', 'sách',
+        ]);
+
+        $parts = preg_split('/[\n;\.]+/u', $text) ?: [];
+        $clauses = [];
+
+        foreach ($parts as $part) {
+            $norm = $this->normalizeText($part);
+            if (mb_strlen($norm, 'UTF-8') < 25) {
+                continue;
+            }
+            $words = preg_split('/\s+/u', $norm, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $tokens = [];
+            foreach ($words as $w) {
+                if (mb_strlen($w, 'UTF-8') >= 2 && ! isset($stop[$w]) && ! is_numeric($w)) {
+                    $tokens[] = $w;
+                }
+            }
+            $tokens = array_values(array_unique($tokens));
+            if (count($tokens) >= 5) {
+                $clauses[] = $tokens;
+            }
+        }
+
+        return $clauses;
+    }
+
+    /**
+     * @param  array<int, array<int, string>>  $brandClauses
+     */
+    protected function textMatchesAnyBrandPolicyClause(string $sentence, array $brandClauses): bool
+    {
+        if (empty($brandClauses)) {
+            return false;
+        }
+        $norm = $this->normalizeText($sentence);
+        $words = array_values(array_unique(preg_split('/\s+/u', $norm, -1, PREG_SPLIT_NO_EMPTY) ?: []));
+        if (count($words) < 5) {
+            return false;
+        }
+
+        foreach ($brandClauses as $clauseTokens) {
+            $shared = count(array_intersect($words, $clauseTokens));
+            $overlap = $shared / max(1, count($clauseTokens));
+            if ($shared >= 4 && $overlap >= 0.50) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1386,6 +2009,7 @@ class PublishContentGateService
         $stopMap = array_flip($stopWords);
 
         $sectionSentences = [];
+        $faqSections = [];
         foreach ($sectionParts as $secIdx => $secHtml) {
             $heading = '';
             if (preg_match('/<h2\b[^>]*>([\s\S]*?)<\/h2>/iu', $secHtml, $hm)) {
@@ -1393,8 +2017,15 @@ class PublishContentGateService
             }
             $headingLower = mb_strtolower($heading, 'UTF-8');
 
-            // Bỏ qua mục FAQ và Nguồn tham khảo theo đúng quy tắc ngoại lệ
-            if (preg_match('/câu\s+hỏi\s+thường\s+gặp|\bfaq\b|hỏi\s+đáp|nguồn\s+tham\s+khảo/u', $headingLower)) {
+            // Bỏ qua Nguồn tham khảo
+            if (preg_match('/nguồn\s+tham\s+khảo/u', $headingLower)) {
+                continue;
+            }
+
+            // Thu riêng mục FAQ để kiểm tra các câu trả lời dài lê thê kể lại thân bài (>= 60 từ)
+            if (preg_match('/câu\s+hỏi\s+thường\s+gặp|\bfaq\b|hỏi\s+đáp/u', $headingLower)) {
+                $faqSections[] = $secHtml;
+
                 continue;
             }
 
@@ -1466,6 +2097,60 @@ class PublishContentGateService
                                 $sectionSentences[$j]['heading'],
                                 mb_substr($sectionSentences[$j]['text'], 0, 120, 'UTF-8')
                             );
+                    }
+                }
+            }
+        }
+
+        // Kiểm tra mục FAQ: câu trả lời ngắn gọn (< 60 từ) được phép tóm tắt, nhưng câu trả lời dài (>= 60 từ) kể lại thân bài -> CHẶN
+        foreach ($faqSections as $faqHtml) {
+            $qaBlocks = preg_split('/(?=<h3\b[^>]*>)/iu', $faqHtml, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            foreach ($qaBlocks as $qaIdx => $qaBlock) {
+                if (! preg_match('/<h3\b[^>]*>([\s\S]*?)<\/h3>([\s\S]*)$/iu', $qaBlock, $qm)) {
+                    continue;
+                }
+                $question = trim(html_entity_decode(strip_tags($qm[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                $answerPlain = $this->htmlToSpacedPlainText($qm[2]);
+                $answerWords = preg_split('/\s+/u', trim($answerPlain), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                if (count($answerWords) < 60) {
+                    continue;
+                }
+
+                $faqSentences = preg_split('/(?<=[\.\!\?])\s+/u', $answerPlain) ?: [$answerPlain];
+                foreach ($faqSentences as $fSent) {
+                    $fClean = trim($fSent);
+                    if (mb_strlen($fClean, 'UTF-8') < 40) {
+                        continue;
+                    }
+                    $fWords = preg_split('/\s+/u', $this->normalizeText($fClean), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                    $fTokens = [];
+                    foreach ($fWords as $fw) {
+                        if (mb_strlen($fw, 'UTF-8') >= 2 && ! isset($stopMap[$fw])) {
+                            $fTokens[] = $fw;
+                        }
+                    }
+                    $fTokens = array_values(array_unique($fTokens));
+                    if (count($fTokens) < 6) {
+                        continue;
+                    }
+
+                    foreach ($sectionSentences as $bodySent) {
+                        $shared = count(array_intersect($fTokens, $bodySent['tokens']));
+                        $minLen = min(count($fTokens), count($bodySent['tokens']));
+                        $overlap = $minLen > 0 ? ($shared / $minLen) : 0.0;
+                        if ($shared >= 6 && $overlap >= 0.58) {
+                            $pairKey = 'faq-'.$qaIdx;
+                            if (! isset($duplicates[$pairKey])) {
+                                $duplicates[$pairKey] = sprintf(
+                                    'FAQ "%s" quá dài (%d từ) và kể lại nội dung đã trình bày ở mục "%s": "%s"',
+                                    mb_substr($question, 0, 70, 'UTF-8'),
+                                    count($answerWords),
+                                    $bodySent['heading'],
+                                    mb_substr($fClean, 0, 110, 'UTF-8')
+                                );
+                            }
+                            break 2;
+                        }
                     }
                 }
             }

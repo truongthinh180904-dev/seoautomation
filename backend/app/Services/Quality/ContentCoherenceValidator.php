@@ -209,39 +209,109 @@ class ContentCoherenceValidator
      */
     protected function checkTableIntegrity(string $html, ?string $industryKey = null): array
     {
-        if (! preg_match_all('/<table\b[^>]*>([\s\S]*?)<\/table>/iu', $html, $tables)) {
-            return [];
+        $issues = [];
+
+        // Kiểm tra thẻ <table> / <tr> đóng mở cân đối
+        $openTables = preg_match_all('/<table\b/i', $html);
+        $closeTables = preg_match_all('/<\/table>/i', $html);
+        if ($openTables !== $closeTables) {
+            $issues[] = "Cấu trúc bảng HTML bị lỗi thẻ đóng/mở ({$openTables} <table> vs {$closeTables} </table>).";
         }
 
-        $issues = [];
+        if (! preg_match_all('/<table\b[^>]*>([\s\S]*?)<\/table>/iu', $html, $tables)) {
+            return $issues;
+        }
+
         $isMedical = in_array(strtolower((string) $industryKey), ['healthcare', 'medical', 'dental'], true);
 
         foreach ($tables[1] as $tableIdx => $tableBody) {
+            // Đếm số cột chuẩn từ <thead> (nếu có)
+            $expectedCols = 0;
+            $firstColHeader = '';
+            if (preg_match('/<thead\b[^>]*>([\s\S]*?)<\/thead>/iu', $tableBody, $theadMatch)) {
+                if (preg_match_all('/<th\b[^>]*>([\s\S]*?)<\/th>/iu', $theadMatch[1], $thMatches)) {
+                    $expectedCols = count($thMatches[1]);
+                    $firstColHeader = mb_strtolower($this->plainText($thMatches[1][0] ?? ''), 'UTF-8');
+                }
+            }
+
             if (! preg_match_all('/<tr\b[^>]*>([\s\S]*?)<\/tr>/iu', $tableBody, $rows)) {
                 continue;
             }
 
+            $bodyRows = [];
             foreach ($rows[1] as $rowIdx => $rowInner) {
+                if (stripos($rowInner, '<th') !== false && stripos($rowInner, '<td') === false) {
+                    continue;
+                }
                 if (! preg_match_all('/<td\b[^>]*>([\s\S]*?)<\/td>/iu', $rowInner, $cells)) {
                     continue;
                 }
+                $plainCells = array_map(fn (string $c) => $this->plainText($c), $cells[1]);
+                $bodyRows[] = ['row_idx' => $rowIdx + 1, 'cells' => $plainCells];
+            }
 
-                $firstCell = $this->plainText($cells[1][0] ?? '');
+            if (empty($bodyRows)) {
+                continue;
+            }
 
-                foreach ($cells[1] as $colIdx => $cellHtml) {
-                    $cellText = $this->plainText($cellHtml);
+            if ($expectedCols === 0) {
+                $expectedCols = count($bodyRows[0]['cells']);
+            }
 
-                    // Ô rỗng hoàn toàn
+            // Tính độ dài trung vị của cột 1 để phát hiện ô bị nhồi nhét đoạn văn/bảng giá bất thường (vd 370 ký tự giữa các ô 18 ký tự)
+            $col1Lengths = array_map(static fn (array $r): int => mb_strlen($r['cells'][0] ?? '', 'UTF-8'), $bodyRows);
+            sort($col1Lengths);
+            $midIdx = (int) floor(count($col1Lengths) / 2);
+            $col1MedianLen = $col1Lengths[$midIdx] ?? 0;
+
+            $isLabelCol1 = $firstColHeader === '' || (bool) preg_match('/tiêu\s+chí|hạng\s+mục|yếu\s+tố|bước|giai\s+đoạn|danh\s+mục|loại|nhóm|mục/u', $firstColHeader);
+
+            foreach ($bodyRows as $rowData) {
+                $rowNum = $rowData['row_idx'];
+                $plainCells = $rowData['cells'];
+                $firstCell = $plainCells[0] ?? '';
+
+                // 3a. Số cột dòng <tbody> phải khớp số cột tiêu đề bảng
+                if ($expectedCols > 0 && count($plainCells) !== $expectedCols) {
+                    $issues[] = sprintf(
+                        'Bảng #%d dòng #%d sai cấu trúc cột (%d ô thay vì %d cột).',
+                        $tableIdx + 1,
+                        $rowNum,
+                        count($plainCells),
+                        $expectedCols
+                    );
+                }
+
+                foreach ($plainCells as $colIdx => $cellText) {
+                    // 3b. Ô rỗng hoàn toàn
                     if ($cellText === '') {
-                        $issues[] = sprintf('Bảng #%d dòng #%d cột #%d bị rỗng.', $tableIdx + 1, $rowIdx + 1, $colIdx + 1);
+                        $issues[] = sprintf('Bảng #%d dòng #%d cột #%d bị rỗng.', $tableIdx + 1, $rowNum, $colIdx + 1);
 
                         continue;
                     }
 
-                    // Ô chứa chữ viết sẵn / placeholder
+                    // 3c. Ô cột 1 (Tiêu chí/Hạng mục) bị nhồi nguyên đoạn văn dài hoặc đoạn bảng giá thô
+                    if ($colIdx === 0) {
+                        $len = mb_strlen($cellText, 'UTF-8');
+                        $isRawPricingDump = (bool) preg_match('/bảng\s+giá\s+tham\s+khảo[\s\S]{0,80}(?:đồng|vnđ|triệu)[\s\S]{0,200}(?:đã\s+gồm|bao\s+gồm|khảo\s+sát)/iu', $cellText);
+                        $isExtremeOutlier = $isLabelCol1 && $len > 140 && $col1MedianLen > 0 && $len >= max(140, $col1MedianLen * 4);
+                        $isMultiClauseDump = $len > 160 && substr_count($cellText, ';') >= 2;
+
+                        if ($isRawPricingDump || $isExtremeOutlier || $isMultiClauseDump) {
+                            $issues[] = sprintf(
+                                'Bảng #%d dòng #%d cột 1 bị nhồi đoạn văn/dữ liệu lệch cấu trúc bảng (%d ký tự): "%s..."',
+                                $tableIdx + 1,
+                                $rowNum,
+                                $len,
+                                mb_substr($cellText, 0, 90, 'UTF-8')
+                            );
+                        }
+                    }
+
+                    // 3d. Ô chứa chữ viết sẵn / placeholder
                     foreach (self::CANNED_TABLE_PLACEHOLDER_PATTERNS as $pattern) {
                         if (preg_match($pattern, $cellText)) {
-                            // Nếu là bài y tế mà câu tự nhiên không phải ô thay thế cứng thì chỉ chặn khi ngoài y tế hoặc khớp nguyên cụm thay thế cứng
                             if (! $isMedical || ! preg_match('/bác\s+sĩ/iu', $cellText)) {
                                 $issues[] = sprintf(
                                     'Bảng #%d dòng "%s" chứa ô viết sẵn/vô nghĩa: "%s".',
@@ -254,7 +324,7 @@ class ContentCoherenceValidator
                         }
                     }
 
-                    // Ngoài ngành y tế: chặn tuyệt đối cụm "Theo hướng dẫn của bác sĩ" ở bất kỳ ô nào
+                    // 3e. Ngoài ngành y tế: chặn tuyệt đối cụm "Theo hướng dẫn của bác sĩ" ở bất kỳ ô nào
                     if (! $isMedical && preg_match('/theo\s+hướng\s+dẫn\s+của\s+bác\s+sĩ/iu', $cellText)) {
                         $issues[] = sprintf(
                             'Bảng #%d dòng "%s" chứa nội dung lạc ngành ("Theo hướng dẫn của bác sĩ").',

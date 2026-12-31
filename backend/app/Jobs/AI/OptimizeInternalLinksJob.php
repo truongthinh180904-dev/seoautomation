@@ -104,7 +104,22 @@ class OptimizeInternalLinksJob implements ShouldBeUnique, ShouldQueue
                     }
                 }
 
+                // Lọc lại tất cả ứng viên Internal Link: CHỈ giữ URL thực sự trả về HTTP 200 thật
                 if (! empty($relatedPosts)) {
+                    $urlVerifier = app(\App\Services\Security\LiveUrlVerifierService::class);
+                    $relatedPosts = array_values(array_filter($relatedPosts, static function (array $post) use ($urlVerifier): bool {
+                        $u = trim((string) ($post['url'] ?? ''));
+
+                        return $u !== '' && str_starts_with($u, 'http') && $urlVerifier->isLive200($u);
+                    }));
+                }
+
+                if (! empty($relatedPosts)) {
+                    $allowedUrls = array_map(
+                        static fn (array $p): string => rtrim(strtolower(trim((string) ($p['url'] ?? ''))), '/'),
+                        $relatedPosts
+                    );
+
                     $context = [
                         'article_content' => $article->content,
                         'related_posts' => $relatedPosts,
@@ -120,11 +135,41 @@ class OptimizeInternalLinksJob implements ShouldBeUnique, ShouldQueue
                     if ($result->success) {
                         $data = $result->data;
                         if (! empty($data['content']) && $data['content'] !== $article->content) {
-                            $newContent = (string) $data['content'];
-                            $mutationService->mutate($article->id, function (Article $locked) use ($newContent) {
-                                $locked->content = $newContent;
-                                $locked->save();
-                            });
+                            $formatter = app(\App\Services\Article\ArticleContentFormatter::class);
+                            $newContent = $formatter->convertMarkdownLinksToHtml((string) $data['content']);
+
+                            // Gỡ bỏ bất kỳ link mới nào AI tự chế/gõ sai slug không nằm trong danh sách URL HTTP 200 hợp lệ
+                            $originalHrefs = [];
+                            if (preg_match_all('/<a\b[^>]*\bhref\s*=\s*(["\'])([^"\']+)\1/iu', (string) $article->content, $origM)) {
+                                foreach ($origM[2] as $oh) {
+                                    $originalHrefs[] = rtrim(strtolower(trim(html_entity_decode($oh, ENT_QUOTES | ENT_HTML5, 'UTF-8'))), '/');
+                                }
+                            }
+                            $newContent = (string) preg_replace_callback(
+                                '/<a\b[^>]*\bhref\s*=\s*(["\'])([^"\']+)\1[^>]*>([\s\S]*?)<\/a>/iu',
+                                static function (array $m) use ($allowedUrls, $originalHrefs): string {
+                                    $norm = rtrim(strtolower(trim(html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'))), '/');
+                                    if (in_array($norm, $allowedUrls, true) || in_array($norm, $originalHrefs, true)) {
+                                        return $m[0];
+                                    }
+
+                                    return $m[3];
+                                },
+                                $newContent
+                            );
+
+                            // Kiểm tra cấu trúc bảng & toàn vẹn ngữ nghĩa sau khi chèn link; hỏng thì GIỮ BẢN CŨ
+                            $coherence = app(\App\Services\Quality\ContentCoherenceValidator::class)->analyze($newContent);
+                            if ($coherence['passed']) {
+                                $mutationService->mutate($article->id, function (Article $locked) use ($newContent) {
+                                    $locked->content = $newContent;
+                                    $locked->save();
+                                });
+                            } else {
+                                Log::warning("OptimizeInternalLinksJob rejected corrupted HTML for Article #{$article->id}, keeping original.", [
+                                    'issues' => $coherence['issues'],
+                                ]);
+                            }
                         }
 
                         if (! empty($data['links_added'])) {

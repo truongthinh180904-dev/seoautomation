@@ -232,6 +232,18 @@ TXT;
             ];
         }
 
+        // 5. KIỂM TRA CẤU TRÚC BẢNG & TOÀN VẸN NGỮ NGHĨA SAU POLISH: hỏng thì GIỮ BẢN CŨ
+        $coherence = app(ContentCoherenceValidator::class)->analyze($polishedHtml);
+        if (! $coherence['passed']) {
+            return [
+                'valid' => false,
+                'status' => 'invalid',
+                'html' => null,
+                'reason' => 'coherence_failed_after_polish: '.implode(' | ', array_slice($coherence['issues'], 0, 2)),
+                'edits_summary' => [],
+            ];
+        }
+
         $editsSummary = array_values(array_filter(array_map('strval', (array) ($parsed['edits_summary'] ?? []))));
 
         return [

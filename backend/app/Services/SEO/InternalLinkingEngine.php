@@ -140,13 +140,16 @@ class InternalLinkingEngine
                 return false;
             }
 
-            // Chỉ cho phép chèn internal link trỏ tới bài viết ĐÃ XUẤT BẢN (published)
+            // Chỉ cho phép chèn internal link trỏ tới bài viết ĐÃ XUẤT BẢN (published) và URL trả HTTP 200 thật
             $targetStatus = $target->status instanceof ArticleStatus ? $target->status->value : (string) $target->status;
             if ($targetStatus !== ArticleStatus::PUBLISHED->value) {
                 return false;
             }
 
             $url = $target->wordpress_post_url ?: ($target->canonical_url ?: '/articles/'.($target->slug ?: $target->id));
+            if (str_starts_with($url, 'http') && ! app(\App\Services\Security\LiveUrlVerifierService::class)->isLive200($url)) {
+                return false;
+            }
             $anchor = $suggestion->suggested_anchor_text;
             $content = (string) ($source->content ?? '');
 
@@ -166,6 +169,13 @@ class InternalLinkingEngine
                     $sentenceWithLink .= ' '.$linkTag;
                 }
                 $newContent = $content."\n\n<p>".$sentenceWithLink.'</p>';
+            }
+
+            // Kiểm tra cấu trúc bảng & toàn vẹn HTML sau khi chèn link; hỏng thì giữ bản cũ
+            $coherenceBefore = app(\App\Services\Quality\ContentCoherenceValidator::class)->analyze($content);
+            $coherenceAfter = app(\App\Services\Quality\ContentCoherenceValidator::class)->analyze($newContent);
+            if ($coherenceBefore['passed'] && ! $coherenceAfter['passed']) {
+                return false;
             }
 
             $source->content = $newContent;
