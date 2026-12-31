@@ -36,7 +36,13 @@ class InternalLinkingAgent extends BaseAgent
             'urls' => $postsSummary,
         ], $tenantId);
 
-        $systemPrompt = $promptData['system_prompt']."\n\nYou MUST return the response ONLY as a JSON object with this exact structure: {\"modified_content\": \"HTML string with <a> tags inserted\", \"links_added\": [{\"url\": \"string\", \"anchor_text\": \"string\"}]}. Do not include markdown formatting.";
+        $systemPrompt = $promptData['system_prompt']
+            ."\n\nANCHOR TEXT & PLACEMENT RULES (MANDATORY):\n"
+            ."- Use descriptive, natural contextual anchor text of 3–8 words that clearly describes the target page.\n"
+            ."- NEVER use generic 1–2 word anchors like 'dịch vụ', 'giới thiệu', 'liên hệ', 'tại đây', 'xem thêm', 'click here'.\n"
+            ."- Distribute 2–3 links across DIFFERENT body paragraphs (max 1 link per paragraph, never inside headings/tables/captions/FAQ).\n"
+            ."- ONLY use URLs strictly from related_posts; never invent URLs or modify existing HTML structure/tables.\n\n"
+            ."You MUST return the response ONLY as a JSON object with this exact structure: {\"modified_content\": \"HTML string with <a> tags inserted\", \"links_added\": [{\"url\": \"string\", \"anchor_text\": \"string\"}]}. Do not include markdown formatting.";
 
         $request = new AIRequestDTO(
             systemPrompt: $systemPrompt,
@@ -44,6 +50,8 @@ class InternalLinkingAgent extends BaseAgent
             model: 'gpt-4o', // Need gpt-4o for complex HTML manipulation
             agentType: $this->getType(),
             tenantId: $tenantId,
+            maxTokens: 12000,
+            temperature: 0.2,
             articleId: $context['article_id'] ?? null,
             keywordId: $context['keyword_id'] ?? null,
             promptVersion: $promptData['version'],
@@ -51,11 +59,10 @@ class InternalLinkingAgent extends BaseAgent
         );
 
         $response = $this->callAI($request);
-        $content = $this->cleanJsonResponse($response->content);
-        $parsed = json_decode($content, true);
+        $parsed = app(\App\Services\AI\JsonResponseParser::class)->parse($response->content);
 
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            Log::warning('InternalLinkingAgent failed to parse JSON: '.json_last_error_msg());
+        if (! is_array($parsed)) {
+            Log::warning('InternalLinkingAgent failed to parse JSON via JsonResponseParser.');
 
             return AgentResultDTO::success($this->getType(), ['content' => $articleContent, 'links_added' => []]);
         }

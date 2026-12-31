@@ -31,8 +31,8 @@ class ArticleQualityReportService
         $headingCount = preg_match_all('/<h[12][^>]*>/i', (string) $article->content);
 
         $seoScore = 0;
-        $seoScore += $this->check($checks, 'keyword_in_title', $keyword !== '' && str_contains($title, $keyword), 10, 'Keyword xuất hiện trong title', null, 'seo');
-        $seoScore += $this->check($checks, 'keyword_in_first_paragraph', $keyword !== '' && str_contains(mb_substr($contentText, 0, 500), $keyword), 5, 'Keyword xuất hiện sớm trong nội dung', null, 'seo');
+        $seoScore += $this->check($checks, 'keyword_in_title', $keyword !== '' && KeywordNormalizer::containsKeyword($title, $keyword), 10, 'Keyword xuất hiện trong title', null, 'seo');
+        $seoScore += $this->check($checks, 'keyword_in_first_paragraph', $keyword !== '' && KeywordNormalizer::containsKeyword(mb_substr($contentText, 0, 500), $keyword), 5, 'Keyword xuất hiện sớm trong nội dung', null, 'seo');
         $seoScore += $this->check($checks, 'meta_title_length_ok', $metaTitleLength >= config('quality.meta_title_min') && $metaTitleLength <= config('quality.meta_title_max'), 10, 'Meta title đúng độ dài', null, 'seo');
         $seoScore += $this->check($checks, 'meta_desc_length_ok', $metaDescLength >= config('quality.meta_desc_min') && $metaDescLength <= config('quality.meta_desc_max'), 10, 'Meta description đúng độ dài', null, 'seo');
         $internalLinksCount = $this->countInternalLinks($article);
@@ -66,7 +66,10 @@ class ArticleQualityReportService
 
         $wpScore = 0;
         $wpScore += $this->check($checks, 'slug_exists', filled($article->wp_slug) || filled($article->slug), 5, 'Có slug WordPress', null, 'wordpress');
-        $wpScore += $this->check($checks, 'wordpress_site_exists', filled($article->wordpress_site_id), 5, 'Có WordPress site', null, 'wordpress');
+        $hasPublishSite = filled($article->wordpress_site_id)
+            || filled($article->website?->url)
+            || filled($article->website?->domain);
+        $wpScore += $this->check($checks, 'wordpress_site_exists', $hasPublishSite, 5, $article->wordpress_site_id ? 'Có WordPress site' : 'Đã gắn website xuất bản', null, 'wordpress');
         $wpScore += $this->check($checks, 'content_not_empty', trim($contentText) !== '', 5, 'Content không rỗng', null, 'wordpress');
 
         // Kiểm tra các cổng chặn đăng bằng code (PublishContentGateService)
@@ -143,6 +146,9 @@ class ArticleQualityReportService
                         'critical_errors' => $engineEvaluation['scoring']['critical_errors'] ?? [],
                         'evaluated_at' => now()->toIso8601String(),
                     ];
+                    if (! empty($engineEvaluation['schema_markup'])) {
+                        $qualityReportArray['schema_markup'] = $engineEvaluation['schema_markup'];
+                    }
 
                     Log::info('[ContentQualityScoring][log_only] Shadow evaluation completed', [
                         'article_id' => $article->id,
@@ -172,12 +178,15 @@ class ArticleQualityReportService
         $updatePayload = [
             'quality_report' => $qualityReportArray,
             'seo_score' => $officialScore,
+            'readability_score' => (int) round((min(30, $readabilityScore) / 30) * 100),
         ];
 
         try {
             if (Schema::hasColumn('articles', 'schema_markup') && isset($qualityReportArray['schema_markup'])) {
                 $updatePayload['schema_markup'] = $qualityReportArray['schema_markup'];
-                $updatePayload['review_pipeline_report'] = $qualityReportArray['review_pipeline_4_roles'] ?? null;
+            }
+            if (Schema::hasColumn('articles', 'review_pipeline_report') && isset($qualityReportArray['review_pipeline_4_roles'])) {
+                $updatePayload['review_pipeline_report'] = $qualityReportArray['review_pipeline_4_roles'];
                 $updatePayload['gate_status'] = $qualityReportArray['content_quality_scoring']['gate_status'] ?? 'PASS';
             }
         } catch (Throwable) {

@@ -8,6 +8,7 @@ use App\Services\Article\ArticleContentFormatter;
 use App\Services\Article\ContentStrategyService;
 use App\Services\Brand\BrandKnowledgeService;
 use App\Services\Media\ImagePlannerService;
+use App\Services\SEO\KeywordNormalizer;
 use App\Services\SEO\SchemaBuilderService;
 use Illuminate\Support\Str;
 
@@ -105,7 +106,7 @@ class ContentQualityScoringService
         if ($wordCount >= 600) {
             $intentScore += 5;
         }
-        if ($keyword === '' || mb_stripos($plain, $keyword, 0, 'UTF-8') !== false) {
+        if ($keyword === '' || KeywordNormalizer::containsKeyword($plain, $keyword)) {
             $intentScore += 5;
         }
         $hasDirectOpening = ! preg_match('/^(trong thời đại|như chúng ta đã biết)/iu', mb_substr($plain, 0, 120));
@@ -137,7 +138,7 @@ class ContentQualityScoringService
 
         // Trụ cột 3: SEO On-page (15 điểm)
         $seoScore = 0;
-        $hasKwInTitle = $keyword === '' || mb_stripos((string) $article->title, $keyword, 0, 'UTF-8') !== false;
+        $hasKwInTitle = $keyword === '' || KeywordNormalizer::containsKeyword((string) $article->title, $keyword);
         if ($hasKwInTitle) {
             $seoScore += 4;
         }
@@ -342,8 +343,8 @@ class ContentQualityScoringService
             return 1.0;
         }
 
-        $kwWords = max(1, count(preg_split('/\s+/u', trim($keyword)) ?: [1]));
-        $occurrences = mb_substr_count(mb_strtolower($plainText, 'UTF-8'), mb_strtolower($keyword, 'UTF-8'), 'UTF-8');
+        $kwWords = KeywordNormalizer::keywordWordCount($keyword);
+        $occurrences = KeywordNormalizer::countOccurrences($plainText, $keyword);
 
         return (($occurrences * $kwWords) / max(1, $wordCount)) * 100;
     }

@@ -31,6 +31,10 @@ class SeoScoringEngine
             'featured_image_url' => $article->featured_image_url,
             'image_assets' => $article->image_assets ?? [],
             'website_domain' => $article->website?->domain ?? '',
+            'schema' => $overrides['schema']
+                ?? $article->schema_markup
+                ?? data_get($article->quality_report, 'schema_markup')
+                ?? null,
         ];
 
         $audit = $this->audit(
@@ -234,7 +238,9 @@ class SeoScoringEngine
         $startsWithKeyword = false;
 
         if ($keyword !== '') {
-            $pos = mb_stripos($evalTitle, $keyword, 0, 'UTF-8');
+            $normEvalTitle = KeywordNormalizer::normalizeForMatching($evalTitle);
+            $normKw = KeywordNormalizer::normalizeForMatching($keyword);
+            $pos = $normKw !== '' ? mb_stripos($normEvalTitle, $normKw, 0, 'UTF-8') : false;
             $hasKeyword = ($pos !== false);
             $startsWithKeyword = ($pos !== false && $pos <= 15);
         }
@@ -327,7 +333,7 @@ class SeoScoringEngine
         $length = mb_strlen($desc, 'UTF-8');
         $hasKeyword = false;
         if ($keyword !== '') {
-            $hasKeyword = (mb_stripos($desc, $keyword, 0, 'UTF-8') !== false);
+            $hasKeyword = KeywordNormalizer::containsKeyword($desc, $keyword);
         }
 
         // Detect Call to action
@@ -418,7 +424,7 @@ class SeoScoringEngine
             if ($level === 2) {
                 $hText = trim(strip_tags($match[2]));
                 $h2Texts[] = $hText;
-                if ($keyword !== '' && mb_stripos($hText, $keyword, 0, 'UTF-8') !== false) {
+                if ($keyword !== '' && KeywordNormalizer::containsKeyword($hText, $keyword)) {
                     $h2WithKeyword++;
                 }
             }
@@ -509,15 +515,15 @@ class SeoScoringEngine
         }
 
         $lowerText = mb_strtolower($plainText, 'UTF-8');
-        $lowerKeyword = mb_strtolower($keyword, 'UTF-8');
-        $keywordCount = mb_substr_count($lowerText, $lowerKeyword, 'UTF-8');
+        $keywordCount = KeywordNormalizer::countOccurrences($plainText, $keyword);
+        $kwWords = KeywordNormalizer::keywordWordCount($keyword);
 
-        $densityPercent = round(($keywordCount / max(1, $totalWords)) * 100, 2);
+        $densityPercent = round((($keywordCount * $kwWords) / max(1, $totalWords)) * 100, 2);
 
         // Check if keyword appears in the first 150 words (intro)
         $wordsArray = preg_split('/[\s\r\n]+/u', $lowerText, 160, PREG_SPLIT_NO_EMPTY) ?: [];
         $introSnippet = implode(' ', array_slice($wordsArray, 0, 150));
-        $inIntro = (mb_stripos($introSnippet, $lowerKeyword, 0, 'UTF-8') !== false);
+        $inIntro = KeywordNormalizer::containsKeyword($introSnippet, $keyword);
 
         $recs = [];
         $score = 0;
@@ -635,7 +641,7 @@ class SeoScoringEngine
                 $altText = trim($altMatch[2]);
                 if ($altText !== '') {
                     $imagesWithAlt++;
-                    if ($keyword !== '' && mb_stripos($altText, $keyword, 0, 'UTF-8') !== false) {
+                    if ($keyword !== '' && KeywordNormalizer::containsKeyword($altText, $keyword)) {
                         $keywordInAlt = true;
                     }
                 }

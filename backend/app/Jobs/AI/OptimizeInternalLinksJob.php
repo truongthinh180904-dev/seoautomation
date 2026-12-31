@@ -161,8 +161,16 @@ class OptimizeInternalLinksJob implements ShouldBeUnique, ShouldQueue
                             // Kiểm tra cấu trúc bảng & toàn vẹn ngữ nghĩa sau khi chèn link; hỏng thì GIỮ BẢN CŨ
                             $coherence = app(\App\Services\Quality\ContentCoherenceValidator::class)->analyze($newContent);
                             if ($coherence['passed']) {
-                                $mutationService->mutate($article->id, function (Article $locked) use ($newContent) {
+                                $addedLinks = array_values(array_filter(array_map(static fn ($l): ?array => is_array($l) && ! empty($l['url']) ? [
+                                    'url' => (string) $l['url'],
+                                    'anchor' => (string) ($l['anchor_text'] ?? $l['anchor'] ?? ''),
+                                ] : null, (array) ($data['links_added'] ?? []))));
+
+                                $mutationService->mutate($article->id, function (Article $locked) use ($newContent, $addedLinks) {
                                     $locked->content = $newContent;
+                                    if (! empty($addedLinks)) {
+                                        $locked->internal_links = $addedLinks;
+                                    }
                                     $locked->save();
                                 });
                             } else {
@@ -201,6 +209,15 @@ class OptimizeInternalLinksJob implements ShouldBeUnique, ShouldQueue
                             $article->id,
                             'Tối ưu Internal Link không thành công ('.($result->error ?? 'unknown').'), bài viết tiếp tục đi qua các bước tiếp theo.',
                             'internal_links_degraded'
+                        );
+                    }
+
+                    // Fallback an toàn đa ngành: nếu sau bước AI bài vẫn chưa đủ số internal link tối thiểu -> chèn ngữ cảnh bằng URL HTTP 200 đã xác minh
+                    if (! app()->environment('testing')) {
+                        app(\App\Services\SEO\SafeInternalLinkInjectorService::class)->ensureMinimumInternalLinks(
+                            $article->fresh(['keyword', 'website', 'wordpressSite']),
+                            max(2, (int) config('quality.min_internal_links', 2)),
+                            3
                         );
                     }
                 }

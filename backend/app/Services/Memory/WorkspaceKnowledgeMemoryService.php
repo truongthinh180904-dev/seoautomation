@@ -60,53 +60,116 @@ class WorkspaceKnowledgeMemoryService
             ->limit(120)
             ->get(['id', 'title', 'slug', 'wp_slug', 'wordpress_post_url', 'canonical_url', 'focus_keyword', 'excerpt']);
 
-        if ($candidates->isEmpty()) {
-            return [];
-        }
-
         $baseUrl = rtrim((string) ($website?->url ?: ($website?->domain ? 'https://'.ltrim((string) $website->domain, '/') : '')), '/');
         $queryEmbedding = $this->maybeFetchEmbedding($queryText);
 
         $scored = [];
-        $urlVerifier = app(\App\Services\Security\LiveUrlVerifierService::class);
-        foreach ($candidates as $cand) {
-            $candUrl = trim((string) ($cand->wordpress_post_url ?: $cand->canonical_url ?: ''));
-            if ($candUrl === '' && $baseUrl !== '' && filled($cand->wp_slug ?: $cand->slug)) {
-                $candUrl = $baseUrl.'/'.ltrim((string) ($cand->wp_slug ?: $cand->slug), '/');
-            }
-            if ($candUrl === '' || ! str_starts_with($candUrl, 'http')) {
-                continue;
-            }
+        if ($candidates->isNotEmpty()) {
+            $urlVerifier = app(\App\Services\Security\LiveUrlVerifierService::class);
+            foreach ($candidates as $cand) {
+                $candUrl = trim((string) ($cand->wordpress_post_url ?: $cand->canonical_url ?: ''));
+                if ($candUrl === '' && $baseUrl !== '' && filled($cand->wp_slug ?: $cand->slug)) {
+                    $candUrl = $baseUrl.'/'.ltrim((string) ($cand->wp_slug ?: $cand->slug), '/');
+                }
+                if ($candUrl === '' || ! str_starts_with($candUrl, 'http')) {
+                    continue;
+                }
 
-            // Link chỉ được đề xuất/chèn khi URL đích thực sự trả về HTTP 200
-            if (! $urlVerifier->isLive200($candUrl)) {
-                continue;
+                // Link chỉ được đề xuất/chèn khi URL đích thực sự trả về HTTP 200
+                if (! $urlVerifier->isLive200($candUrl)) {
+                    continue;
+                }
+
+                $candText = trim(implode(' ', array_filter([
+                    (string) $cand->title,
+                    (string) $cand->focus_keyword,
+                    (string) $cand->excerpt,
+                ])));
+
+                $score = $this->computeSimilarity($queryText, $candText, $queryEmbedding);
+                if ($score < 0.15) {
+                    continue;
+                }
+
+                $anchor = trim((string) ($cand->focus_keyword ?: $cand->title));
+                $scored[] = [
+                    'article_id' => $cand->id,
+                    'title' => (string) $cand->title,
+                    'url' => $candUrl,
+                    'anchor' => mb_substr($anchor, 0, 70, 'UTF-8'),
+                    'score' => round($score, 4),
+                ];
             }
-
-            $candText = trim(implode(' ', array_filter([
-                (string) $cand->title,
-                (string) $cand->focus_keyword,
-                (string) $cand->excerpt,
-            ])));
-
-            $score = $this->computeSimilarity($queryText, $candText, $queryEmbedding);
-            if ($score < 0.15) {
-                continue;
-            }
-
-            $anchor = trim((string) ($cand->focus_keyword ?: $cand->title));
-            $scored[] = [
-                'article_id' => $cand->id,
-                'title' => (string) $cand->title,
-                'url' => $candUrl,
-                'anchor' => mb_substr($anchor, 0, 70, 'UTF-8'),
-                'score' => round($score, 4),
-            ];
         }
 
         usort($scored, static fn (array $a, array $b): int => $b['score'] <=> $a['score']);
 
-        return array_slice($scored, 0, max(1, $limit));
+        $results = array_slice($scored, 0, max(1, $limit));
+
+        // Fallback đa ngành không phụ thuộc CMS: nếu kho bài đã đăng chưa đủ link, tự động khám phá trang HTTP 200 sống từ chính website (sitemap / trang chủ / trang dịch vụ)
+        if (count($results) < $limit && $website) {
+            $existingUrls = array_map(static fn (array $r): string => rtrim(strtolower($r['url']), '/'), $results);
+            $livePages = app(\App\Services\SEO\WebsiteInternalLinkDiscoveryService::class)
+                ->discoverLiveInternalPages($website, 20);
+
+            $siteScored = [];
+            foreach ($livePages as $page) {
+                $normUrl = rtrim(strtolower($page['url']), '/');
+                if (in_array($normUrl, $existingUrls, true)) {
+                    continue;
+                }
+                $pathOnly = strtolower((string) parse_url($page['url'], PHP_URL_PATH));
+                $candText = trim($page['title'].' '.$page['anchor'].' '.str_replace(['/', '-', '_'], ' ', $pathOnly));
+                $sim = $this->computeSimilarity($queryText, $candText, $queryEmbedding);
+                $isGeneralCorePage = (bool) preg_match('/\/(?:about|gioi-thieu|profile|ho-so|contact|lien-he|blog|tin-tuc)(?:\/|$)/i', $pathOnly);
+                $isServiceRootPage = (bool) preg_match('/\/(?:services?|dich-vu|san-pham|products?)\/?$/i', $pathOnly);
+                $isSpecializedSubService = (bool) preg_match('/\/(?:services?|dich-vu|san-pham|products?)\/([a-z0-9\-_]+)/i', $pathOnly, $subMatch);
+
+                // Tránh gán nhầm trang dịch vụ chuyên biệt (vd: /services/industrial) cho bài thuộc phân khúc khác (chung cư, sự kiện, văn phòng...)
+                $subServiceMismatchPenalty = 0.0;
+                if ($isSpecializedSubService) {
+                    $subSlug = strtolower((string) ($subMatch[1] ?? ''));
+                    $queryNorm = mb_strtolower($queryText, 'UTF-8');
+                    $industrialSignals = ['nhà máy', 'khu công nghiệp', 'kcn', 'nhà xưởng', 'kho bãi', 'industrial', 'factory', 'warehouse', 'công nghiệp'];
+                    if (in_array($subSlug, ['industrial', 'factory', 'warehouse', 'cong-nghiep', 'nha-may'], true)) {
+                        $matchesIndustrial = false;
+                        foreach ($industrialSignals as $sig) {
+                            if (str_contains($queryNorm, $sig)) {
+                                $matchesIndustrial = true;
+                                break;
+                            }
+                        }
+                        if (! $matchesIndustrial) {
+                            $subServiceMismatchPenalty = -0.35;
+                        }
+                    }
+                }
+
+                $isCorePage = $isGeneralCorePage || $isServiceRootPage;
+                $finalScore = round($sim + ($isCorePage ? 0.12 : 0.0) + $subServiceMismatchPenalty, 4);
+
+                if ($finalScore <= 0.0 && ! $isCorePage) {
+                    continue;
+                }
+                if ($subServiceMismatchPenalty < 0) {
+                    continue;
+                }
+
+                $siteScored[] = [
+                    'article_id' => 0,
+                    'title' => $page['title'],
+                    'url' => $page['url'],
+                    'anchor' => mb_substr($page['anchor'], 0, 70, 'UTF-8'),
+                    'score' => $finalScore,
+                ];
+            }
+
+            usort($siteScored, static fn (array $a, array $b): int => $b['score'] <=> $a['score']);
+            $needed = max(0, $limit - count($results));
+            $results = array_merge($results, array_slice($siteScored, 0, $needed));
+        }
+
+        return $results;
     }
 
     /**

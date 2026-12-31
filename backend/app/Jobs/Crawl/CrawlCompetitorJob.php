@@ -66,7 +66,9 @@ class CrawlCompetitorJob implements ShouldQueue
 
             if (! $result->success) {
                 $this->markAsFailed('Agent error: '.$result->error);
-                if (str_contains(strtolower($result->error ?? ''), 'crawl failed')) {
+                $errLower = strtolower((string) ($result->error ?? ''));
+                $isPermanentHttpClientError = (bool) preg_match('/http\s*error\s*:\s*4(?:00|01|03|04|05|10|51)\b/i', $errLower);
+                if (str_contains($errLower, 'crawl failed') && ! $isPermanentHttpClientError) {
                     throw new \Exception($result->error);
                 }
             }

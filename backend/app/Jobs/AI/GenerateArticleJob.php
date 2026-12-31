@@ -288,10 +288,10 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
                     $pairs = [];
                     foreach ($opps as $opp) {
                         if (! empty($opp['anchor']) && ! empty($opp['url'])) {
-                            $pairs[] = $opp['anchor'].'|'.$opp['url'];
+                            $pairs[] = $opp['url'].'|'.$opp['anchor'];
                         }
                     }
-                    $rawInternalLinks = implode(', ', $pairs);
+                    $rawInternalLinks = implode("\n", $pairs);
                 }
             }
             [$content, $internalLinks] = $formatter->insertInternalLinks($content, $rawInternalLinks);

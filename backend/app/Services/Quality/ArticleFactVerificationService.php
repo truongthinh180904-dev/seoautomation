@@ -1336,6 +1336,40 @@ class ArticleFactVerificationService
             }
         }
 
+        // 1b. Hỗ trợ câu tổng hợp 2+ dữ kiện đã xác minh từ CÙNG MỘT nguồn (source_url giống nhau)
+        // — vẫn chặn tuyệt đối ghép 2 nguồn khác nhau vào 1 câu.
+        if (! empty($sentencePairs) && $verifiedFacts->count() >= 2) {
+            $groupedByUrl = [];
+            foreach ($verifiedFacts as $fact) {
+                $normUrl = rtrim(mb_strtolower(trim((string) $fact->source_url), 'UTF-8'), '/');
+                if ($normUrl === '') {
+                    continue;
+                }
+                $groupedByUrl[$normUrl][] = $fact;
+            }
+
+            foreach ($groupedByUrl as $sameSourceFacts) {
+                if (count($sameSourceFacts) < 2) {
+                    continue;
+                }
+                $combinedText = implode(' ', array_map(
+                    static fn (ArticleFact $f): string => trim((string) $f->quote_text.' '.(string) $f->claim_text),
+                    $sameSourceFacts
+                ));
+                $combinedPairs = $this->extractNumberUnitPairs($combinedText);
+                $allPairsMatched = true;
+                foreach ($sentencePairs as $pair) {
+                    if (! in_array($pair, $combinedPairs, true)) {
+                        $allPairsMatched = false;
+                        break;
+                    }
+                }
+                if ($allPairsMatched && $this->computeTokenOverlap($sentence, $combinedText) >= 0.25) {
+                    return true;
+                }
+            }
+        }
+
         // 2. Đối chiếu với dữ liệu doanh nghiệp đã xác minh (BrandKnowledgeBase)
         if ($brandCorpus !== '') {
             $brandPairs = $this->extractNumberUnitPairs($brandCorpus);

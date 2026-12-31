@@ -401,8 +401,8 @@ class GeminiImageGenerationService
                     'campaign_id' => $article->campaign_id,
                     'source_type' => 'ai_generated',
                     'local_path' => $localPath,
-                    'alt_text' => $heading !== '' ? ('Hình minh họa: '.$heading) : (string) ($bestItem['alt'] ?? $article->title),
-                    'caption' => $heading !== '' ? ($heading.' — Ảnh minh họa') : ($bestItem['caption'] ?? null),
+                    'alt_text' => $heading !== '' ? $heading : (string) ($bestItem['alt'] ?? $article->title),
+                    'caption' => $heading !== '' ? $heading : ($bestItem['caption'] ?? null),
                     'status' => 'downloaded',
                     'metadata' => [
                         'role' => 'inline',
@@ -933,13 +933,13 @@ class GeminiImageGenerationService
             $seenInArticle[$chosenUrl] = true;
             $usedStockUrls[] = $chosenUrl;
 
-            $providerName = ucfirst((string) ($chosen['provider'] ?? 'Stock'));
             $hasMeaningfulHeading = $heading !== '' && ! preg_match('/^mục\s+\d+$/iu', $heading);
+            $cleanHeadingLabel = trim((string) preg_replace('/^(?:bước\s+\d+\s*[:\.\-–—]\s*)/iu', '', $heading));
             $vietnameseAlt = $hasMeaningfulHeading
-                ? 'Hình minh họa: '.$heading
+                ? ($cleanHeadingLabel !== '' ? $cleanHeadingLabel : $heading)
                 : ($chosen['alt'] ?: ($article->focus_keyword ?: $article->title));
             $vietnameseCaption = $hasMeaningfulHeading
-                ? $heading.' — Ảnh minh họa ('.$providerName.')'
+                ? ($cleanHeadingLabel !== '' ? $cleanHeadingLabel : $heading)
                 : ($chosen['caption'] ?? ($article->focus_keyword ?: $article->title));
 
             $asset = MediaAsset::firstOrCreate(

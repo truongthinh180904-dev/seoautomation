@@ -717,8 +717,11 @@ class ArticleQualityAndMediaHardeningTest extends TestCase
 
         $this->assertSame(3, substr_count((string) $afterSecondCall->content, '<figure'));
         $this->assertSame(3, substr_count((string) $afterSecondCall->content, '<img '));
-        // Đảm bảo giữ nguyên dấu ngoặc đóng "(Unsplash)" trong figcaption
-        $this->assertStringContainsString('(Unsplash)</figcaption>', (string) $afterSecondCall->content);
+        // Đảm bảo caption được làm sạch nhãn kho ảnh "(Unsplash)" và tiền tố "Ảnh minh họa —"
+        $this->assertStringContainsString('<figcaption>Author 1</figcaption>', (string) $afterSecondCall->content);
+        $this->assertStringNotContainsString('(Unsplash)</figcaption>', (string) $afterSecondCall->content);
+        // Ngoặc đóng hợp lệ không phải nhãn kho ảnh (như địa danh) vẫn được giữ nguyên
+        $this->assertSame('Phòng khám nha khoa (TP.HCM)', ArticleMutationService::sanitizeMediaText('Phòng khám nha khoa (TP.HCM)'));
 
         // Nếu bài cố tình có ảnh lặp lại -> Gate no_duplicate_images PHẢI CHẶN
         $afterSecondCall->update([

@@ -19,7 +19,7 @@ class StockImageSearchService
     /**
      * Từ khóa nhận diện ảnh tư liệu lịch sử, kho lưu trữ, tranh vẽ, icon, bản đồ... phải loại bỏ.
      */
-    protected const ARCHIVAL_OR_OFFTOPIC_PATTERN = '/\b(?:archives?|state\s+archives|national\s+archives|library\s+of\s+congress|museum|historical|historic|vintage|antique|retro|archival|black\s+and\s+white|monochrome|sepia|newspaper|manuscript|postcard|engraving|lithograph|woodcut|illustration|cartoon|clipart|vector|logo|icon|diagram|infographic|blueprint|map|screenshot|rail\s+dental|wartime|world\s+war)\b|\b(?:18\d{2}|19\d{2}|200\d)\b/iu';
+    protected const ARCHIVAL_OR_OFFTOPIC_PATTERN = '/\b(?:archives?|state\s+archives|national\s+archives|library\s+of\s+congress|museum|historical|historic|vintage|antique|retro|archival|black\s+and\s+white|monochrome|sepia|newspaper|manuscript|postcard|engraving|lithograph|woodcut|illustration|cartoon|clipart|vector|logo|icon|diagram|infographic|blueprint|map|screenshot|rail\s+dental|wartime|world\s+war|coast\s+guard|pentagon|capitol|white\s+house|memorial|monument|statue|cemetery|battlefield|navy|air\s+force|marines|army\s+base|headquarters\s+building|shrine|meiji|temple|pagoda|torii|gesetz|vermanlg|geprüft|bundesgesetz|car\s+dealership|auto\s+dealership|luxury\s+hotel|hotel\s+lobby|chandelier)\b|\b(?:18\d{2}|19\d{2}|200\d)\b/iu';
 
     /**
      * Chủ thể lạc đề phổ biến trên kho ảnh Stock (chỉ chấp nhận nếu chính truy vấn có nhắc tới).
@@ -28,10 +28,11 @@ class StockImageSearchService
      */
     protected const UNRELATED_SUBJECT_TERMS = [
         'dog', 'dogs', 'puppy', 'cat', 'cats', 'kitten', 'pet', 'pets',
-        'parked', 'sports car', 'race car', 'motorcycle', 'bicycle', 'skateboard',
+        'parked', 'sports car', 'race car', 'motorcycle', 'bicycle', 'skateboard', 'car keys', 'dealership',
         'wedding', 'bride', 'groom', 'party', 'concert', 'cocktail', 'wine', 'beer',
         'beach', 'bikini', 'vacation', 'pizza', 'burger', 'dessert', 'selfie',
         'graffiti', 'tattoo', 'baby', 'toddler', 'rolling chair', 'rolling chairs', 'rolling chars',
+        'shrine', 'temple', 'pagoda', 'sales value', 'sales chart', 'hotel lobby', 'german law',
     ];
 
     /**
@@ -83,9 +84,9 @@ class StockImageSearchService
             $images = array_merge($images, $this->searchOpenverse($query, $limit - count($images)));
         }
 
-        // Secondary free no-key fallback (Wikimedia Commons) — lọc chặt giấy phép thương mại + độ liên quan
-        if (count($images) < $limit) {
-            $images = array_merge($images, $this->searchWikimediaCommons($query, $limit - count($images)));
+        // Secondary free no-key fallback (Wikimedia Commons) — chỉ dùng khi Unsplash/Pexels/Openverse trả 0 ảnh
+        if (empty($images)) {
+            $images = array_merge($images, $this->searchWikimediaCommons($query, $limit));
         }
 
         $final = array_slice($this->uniqueByUrl($images), 0, $limit);
@@ -378,7 +379,7 @@ class StockImageSearchService
             $results[] = [
                 'url' => $url,
                 'alt' => $cleanAlt,
-                'caption' => $creator !== '' ? trim('Ảnh minh họa — '.$creator.' (Unsplash)') : '',
+                'caption' => $cleanAlt,
                 'provider' => 'unsplash',
                 'license' => 'unsplash',
                 'credit' => data_get($photo, 'links.html'),
@@ -487,12 +488,11 @@ class StockImageSearchService
                 }
 
                 $cleanAlt = $this->sanitizeCaptionOrAlt($rawTitle, $query);
-                $licenseLabel = strtoupper($license);
 
                 $results[] = [
                     'url' => $url,
                     'alt' => $cleanAlt,
-                    'caption' => $creator !== '' ? trim("Ảnh minh họa — {$creator} ({$licenseLabel})") : '',
+                    'caption' => $cleanAlt,
                     'provider' => 'openverse',
                     'license' => $license,
                     'credit' => (string) ($item['foreign_landing_url'] ?? 'https://openverse.org'),
@@ -573,7 +573,7 @@ class StockImageSearchService
                 $results[] = [
                     'url' => $url,
                     'alt' => $cleanAlt,
-                    'caption' => $cleanAlt !== '' ? trim($cleanAlt.' (Wikimedia Commons)') : '',
+                    'caption' => $cleanAlt,
                     'provider' => 'wikimedia',
                     'license' => strtolower($license),
                     'credit' => (string) ($info['descriptionurl'] ?? 'https://commons.wikimedia.org'),

@@ -1253,7 +1253,27 @@ class PublishContentGateService
             ];
         }
 
-        if (empty($declaredRanges)) {
+        // Thu thập thêm các mức phí/khung giá chính thống từ article_facts đã xác minh (vd: khung phí nhà nước, mức phạt, lương vùng...)
+        $verifiedExternalFactRanges = [];
+        if ($article->id) {
+            $verifiedExternalFacts = ArticleFact::query()
+                ->where('article_id', $article->id)
+                ->where('verification_status', ArticleFact::STATUS_VERIFIED)
+                ->where('source_origin', '!=', ArticleFact::ORIGIN_BRAND_VERIFIED)
+                ->get(['quote_text', 'claim_text']);
+            foreach ($verifiedExternalFacts as $vf) {
+                $vfText = trim((string) $vf->quote_text.' '.(string) $vf->claim_text);
+                foreach ($this->extractPriceValues($vfText) as $vp) {
+                    $verifiedExternalFactRanges[] = [
+                        'min' => $vp['amount'],
+                        'max' => $vp['amount'],
+                        'currency' => $vp['currency'],
+                    ];
+                }
+            }
+        }
+
+        if (empty($declaredRanges) && empty($verifiedExternalFactRanges)) {
             return [
                 'key' => 'price_promise_verified',
                 'passed' => false,
@@ -1267,6 +1287,11 @@ class PublishContentGateService
         $serviceMismatches = [];
 
         foreach ($articlePrices as $priceItem) {
+            // Mức giá/phí từ nguồn cơ quan nhà nước/tài liệu đã xác minh trong article_facts (không phải đơn giá dịch vụ doanh nghiệp) -> hợp lệ
+            if (! empty($verifiedExternalFactRanges) && $this->priceMatchesDeclaredRanges($priceItem['amount'], $priceItem['currency'], $verifiedExternalFactRanges)) {
+                continue;
+            }
+
             if (! $this->priceMatchesDeclaredRanges($priceItem['amount'], $priceItem['currency'], $declaredRanges)) {
                 $mismatches[] = $priceItem['raw'];
 

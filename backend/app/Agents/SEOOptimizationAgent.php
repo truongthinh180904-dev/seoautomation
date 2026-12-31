@@ -36,7 +36,7 @@ class SEOOptimizationAgent extends BaseAgent
 
         $systemPrompt = $promptData['system_prompt']
             ."\n\n".app(GoogleSeoPolicyService::class)->seoMetadataPolicyBlock()
-            ."\n\nYou MUST return the response ONLY as a JSON object with this exact structure: {\"seo_title\": \"string (max 60 chars)\", \"seo_description\": \"string (max 160 chars)\", \"faqs\": [{\"question\": \"string\", \"answer\": \"string\"}]}. Do not include markdown formatting or other text.";
+            ."\n\nYou MUST return the response ONLY as a JSON object with this exact structure: {\"seo_title\": \"string (MUST be 48-60 characters, never under 45 chars)\", \"seo_description\": \"string (MUST be 130-158 characters)\", \"faqs\": [{\"question\": \"string\", \"answer\": \"string\"}]}. Do not include markdown formatting or other text.";
 
         $request = new AIRequestDTO(
             systemPrompt: $systemPrompt,

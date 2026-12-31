@@ -102,11 +102,14 @@ class GenerateSeoMetadataJob implements ShouldBeUnique, ShouldQueue
 
             $data = $result->data;
 
-            // Lưu SEO metadata bằng khóa ngắn hạn; GIỮ nguyên status DRAFT cho đến khi QAValidationJob + Auto-Fix hoàn tất
+            // Lưu SEO metadata bằng khóa ngắn hạn; đồng bộ FAQ JSON từ chính HTML hiển thị (chuẩn Google FAQPage Structured Data)
             $mutationService->mutate($article->id, function (Article $locked) use ($data) {
                 $locked->seo_title = $data['seo_title'];
                 $locked->seo_description = $data['seo_description'];
-                if (! empty($data['faqs'])) {
+                $htmlFaqs = \App\Services\Article\ArticleContentFormatter::extractFaqsFromHtml((string) $locked->content);
+                if (! empty($htmlFaqs)) {
+                    $locked->faqs = $htmlFaqs;
+                } elseif (! empty($data['faqs'])) {
                     $locked->faqs = $data['faqs'];
                 }
                 $locked->save();

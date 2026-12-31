@@ -148,6 +148,43 @@ class ArticleContentFormatter
         return implode('', $parts);
     }
 
+    /**
+     * Trích xuất danh sách FAQ (câu hỏi + câu trả lời) trực tiếp từ HTML bài viết
+     * để đồng bộ 100% giữa nội dung hiển thị và Schema JSON-LD FAQPage (tuân thủ Google Structured Data).
+     *
+     * @return array<int, array{question: string, answer: string}>
+     */
+    public static function extractFaqsFromHtml(string $html): array
+    {
+        if (trim($html) === '') {
+            return [];
+        }
+
+        if (! preg_match('/<h2\b[^>]*>[^<]*(?:câu\s+hỏi\s+thường\s+gặp|faq|giải\s+đáp\s+thắc\s+mắc)[^<]*<\/h2>([\s\S]*?)(?=<h2\b|<blockquote\b|$)/iu', $html, $faqSec)) {
+            return [];
+        }
+
+        $section = $faqSec[1];
+        if (! preg_match_all('/<h3\b[^>]*>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h3\b|$)/iu', $section, $items, PREG_SET_ORDER)) {
+            return [];
+        }
+
+        $faqs = [];
+        foreach ($items as $item) {
+            $question = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($item[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+            $answer = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($item[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+
+            if ($question !== '' && mb_strlen($answer, 'UTF-8') >= 15) {
+                $faqs[] = [
+                    'question' => $question,
+                    'answer' => $answer,
+                ];
+            }
+        }
+
+        return $faqs;
+    }
+
     public function sanitizeHtml(string $html): string
     {
         $html = preg_replace('/<(script|iframe|object|embed|form)\b[^>]*>.*?<\/\1>/is', '', $html) ?? $html;

@@ -23,10 +23,14 @@ class GoogleSeoPolicyService
    - Gợi ý 1 tình huống/ví dụ thực tế gắn cho mỗi mục H2 trọng tâm (kỹ thuật 1 ý – 1 ví dụ).
 3. Phá vỡ cấu trúc template cứng nhắc (H1 -> H2 -> H3 logic, không trùng ý):
    - Không chia đều máy móc các mục; mục giải quyết nút thắt lớn nhất của người đọc phân tích sâu, mục phụ súc tích.
+   - DÙNG 1 KHUNG CẤU TRÚC THỐNG NHẤT XUYÊN SUỐT: TUYỆT ĐỐI KHÔNG vừa liệt kê "Các tiêu chí cốt lõi" ở H2 trên, rồi H2 dưới lại bắt đầu lại từ "Bước 1, Bước 2, Bước 3" với nội dung chồng lấn.
    - TUYỆT ĐỐI KHÔNG tự thêm chữ "Top", "Top N công ty" vào H1 nếu từ khóa gốc không yêu cầu bài Top hoặc chưa có danh sách đơn vị đã kiểm chứng.
+   - BẮT BUỘC giữ NGUYÊN cụm từ khóa chính trong tiêu đề chính H1 và trong ít nhất 1 thẻ H2 trọng tâm (không đổi từ mở đầu kiểu "cách chọn" -> "bí quyết chọn", trừ trường hợp từ khóa bắt đầu bằng "top" mà thiếu nguồn kiểm chứng).
    - CHỈ dùng nhãn "Bước 1, Bước 2, ..." cho quy trình thực hiện theo trình tự thao tác/thời gian. KHÔNG gắn "Bước 1, Bước 2" cho tiêu chí đánh giá, lưu ý hay lợi ích.
+   - Nếu từ khóa có địa danh cụ thể (tỉnh/thành phố/khu vực), lồng ghép ít nhất 1 góc phân tích sát đặc thù thị trường địa phương đó (mà KHÔNG bịa số liệu thống kê).
    - KHÔNG ép tiêu đề cuối bài là "Kết luận" khô cứng — hãy đặt tiêu đề mang tính định hướng hành động cụ thể kèm CTA phù hợp mục đích trang.
-4. Bao gồm mục Câu hỏi thường gặp (FAQ) sát câu hỏi thật của người dùng và KHÔNG kéo dài dàn ý giả tạo chỉ để chạy số từ.
+4. Bao gồm mục Câu hỏi thường gặp (FAQ) gồm 3–4 câu hỏi sát thắc mắc thật của người dùng và KHÔNG kéo dài dàn ý giả tạo chỉ để chạy số từ (với bài ~1.500–2.200 từ, giữ gọn 4–6 mục H2 chính để mỗi mục sắc nét và không bị vượt trần độ dài).
+5. Phân tầng H3 rõ ràng để tăng khả năng quét nội dung (Scannability): Mỗi mục H2 trọng tâm (dài từ 220 từ trở lên) BẮT BUỘC chia thành 2–3 thẻ `<h3>` cụ thể giải quyết từng khía cạnh rõ ràng — TUYỆT ĐỐI KHÔNG để toàn bộ thân bài chỉ có H2 phẳng kèm các khối văn bản dài (wall of text).
 TXT;
     }
 
@@ -34,11 +38,21 @@ TXT;
         int $targetWordCount,
         int $minWordCount,
         int $maxWordCount,
-        bool $hasVerifiedAuthor = false
+        bool $hasVerifiedAuthor = false,
+        int $keywordWordCount = 0
     ): string {
         $voiceInstruction = $hasVerifiedAuthor
             ? '- Viết tiếng Việt sắc sảo, giàu tính thực chiến của người làm nghề lâu năm, bám sát hồ sơ chuyên môn đã xác thực trong Brand Knowledge.'
             : '- Viết tiếng Việt tự nhiên, sắc sảo như một biên tập viên chuyên ngành am hiểu sâu vận hành thực tế (phân tích rõ bài toán chi phí – rủi ro – sai lầm thực tế), nhưng TUYỆT ĐỐI KHÔNG tự xưng danh cá nhân ("tôi là bác sĩ/chuyên gia...") hay bịa trải nghiệm cá nhân khi chưa có hồ sơ tác giả xác thực.';
+
+        // Tính chính xác số lần xuất hiện từ khóa mục tiêu theo độ dài bài & số từ của từ khóa (100% đa ngành, giữ mật độ 1.0%–2.0%)
+        $kwLen = max(2, $keywordWordCount > 0 ? $keywordWordCount : 6);
+        $idealMinOcc = max(2, (int) ceil(($targetWordCount * 0.011) / $kwLen));
+        $idealMaxOcc = max($idealMinOcc + 1, (int) floor(($targetWordCount * 0.019) / $kwLen));
+        $idealMaxOcc = min(6, max(3, $idealMaxOcc));
+        $kwFreqHint = $kwLen >= 8
+            ? "đúng {$idealMinOcc}–{$idealMaxOcc} lần toàn bài (từ khóa dài >= 8 từ: CHỈ đặt 1 lần mở bài, ĐÚNG 1 thẻ H2 trọng tâm, và 0–1 lần tự nhiên ở thân/kết bài — KHÔNG lặp nguyên cụm vào 2 H2 khác nhau để tránh vượt mật độ 2.2%)"
+            : "tự nhiên {$idealMinOcc}–{$idealMaxOcc} lần toàn bài (1 lần mở bài, 1 lần trong H2 trọng tâm, còn lại rải đều thân bài — đạt mật độ chuẩn 1.0%–2.0%)";
 
         return <<<TXT
 === TIÊU CHUẨN VIẾT BÀI CHUYÊN SÂU, PEOPLE-FIRST & E-E-A-T (BẮT BUỘC) ===
@@ -48,7 +62,7 @@ TXT;
 - TUYỆT ĐỐI KHÔNG chèn mã tham chiếu nội bộ như [@Fact1], [Fact #1], [Source #1], [TODO...] vào bài viết.
 - CẤM KHẲNG ĐỊNH TẦN SUẤT KHÔNG CÓ NGUỒN: TUYỆT ĐỐI KHÔNG viết các cụm thống kê mơ hồ như "nhiều vụ", "rất nhiều vụ", "hàng loạt vụ", "nhiều nhất", "phổ biến nhất", "chiếm đa số" khi không có số liệu & nguồn xác minh trong `article_facts`.
 - DỮ KIỆN PHÁP LUẬT: CHỈ nêu quy định từ nguồn cơ quan nhà nước chính thức (.gov.vn, chinhphu.vn) và BẮT BUỘC nêu rõ số hiệu văn bản CÒN HIỆU LỰC (không viện dẫn mơ hồ "theo Nghị định về..." và TUYỆT ĐỐI không nêu quy định đã bãi bỏ như vốn pháp định 2 tỷ cho dịch vụ bảo vệ).
-- CHÍNH SÁCH RIÊNG CỦA DOANH NGHIỆP: Mọi bảng giá, thời gian triển khai/thay thế/bảo hành, quy trình giao ca/bồi thường lấy từ Brand Knowledge là chính sách RIÊNG của doanh nghiệp — BẮT BUỘC ghi rõ tên doanh nghiệp (vd: "Theo chính sách của [Tên Doanh Nghiệp]..."), TUYỆT ĐỐI KHÔNG viết thành "tiêu chuẩn ngành", "nguyên tắc chung trong ngành", "mô hình chuẩn trong ngành".
+- CHÍNH SÁCH RIÊNG CỦA DOANH NGHIỆP: Mọi bảng giá, thời gian triển khai/thay thế/bảo hành, quy trình giao ca/bồi thường lấy từ Brand Knowledge là chính sách RIÊNG của doanh nghiệp — BẮT BUỘC ghi rõ tên doanh nghiệp NGAY TRONG CÂU/MỤC `<li>` NÊU CON SỐ ĐÓ, TUYỆT ĐỐI KHÔNG viết thành "tiêu chuẩn ngành", "nguyên tắc chung trong ngành", hay đưa mốc thời gian/giá riêng của doanh nghiệp vào danh sách checklist chung mà không ghi kèm tên doanh nghiệp. ĐA DẠNG CÁCH DIỄN ĐẠT KHI GẮN TÊN DOANH NGHIỆP (vd: "[Tên DN] áp dụng...", "Tại [Tên DN]...", "Hợp đồng của [Tên DN] quy định...", "Đội ngũ [Tên DN] triển khai...") — TUYỆT ĐỐI KHÔNG lặp máy móc cụm "Theo chính sách của [Tên DN]" quá 2 lần trong cả bài.
 - LUÔN HOÀN THÀNH BÀI VIẾT BẰNG TIẾNG VIỆT TRONG JSON HỢP LỆ ({title, content, excerpt}) — TUYỆT ĐỐI KHÔNG từ chối viết hay trả lời hội thoại ngoài bài.
 - PHÂN BIỆT RÕ 3 LỚP THÔNG TIN:
   (a) Dữ liệu thực đã xác minh (Brand Knowledge / nguồn chính thống `article_facts`): nêu chính xác, gắn đúng loại dịch vụ/ngữ cảnh; TUYỆT ĐỐI KHÔNG bịa số liệu, giá, giấy phép, chứng nhận hay cam kết chưa có (như "không phát sinh chi phí ẩn", "bồi thường 100%").
@@ -69,7 +83,7 @@ TXT;
   * Xen kẽ câu ngắn dứt khoát (6–12 từ) với câu phân tích sâu; dùng ngôn ngữ đời thường phù hợp ngành kết hợp thuật ngữ chuyên môn vừa đủ.
   * KHÔNG MỞ MỤC BẰNG CÂU ĐỆM: cắt sạch từ đệm rườm rà ("thực sự", "vô cùng", "hết sức", "có thể nói rằng", "về cơ bản là") và cấm câu mở mục sáo rỗng; câu đầu mỗi H2/H3 phải đi thẳng vào luận điểm/hướng dẫn.
   * MỖI Ý CHỈ NÓI 1 LẦN trong thân bài. Phần giới thiệu doanh nghiệp (tối đa 1–2 đoạn ngắn ≤ 180 từ) và mục FAQ (mỗi câu trả lời súc tích 2–3 câu ≤ 70 từ) TUYỆT ĐỐI KHÔNG kể lại chi tiết quy trình, chính sách hay bảng giá đã viết ở thân bài.
-- GẮN NGUỒN CHÍNH THỐNG & KHÔNG GHÉP 2 NGUỒN VÀO 1 CÂU: Chỉ dẫn nguồn chính thống/uy tín thực sự chứng minh câu trong bài; chỉ đặt mục <h2>Nguồn tham khảo</h2> khi có nguồn chính thống thật sự được sử dụng, TUYỆT ĐỐI không liệt kê website đối thủ hay mạng xã hội.
+- GẮN NGUỒN CHÍNH THỐNG & KHÔNG GHÉP 2 NGUỒN VÀO 1 CÂU: Chỉ dẫn nguồn chính thống/uy tín thực sự chứng minh câu trong bài; chỉ đặt mục <h2>Nguồn tham khảo</h2> khi có nguồn chính thống thật sự được sử dụng, TUYỆT ĐỐI không liệt kê website đối thủ hay mạng xã hội. Anchor text của nguồn tham khảo BẮT BUỘC mô tả rõ cơ quan ban hành & tên tài liệu/văn bản (vd: "Cổng Thông tin Chính phủ — Nghị định..."), KHÔNG để trần mỗi tên miền như "moc.gov.vn" hay "hcmcpv.org.vn".
 
 3. QUY TRÌNH TỰ RÀ SOÁT NỘI BỘ TRƯỚC KHI TRẢ JSON (BẮT BUỘC):
 Trước khi xuất JSON cuối cùng, tự kiểm tra nhanh 5 điểm:
@@ -79,12 +93,23 @@ Trước khi xuất JSON cuối cùng, tự kiểm tra nhanh 5 điểm:
   [4] Dấu AI: Đã sạch 100% cụm từ AI bị cấm chưa?
   [5] Trung thực dữ liệu: Mọi giá/số/cam kết đã đúng loại dịch vụ và khớp Brand Knowledge chưa?
 
-4. CẤU TRÚC ON-PAGE SEO & HTML CHUẨN WORDPRESS:
+4. CẤU TRÚC ON-PAGE SEO, PHÂN BỔ TỪ KHÓA TỰ NHIÊN & TRÌNH BÀY DỄ ĐỌC (BẮT BUỘC):
 - Trả về DUY NHẤT JSON hợp lệ gồm 3 khóa: title, content, excerpt (không bọc markdown ```json).
-- Chỉ dùng HTML sạch: <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <blockquote>, <table>, <thead>, <tbody>, <tr>, <th>, <td>.
-- KHÔNG dùng <h1> trong content; ý con dưới <h2> phải dùng <h3>; đoạn văn 2–4 câu; có bảng so sánh/tóm tắt khi phù hợp; có mục <h2>Câu hỏi thường gặp</h2> với đầy đủ câu trả lời hoàn chỉnh cho mọi câu hỏi.
+- PHÂN BỔ TỪ KHÓA CHÍNH TỰ NHIÊN (100% đa ngành, KHÔNG nhồi nhét):
+  * GIỮ NGUYÊN cụm từ khóa chính (KHÔNG đổi từ đầu câu như đổi "cách chọn" thành "bí quyết chọn"/"muốn chọn", chỉ được viết chuẩn hóa dấu chấm địa danh như TP.HCM ↔ TPHCM).
+  * Xuất hiện NGUYÊN CỤM trong Tiêu đề bài viết (`title`).
+  * Xuất hiện NGUYÊN CỤM ngay trong **đoạn mở bài đầu tiên (80 từ đầu)** để định hướng rõ chủ đề cho người đọc và Google.
+  * Xuất hiện NGUYÊN CỤM trong **đúng 1 thẻ `<h2>` trọng tâm** của thân bài (không nhồi cùng cụm nguyên văn vào nhiều thẻ H2).
+  * Rải NGUYÊN CỤM từ khóa chính {$kwFreqHint}, xen kẽ từ đồng nghĩa/LSI. Không bao giờ chỉ xuất hiện 1 lần trong toàn bài và không vượt quá 2.2% mật độ.
+- TRÌNH BÀY TRỰC QUAN & DỄ QUÉT TRÊN DI ĐỘNG (SCANNABILITY — CẤM WALL OF TEXT):
+  * Chỉ dùng HTML sạch: <p>, <h2>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <blockquote>, <table>, <thead>, <tbody>, <tr>, <th>, <td>.
+  * KHÔNG dùng <h1> trong content; ý con dưới <h2> PHẢI chia thành các thẻ <h3> rõ ràng (bài ~2.000 từ cần tối thiểu 5–8 thẻ <h3> phân bổ trong các mục H2 trọng tâm, chưa tính câu hỏi FAQ); MỖI ĐOẠN `<p>` ngắn gọn **2–4 câu (tối đa ~90–100 từ, tuyệt đối không viết đoạn > 120 từ)**, câu rõ ý (TB 14–22 từ/câu).
+  * BẮT BUỘC đa dạng định dạng trong thân bài: có ít nhất **1 bảng so sánh/đối chiếu (`<table>`)**, ít nhất **1–2 danh sách có dấu đầu dòng hoặc đánh số (`<ul>` / `<ol>`)** (như checklist kiểm tra, dấu hiệu cảnh báo, bước thực hiện), dùng `<strong>` nhấn mạnh cụm từ khóa/ý chốt quan trọng (1–2 lần/mục), và **1 thẻ `<blockquote>`** cho lưu ý thực chiến quan trọng nhất. Trong bảng biểu, BẮT BUỘC kiểm tra tính nhất quán toán học giữa các dòng (tỷ lệ nhân sự/đơn vị/giá của gói nhỏ phải khớp đúng tỷ lệ với gói lớn — TUYỆT ĐỐI KHÔNG sao chép nhầm số nhân sự của gói 4 vị trí sang dòng 1 vị trí).
+  * Có mục `<h2>Câu hỏi thường gặp</h2>` với 3–4 câu hỏi `<h3>` + câu trả lời `<p>` súc tích (2–3 câu) khớp hoàn toàn dữ kiện bài viết. Đặt mục tổng kết/CTA hành động **TRƯỚC** `<h2>Câu hỏi thường gặp</h2>` để mục FAQ nằm gọn ở cuối bài (ngay trước Nguồn tham khảo nếu có).
 - CHỈ dùng đánh số "Bước 1", "Bước 2", ... khi nội dung thật sự là quy trình thực hiện theo trình tự thao tác bắt buộc; KHÔNG gắn "Bước 1, Bước 2" cho danh sách tiêu chí, lưu ý hay lợi ích.
-- Chèn link bằng thẻ <a href="...">anchor text</a> (TUYỆT ĐỐI KHÔNG viết link dạng Markdown); CHỈ chèn Internal Link tới bài viết ĐÃ ĐĂNG được cung cấp đúng chủ đề (không bịa URL hoặc trỏ bài nháp/chưa đăng).
+- Chèn link bằng thẻ <a href="...">anchor text</a> (TUYỆT ĐỐI KHÔNG viết link dạng Markdown); CHỈ chèn Internal Link tới URL ĐÃ ĐĂNG / HTTP 200 được cung cấp trong trí nhớ hệ thống, phân bổ rải đều vào các mục H2 đúng ngữ cảnh (KHÔNG dồn tất cả link vào 1 đoạn cuối).
+- NẾU từ khóa có địa danh cụ thể, lồng ghép bối cảnh thị trường địa phương tự nhiên vào phân tích (mà tuyệt đối không bịa thống kê).
+- KHI bài viết nhắc "checklist ở trên" hoặc "bảng ở trên", PHẢI đảm bảo checklist (`<ul>`/`<ol>`) hoặc `<table>` đó THỰC SỰ tồn tại ở phía trên.
 TXT;
     }
 
@@ -92,12 +117,12 @@ TXT;
     {
         return <<<'TXT'
 === CHUẨN GOOGLE TITLE LINKS, META DESCRIPTION & FAQ ===
-1. seo_title (tối đa 60 ký tự):
-   - Độc nhất, mô tả chính xác giá trị cốt lõi của bài viết, chứa từ khóa chính tự nhiên (ưu tiên gần đầu tiêu đề nhưng không gượng ép).
+1. seo_title (BẮT BUỘC dài từ 48 đến 60 ký tự — không ngắn hơn 45 ký tự và không dài quá 60 ký tự):
+   - Độc nhất, mô tả chính xác giá trị cốt lõi của bài viết, chứa NGUYÊN CỤM từ khóa chính tự nhiên (ưu tiên gần đầu tiêu đề nhưng không gượng ép).
    - CHỈ ĐƯỢC HỨA THỨ BÀI VIẾT THỰC SỰ CÓ (Promise-Content Alignment): TUYỆT ĐỐI KHÔNG viết "Bảng giá", "Top N", "Địa chỉ cụ thể", "Bác sĩ khuyên", "Bảng so sánh", "Review" nếu trong nội dung bài không thực sự có phần/số liệu tương ứng.
-   - Không giật tít sai sự thật, không lặp từ khóa vô nghĩa, không viết HOA toàn bộ.
-2. seo_description (135–160 ký tự):
-   - Tóm tắt ngắn gọn lợi ích/câu trả lời thực sự có trong bài; tuyệt đối không hứa hẹn thông tin không xuất hiện trong nội dung.
+   - Không giật tít sai sự thật, không lặp từ khóa vô nghĩa, không viết HOA toàn bộ; viết hoa đúng chuẩn chính tả tiếng Việt cho tên riêng & địa danh viết tắt (TP.HCM/TPHCM, Hà Nội, Bình Dương...), không để chữ thường kiểu `tphcm`.
+2. seo_description (BẮT BUỘC dài từ 130 đến 158 ký tự):
+   - Chứa từ khóa chính tự nhiên, tóm tắt lợi ích/câu trả lời thực sự có trong bài kèm lời kêu gọi hành động nhẹ (vd: "Xem chi tiết...", "Tìm hiểu ngay..."); tuyệt đối không hứa hẹn thông tin không xuất hiện trong nội dung.
 3. faqs (3–5 câu hỏi):
    - Chọn các thắc mắc thực tế nhất mà người tìm kiếm đặt ra; mỗi câu trả lời súc tích (2–4 câu), đi thẳng vào trọng tâm, hoàn toàn không bịa số liệu.
 TXT;

@@ -80,7 +80,10 @@ class SEOAutoFixService
             $updates['wp_slug'] = Str::slug($keyword);
         }
 
-        if (empty($article->faqs) && empty($updates['faqs'])) {
+        $htmlFaqs = \App\Services\Article\ArticleContentFormatter::extractFaqsFromHtml((string) $article->content);
+        if (! empty($htmlFaqs)) {
+            $updates['faqs'] = $htmlFaqs;
+        } elseif (empty($article->faqs) && empty($updates['faqs'])) {
             $updates['faqs'] = [
                 [
                     'question' => "{$keyword} là gì?",
@@ -115,6 +118,16 @@ class SEOAutoFixService
                 allowAiRewrite: ! app()->environment('testing')
             );
             $fresh = $fresh->fresh(['keyword', 'wordpressSite', 'website', 'brandKnowledge', 'user']);
+
+            // Đảm bảo sau Auto-Repair bài vẫn có đủ Internal Link sống HTTP 200 (đa ngành, không phụ thuộc CMS)
+            if (! app()->environment('testing')) {
+                app(SafeInternalLinkInjectorService::class)->ensureMinimumInternalLinks(
+                    $fresh,
+                    max(2, (int) config('quality.min_internal_links', 2)),
+                    3
+                );
+                $fresh = $fresh->fresh(['keyword', 'wordpressSite', 'website', 'brandKnowledge', 'user']);
+            }
 
             $groundingCheck = app(\App\Services\Quality\ArticleFactVerificationService::class)
                 ->verifyArticleGroundedAgainstFacts($fresh, $brandModel);

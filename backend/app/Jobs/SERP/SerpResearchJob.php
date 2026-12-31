@@ -239,16 +239,18 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
 
             $crawlJobs = [];
             foreach ($serpResults as $serpResult) {
-                if ($serpResult->url) {
-                    $crawlJobs[] = new CrawlCompetitorJob(
-                        $serpResult->id,
-                        $this->keyword->id,
-                        $this->keyword->tenant_id,
-                        $serpResult->url,
-                        $this->keyword->keyword,
-                        $this->keyword->workspace_id
-                    );
+                $url = trim((string) ($serpResult->url ?? ''));
+                if ($url === '' || preg_match('/^https?:\/\/(?:www\.|m\.)?(?:facebook\.com|fb\.com|youtube\.com|youtu\.be|tiktok\.com|instagram\.com|pinterest\.com|twitter\.com|x\.com)\b/i', $url)) {
+                    continue;
                 }
+                $crawlJobs[] = new CrawlCompetitorJob(
+                    $serpResult->id,
+                    $this->keyword->id,
+                    $this->keyword->tenant_id,
+                    $url,
+                    $this->keyword->keyword,
+                    $this->keyword->workspace_id
+                );
             }
 
             $keywordId = $this->keyword->id;
@@ -285,9 +287,16 @@ class SerpResearchJob implements ShouldBeUnique, ShouldQueue
                         ->dispatch();
                 } catch (Throwable $e) {
                     foreach ($crawlJobs as $job) {
-                        dispatch($job);
+                        try {
+                            dispatch($job);
+                        } catch (Throwable $crawlErr) {
+                            Log::warning('Fallback CrawlCompetitorJob skipped for failed competitor URL', [
+                                'url' => $job->url ?? null,
+                                'error' => $crawlErr->getMessage(),
+                            ]);
+                        }
                     }
-                    $pipeline->complete($article->fresh(), 'competitor_crawl', 'Đã đưa các nguồn đối thủ vào hàng đợi.');
+                    $pipeline->complete($article->fresh(), 'competitor_crawl', 'Đã thu thập các nguồn đối thủ khả dụng.');
                     GenerateOutlineJob::dispatch($keywordId, $articleId)->onQueue('ai-writing');
                 }
             } else {

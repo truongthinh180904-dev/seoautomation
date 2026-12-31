@@ -235,6 +235,16 @@ class ArticleGateAutoRepairService
             foreach ((array) ($check['details'] ?? []) as $detail) {
                 $issuesLines[] = '  * '.(is_string($detail) ? $detail : json_encode($detail, JSON_UNESCAPED_UNICODE));
             }
+            if ($key === 'word_count_within_target' && preg_match('/Thực tế:\s*(\d+)\s*từ.*Giới hạn cho phép:\s*(\d+)[–\-](\d+)\s*từ/iu', implode(' ', (array) ($check['details'] ?? [])), $wm)) {
+                $actualW = (int) $wm[1];
+                $minW = (int) $wm[2];
+                $maxW = (int) $wm[3];
+                if ($actualW > $maxW) {
+                    $cutTarget = max(120, ($actualW - $maxW) + 120);
+                    $idealW = max($minW + 80, $maxW - 120);
+                    $issuesLines[] = "  * BẮT BUỘC CẮT GIẢM TỐI THIỂU {$cutTarget} từ (đưa tổng bài về khoảng {$idealW} từ, tuyệt đối <= {$maxW} từ) bằng cách rút gọn câu dài, bỏ ý lặp ở thân bài/giới thiệu công ty/FAQ (giữ nguyên cấu trúc bảng, ảnh, link và từ khóa chính).";
+                }
+            }
         }
 
         $systemPrompt = <<<'TXT'
@@ -992,10 +1002,14 @@ TXT;
     protected function saveRepairedContent(Article $article, string $newHtml): Article
     {
         $wordCount = $this->formatter->wordCount($newHtml);
-        $updated = $this->mutationService->mutate($article->id, function (Article $locked) use ($newHtml, $wordCount) {
+        $htmlFaqs = ArticleContentFormatter::extractFaqsFromHtml($newHtml);
+        $updated = $this->mutationService->mutate($article->id, function (Article $locked) use ($newHtml, $wordCount, $htmlFaqs) {
             $locked->content = $newHtml;
             if ($wordCount > 0) {
                 $locked->word_count = $wordCount;
+            }
+            if (! empty($htmlFaqs)) {
+                $locked->faqs = $htmlFaqs;
             }
             $locked->save();
 

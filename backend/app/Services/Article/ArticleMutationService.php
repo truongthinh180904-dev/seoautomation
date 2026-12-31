@@ -83,6 +83,12 @@ class ArticleMutationService
             $decodedContent = html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
             foreach ($assets as $asset) {
+                $assetStatus = $asset->status instanceof \BackedEnum ? $asset->status->value : (string) $asset->status;
+                // Tuyệt đối không chèn ảnh tải lỗi dạng hotlink ngoài vào HTML bài viết
+                if ($assetStatus === 'failed' && empty($asset->local_path) && empty($asset->wordpress_media_url)) {
+                    continue;
+                }
+
                 $imageUrl = trim((string) ($asset->wordpress_media_url ?: $asset->local_path ?: $asset->source_url ?: ''));
                 if ($imageUrl === '') {
                     continue;
@@ -130,11 +136,35 @@ class ArticleMutationService
                     if ($cleanAlt === '') {
                         $cleanAlt = trim((string) ($locked->focus_keyword ?: $locked->title));
                     }
+
+                    // Đảm bảo ít nhất 1 ảnh trong bài có ALT chứa từ khóa chính tự nhiên (Image SEO đa ngành)
+                    $focusKw = trim((string) ($locked->focus_keyword ?: $locked->keyword?->keyword ?: ''));
+                    if ($focusKw !== '' && ! \App\Services\SEO\KeywordNormalizer::containsKeyword($cleanAlt, $focusKw)) {
+                        $anyImgHasKw = false;
+                        if (preg_match_all('/<img\b[^>]*\balt\s*=\s*(["\'])(.*?)\1/iu', $content, $altChecks)) {
+                            foreach ($altChecks[2] as $existingAlt) {
+                                if (\App\Services\SEO\KeywordNormalizer::containsKeyword($existingAlt, $focusKw)) {
+                                    $anyImgHasKw = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (! $anyImgHasKw && mb_strlen($cleanAlt.' — '.$focusKw, 'UTF-8') <= 140) {
+                            $cleanAlt = $cleanAlt.' - '.$focusKw;
+                        }
+                    }
+
                     $cleanCaption = self::sanitizeMediaText((string) ($asset->caption ?? ''));
 
                     $safeAlt = e($cleanAlt);
                     $safeCaption = e($cleanCaption);
-                    $figure = "\n<figure class=\"wp-block-image size-large\" data-media-asset-id=\"{$asset->id}\"><img src=\"{$safeUrl}\" alt=\"{$safeAlt}\" loading=\"lazy\" />";
+                    $dimAttrs = '';
+                    $imgWidth = (int) ($asset->width ?? data_get($asset->metadata, 'width', 0));
+                    $imgHeight = (int) ($asset->height ?? data_get($asset->metadata, 'height', 0));
+                    if ($imgWidth > 0 && $imgHeight > 0) {
+                        $dimAttrs = " width=\"{$imgWidth}\" height=\"{$imgHeight}\"";
+                    }
+                    $figure = "\n<figure class=\"wp-block-image size-large\" data-media-asset-id=\"{$asset->id}\"><img src=\"{$safeUrl}\" alt=\"{$safeAlt}\"{$dimAttrs} loading=\"lazy\" />";
                     if ($safeCaption !== '') {
                         $figure .= "<figcaption>{$safeCaption}</figcaption>";
                     }
@@ -347,12 +377,18 @@ class ArticleMutationService
             return '';
         }
 
+        // Bỏ tiền tố/hậu tố máy móc kiểu "Hình minh họa:", "— Ảnh minh họa (Unsplash)", "(Pexels)", "Nguồn: ..."
+        $clean = (string) preg_replace('/^(?:hình\s+ảnh\s+minh\s+họa|hình\s+minh\s+họa|ảnh\s+minh\s+họa|minh\s+họa)(?:\s+(?:cho\s+phần|về|cho))?\s*:?\s*/iu', '', $clean);
+        $clean = (string) preg_replace('/[\s\-–—]*ảnh\s+minh\s+họa(?:\s*\([^)]*\))?\s*$/iu', '', $clean);
+        $clean = (string) preg_replace('/\s*\([^)]*(?:unsplash|pexels|pixabay|openverse|wikimedia|stock|minh\s+họa|nguồn|source)[^)]*\)\s*$/iu', '', $clean);
+        $clean = (string) preg_replace('/[\s\-–—]+nguồn(?:\s+ảnh)?\s*:.*$/iu', '', $clean);
+
         // Bỏ đường dẫn/tên file có đuôi ảnh hoặc tiền tố camera (IMG_, DSC_, PXL_, photo-...)
         $clean = (string) preg_replace('/\b[\w\-.\/]+\.(?:jpe?g|png|webp|gif|bmp|tiff?|svg|heic|raw)\b/iu', '', $clean);
         $clean = (string) preg_replace('/\b(?:IMG|DSC|DSCN|PXL|MVIMG|DCIM|Screenshot|Screen\s*Shot|Photo)[_\-\s]?\d[\w\-]*\b/iu', '', $clean);
         $clean = (string) preg_replace('/\b\d{6,}[a-z0-9_\-]*\b/iu', '', $clean);
-        $clean = trim((string) preg_replace('/\s+/u', ' ', $clean), " \t\n\r\0\x0B-_|:;,.");
-        // Chỉ bỏ cặp ngoặc rỗng "()" còn sót lại, giữ nguyên ngoặc đóng hợp lệ như "(Unsplash)"
+        $clean = trim((string) preg_replace('/\s+/u', ' ', $clean), " \t\n\r\0\x0B-_—–|:;,.");
+        // Chỉ bỏ cặp ngoặc rỗng "()" còn sót lại, giữ nguyên ngoặc đóng hợp lệ
         $clean = trim((string) preg_replace('/\(\s*\)/u', '', $clean));
 
         // Nếu chỉ còn vài ký tự vô nghĩa hoặc không có chữ cái

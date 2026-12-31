@@ -59,7 +59,7 @@ class QAValidationAgent extends BaseAgent
             model: $preferredModel,
             agentType: $this->getType(),
             tenantId: $tenantId,
-            maxTokens: 2000,
+            maxTokens: 4096,
             temperature: 0.2,
             articleId: $context['article_id'] ?? null,
             keywordId: $context['keyword_id'] ?? null,

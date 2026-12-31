@@ -362,14 +362,14 @@ class EndToEndPhase2WorkflowTest extends TestCase
             ->where('focus_keyword', 'chiến lược entity seo cho doanh nghiệp')
             ->firstOrFail();
 
-        // Cập nhật nội dung đầy đủ để engine chấm điểm chính xác
+        // Cập nhật nội dung đầy đủ để engine chấm điểm chính xác (mật độ từ khóa tự nhiên theo công thức chuẩn đa từ)
         $richHtml = '<h1>Chiến lược entity seo cho doanh nghiệp năm 2026</h1>'
-            .'<p>Khám phá chiến lược entity seo cho doanh nghiệp giúp nâng tầm thương hiệu và tối ưu thứ hạng bền vững.</p>'
-            .'<h2>Tầm quan trọng của Entity SEO</h2>'
-            .'<p>Entity SEO giúp Google hiểu rõ thực thể doanh nghiệp của bạn. Nội dung này có độ dài phù hợp và từ khóa tự nhiên.</p>'
+            .'<p>Khám phá chiến lược entity seo cho doanh nghiệp giúp nâng tầm thương hiệu và tối ưu thứ hạng bền vững trên công cụ tìm kiếm hiện đại. Khi thị trường cạnh tranh ngày càng khốc liệt, việc chỉ tập trung nhồi nhét từ khóa đơn lẻ không còn mang lại hiệu quả lâu dài như trước.</p>'
+            .'<h2>Tầm quan trọng của Entity SEO trong tăng trưởng hữu cơ</h2>'
+            .'<p>Entity SEO giúp Google hiểu rõ thực thể thương hiệu của bạn thông qua dữ liệu có cấu trúc, hồ sơ thông tin đồng nhất và các tín hiệu uy tín đa kênh. Việc xây dựng hệ thống nhận diện nhất quán giữa website chính thức, báo chí chuyên ngành, hồ sơ doanh nghiệp và mạng xã hội sẽ tạo ra biểu đồ tri thức rõ ràng. Nhờ đó, bộ máy tìm kiếm dễ dàng đánh giá mức độ tin cậy, thẩm quyền chuyên môn và khả năng đáp ứng ý định tìm kiếm thực tế của người dùng.</p>'
             .'<img src="https://example.com/image.webp" alt="Chiến lược entity seo cho doanh nghiệp chuẩn chất lượng" />'
-            .'<h3>Các bước triển khai chi tiết</h3>'
-            .'<p>Bước đầu tiên là khai báo Schema và xây dựng liên kết ngữ nghĩa chặt chẽ.</p>'
+            .'<h3>Các bước triển khai chi tiết và đo lường hiệu quả</h3>'
+            .'<p>Bước đầu tiên là khai báo Schema Organization đầy đủ, chuẩn hóa thông tin liên hệ và xây dựng hệ thống liên kết ngữ nghĩa chặt chẽ giữa các bài viết trụ cột và bài viết vệ tinh. Tiếp theo, đội ngũ nội dung cần phân tích sâu câu hỏi thực tế của khách hàng để biên soạn tài liệu hướng dẫn có chiều sâu, kèm dẫn chứng minh bạch và bảng so sánh trực quan. Cuối cùng, hãy theo dõi dữ liệu hiển thị tự nhiên, tỷ lệ nhấp và chất lượng chuyển đổi định kỳ để điều chỉnh kế hoạch kịp thời, đảm bảo hiệu suất đầu tư luôn duy trì ổn định qua nhiều chu kỳ cập nhật thuật toán.</p>'
             .'<a href="https://auramarketing.vn/bai-viet-cu">Tham khảo thêm tại đây</a>';
 
         $sampleArticle->update([

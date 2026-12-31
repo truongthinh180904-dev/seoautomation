@@ -198,6 +198,16 @@ class QAValidationJob implements ShouldQueue
                     allowAiRewrite: ! app()->environment('testing')
                 );
                 $article->refresh();
+
+                // Đảm bảo sau Auto-Repair bài viết không bị rơi xuống 0 Internal Link nếu website có trang sống HTTP 200
+                if (! app()->environment('testing')) {
+                    app(\App\Services\SEO\SafeInternalLinkInjectorService::class)->ensureMinimumInternalLinks(
+                        $article->fresh(['keyword', 'website', 'wordpressSite']),
+                        max(2, (int) config('quality.min_internal_links', 2)),
+                        3
+                    );
+                    $article->refresh();
+                }
             } catch (Throwable $repairErr) {
                 Log::warning("ArticleGateAutoRepair skipped for Article {$article->id}: ".$repairErr->getMessage());
             }
@@ -242,12 +252,32 @@ class QAValidationJob implements ShouldQueue
 
             Log::info("QA Validation Report for Article {$article->id}: ".json_encode($report));
         } else {
-            // Không để bài bị kẹt mãi ở DRAFT khi AI QA lỗi: ghi cảnh báo, vẫn tạo QualityReport & chuyển sang REVIEW
+            // Không để bài bị kẹt mãi ở DRAFT khi AI QA lỗi: vẫn chạy Publish Gate Auto-Repair + Internal Link + QualityReport & chuyển sang REVIEW
             $mutationService->appendWarning(
                 $article->id,
-                'QA Validation Agent gặp lỗi, bài viết vẫn được chuyển sang chờ duyệt thủ công: '.($result->error ?? 'unknown'),
+                'QA Validation Agent gặp lỗi, bài viết vẫn chạy tự sửa Publish Gate và chuyển sang chờ duyệt: '.($result->error ?? 'unknown'),
                 'qa_degraded'
             );
+
+            try {
+                app(\App\Services\Quality\ArticleGateAutoRepairService::class)->repair(
+                    article: $article->fresh(['keyword', 'website', 'brandKnowledge']),
+                    allowAiRewrite: ! app()->environment('testing')
+                );
+                $article->refresh();
+
+                if (! app()->environment('testing')) {
+                    app(\App\Services\SEO\SafeInternalLinkInjectorService::class)->ensureMinimumInternalLinks(
+                        $article->fresh(['keyword', 'website', 'wordpressSite']),
+                        max(2, (int) config('quality.min_internal_links', 2)),
+                        3
+                    );
+                    $article->refresh();
+                }
+            } catch (Throwable $repairErr) {
+                Log::warning("Fallback ArticleGateAutoRepair skipped for Article {$article->id}: ".$repairErr->getMessage());
+            }
+
             $qualityReportService->generate($article->fresh(['keyword', 'wordpressSite']));
             $transitionedToReview = $this->finalizeArticleToReview($article->fresh(), $mutationService, $taskService);
             $pipeline->fail($article->fresh(), 'quality_check', $result->error ?? 'QA Validation Agent failed.');

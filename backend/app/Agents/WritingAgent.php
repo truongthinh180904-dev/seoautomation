@@ -42,7 +42,10 @@ class WritingAgent extends BaseAgent
         $minRatio = (float) config('ai.content_length.min_ratio', 0.85);
         $maxRatio = (float) config('ai.content_length.max_ratio', 1.05);
         $minWordCount = max(650, (int) round($targetWordCount * $minRatio));
-        $maxWordCount = (int) round($targetWordCount * $maxRatio);
+        // Hiệu chỉnh thực nghiệm cho tiếng Việt (LLM đếm từ theo cụm trong khi bộ đếm tách từng âm tiết nên thường vượt ~12–18%):
+        // đặt mục tiêu mềm ~86% và trần mềm ~96% để bài viết thực tế rơi gọn vào giữa dải [85%, 105%].
+        $promptTargetWordCount = max($minWordCount, (int) round($targetWordCount * 0.86));
+        $maxWordCount = max($promptTargetWordCount + 60, (int) round($targetWordCount * min($maxRatio, 0.96)));
         $hasVerifiedAuthor = (bool) ($context['has_verified_author'] ?? false);
 
         $faqsToAnswer = '';
@@ -64,7 +67,7 @@ class WritingAgent extends BaseAgent
             'semantic_keywords' => $semanticKeywords,
             'entities' => $entities,
             'faqs_to_answer' => $faqsToAnswer,
-            'target_word_count' => $targetWordCount,
+            'target_word_count' => $promptTargetWordCount,
             'brief_notes' => $context['brief_notes'] ?? '',
             'must_include_points' => implode("\n", $context['must_include_points'] ?? []),
             'avoid_topics' => implode("\n", $context['avoid_topics'] ?? []),
@@ -82,10 +85,11 @@ class WritingAgent extends BaseAgent
         }
         // Keep static editorial policy & playbooks in system prompt to maximize Anthropic Prompt Cache hits
         $systemPrompt .= "\n\n".app(GoogleSeoPolicyService::class)->writingPolicyBlock(
-            $targetWordCount,
+            $promptTargetWordCount,
             $minWordCount,
             $maxWordCount,
-            $hasVerifiedAuthor
+            $hasVerifiedAuthor,
+            \App\Services\SEO\KeywordNormalizer::keywordWordCount((string) $keyword)
         );
 
         $userPrompt = $promptData['user_prompt'];

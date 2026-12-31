@@ -81,6 +81,7 @@ class SeoMetadataAlignmentService
         }
 
         $cleanTitle = $this->normalizeMetadataText($cleanTitle, $keyword, 60);
+        $cleanTitle = $this->ensureMinTitleLength($cleanTitle, 45, 60);
         $cleanDesc = $this->normalizeMetadataText($cleanDesc, $plainContent, 160);
 
         return [
@@ -89,6 +90,36 @@ class SeoMetadataAlignmentService
             'seo_description' => $cleanDesc,
             'violations' => $violations,
         ];
+    }
+
+    /**
+     * Nếu seo_title bị ngắn hơn ngưỡng tối thiểu (vd 41 ký tự < 45 ký tự), bổ sung phần mở rộng trung tính an toàn
+     * (không hứa hẹn sai sự thật) để đạt chuẩn 45–60 ký tự trên Google SERP.
+     */
+    protected function ensureMinTitleLength(string $title, int $minLength, int $maxLength): string
+    {
+        $len = mb_strlen($title, 'UTF-8');
+        if ($len === 0 || $len >= $minLength) {
+            return $title;
+        }
+
+        $safeSuffixes = [
+            ' | Hướng Dẫn Chi Tiết',
+            ' — Hướng Dẫn Thực Tế',
+            ' | Tiêu Chí Cần Biết',
+            ' — Kinh Nghiệm Thực Tế',
+            ' Chi Tiết',
+        ];
+
+        foreach ($safeSuffixes as $suffix) {
+            $candidate = $title.$suffix;
+            $candLen = mb_strlen($candidate, 'UTF-8');
+            if ($candLen >= $minLength && $candLen <= $maxLength) {
+                return $candidate;
+            }
+        }
+
+        return $title;
     }
 
     protected function mentionsPricePromise(string $text): bool

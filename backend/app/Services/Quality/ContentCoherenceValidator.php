@@ -37,7 +37,8 @@ class ContentCoherenceValidator
             $this->checkOrphanHeadings($trimmed),
             $this->checkBrokenSequences($trimmed),
             $this->checkTableIntegrity($trimmed, $industryKey),
-            $this->checkDanglingReferences($trimmed)
+            $this->checkDanglingReferences($trimmed),
+            $this->checkDanglingStructuralReferences($trimmed)
         );
 
         $issues = array_values(array_unique(array_filter($issues)));
@@ -419,6 +420,55 @@ class ContentCoherenceValidator
                             );
                         }
                     }
+                }
+            }
+        }
+
+        return $issues;
+    }
+
+    /**
+     * 5. Phát hiện câu trỏ tới cấu trúc đã bị xóa ở phía trên (vd: nhắc "checklist ở trên", "bảng giá ở trên",
+     * "bảng so sánh ở trên" nhưng phía trước hoàn toàn không có checklist/danh sách hay bảng biểu tương ứng).
+     *
+     * @return array<int, string>
+     */
+    protected function checkDanglingStructuralReferences(string $html): array
+    {
+        $issues = [];
+
+        if (! preg_match_all('/<p\b[^>]*>([\s\S]*?)<\/p>/iu', $html, $pMatches, PREG_OFFSET_CAPTURE)) {
+            return [];
+        }
+
+        foreach ($pMatches[0] as $idx => $fullMatch) {
+            $offset = (int) $fullMatch[1];
+            $pText = $this->plainText($pMatches[1][$idx][0]);
+            if ($pText === '') {
+                continue;
+            }
+
+            $htmlBefore = substr($html, 0, $offset);
+
+            // Trỏ tới checklist / danh sách kiểm tra ở trên nhưng không có <ul>/<ol> hay tiêu đề checklist nào phía trước
+            if (preg_match('/\b(?:checklist|danh\s+sách\s+kiểm\s+tra)[^\.!\?]{0,80}\b(?:ở\s+trên|phía\s+trên|nêu\s+trên)\b/iu', $pText)) {
+                $hasChecklistHeading = (bool) preg_match('/<h[234]\b[^>]*>[^<]*(?:checklist|danh\s+sách\s+kiểm\s+tra|rút\s+gọn|trước\s+khi\s+ký)[^<]*<\/h[234]>/iu', $htmlBefore);
+                $hasListBefore = (bool) preg_match('/<(?:ul|ol)\b/i', $htmlBefore);
+                if (! $hasChecklistHeading && ! $hasListBefore) {
+                    $issues[] = sprintf(
+                        'Câu trỏ tới checklist ở trên nhưng bài không có checklist/danh sách nào phía trước: "%s"',
+                        mb_substr($pText, 0, 140, 'UTF-8')
+                    );
+                }
+            }
+
+            // Trỏ tới bảng so sánh / bảng giá / bảng tổng hợp ở trên nhưng phía trước không có <table>
+            if (preg_match('/\bbảng\s+(?:giá|so\s+sánh|tổng\s+hợp|đối\s+chiếu|tiêu\s+chí)[^\.!\?]{0,60}\b(?:ở\s+trên|phía\s+trên|nêu\s+trên)\b/iu', $pText)) {
+                if (stripos($htmlBefore, '<table') === false) {
+                    $issues[] = sprintf(
+                        'Câu trỏ tới bảng biểu ở trên nhưng bài không có thẻ <table> nào phía trước: "%s"',
+                        mb_substr($pText, 0, 140, 'UTF-8')
+                    );
                 }
             }
         }

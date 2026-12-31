@@ -45,7 +45,7 @@ export default function ArticlePreview({ article }: ArticlePreviewProps) {
         
         {hasContent ? (
           <div
-            className="p-8 font-sans prose prose-slate max-w-none prose-headings:font-semibold prose-headings:text-[#172B4D] prose-a:text-[#2583E9] prose-p:leading-8 prose-p:text-[#172B4D]/90"
+            className="p-8 font-sans prose prose-slate max-w-none prose-headings:font-semibold prose-headings:text-[#172B4D] prose-a:text-[#2583E9] prose-p:leading-8 prose-p:text-[#172B4D]/90 [&_figure]:my-6 [&_figure_img]:mx-auto [&_figure_img]:max-h-[520px] [&_figure_img]:w-auto [&_figure_img]:rounded-lg [&_figure_img]:object-contain [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-xs [&_figcaption]:text-[#667085]"
             dangerouslySetInnerHTML={{ __html: sanitizedContent }}
           />
         ) : (
@@ -65,22 +65,30 @@ export default function ArticlePreview({ article }: ArticlePreviewProps) {
           <h2 className="text-base font-semibold text-[#172B4D]">SEO QA</h2>
           {quality ? (
             <div className="mt-4 space-y-3">
-              {[
-                ['SEO', quality.seo_score ?? 0],
-                ['Readability', quality.readability_score ?? 0],
-                ['Media', quality.media_score ?? 0],
-                ['WordPress', quality.wordpress_readiness_score ?? 0],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <div className="mb-1 flex justify-between text-xs font-medium text-[#667085]">
-                    <span>{label}</span>
-                    <span className="font-semibold text-[#172B4D]">{value}</span>
+              {(
+                [
+                  ['SEO', quality.seo_score ?? 0, 40],
+                  ['Readability', quality.readability_score ?? 0, 30],
+                  ['Media', quality.media_score ?? 0, 15],
+                  ['WordPress', quality.wordpress_readiness_score ?? 0, 15],
+                ] as const
+              ).map(([label, value, max]) => {
+                const numericValue = Number(value) || 0;
+                const pct = Math.min(100, Math.max(0, Math.round((numericValue / max) * 100)));
+                return (
+                  <div key={label}>
+                    <div className="mb-1 flex justify-between text-xs font-medium text-[#667085]">
+                      <span>{label}</span>
+                      <span className="font-semibold text-[#172B4D]">
+                        {numericValue}/{max}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[#F1F5F9]">
+                      <div className="h-2 rounded-full bg-[#2583E9]" style={{ width: `${pct}%` }} />
+                    </div>
                   </div>
-                  <div className="h-2 rounded-full bg-[#F1F5F9]">
-                    <div className="h-2 rounded-full bg-[#2583E9]" style={{ width: `${Number(value)}%` }} />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
               <div className="rounded-[12px] border border-[#E8EDF3] bg-[#F8FAFC] p-4 text-center">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3]">Total score</div>
                 <div className="mt-1 text-3xl font-bold text-[#172B4D]">{quality.total_score ?? article.seo_score ?? 0}</div>
