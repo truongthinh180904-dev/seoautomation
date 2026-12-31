@@ -759,9 +759,13 @@ export default function BrandKnowledgePage() {
             className="gap-1.5 rounded-[8px] px-3.5 text-xs font-semibold text-[#667085] data-[state=active]:bg-[#2583E9] data-[state=active]:text-white"
           >
             <ImageIcon className="h-3.5 w-3.5" />
-            Kho hình ảnh (
+            Kho 3 nguồn ảnh (
             {brandProfiles.reduce(
-              (acc, p) => acc + (p.business_profile?.brand_media_library?.length || 0),
+              (acc, p) =>
+                acc +
+                (p.business_profile?.brand_media_library?.length || 0) +
+                (p.business_profile?.stock_media_library?.length || 0) +
+                (p.business_profile?.ai_media_library?.length || 0),
               0
             )}
             )
@@ -875,7 +879,11 @@ export default function BrandKnowledgePage() {
                               setMediaProfileId(profile.id);
                               setActiveTab('media');
                             }}
-                            title={`Kho hình ảnh (${profile.business_profile?.brand_media_library?.length || 0})`}
+                            title={`Kho 3 nguồn ảnh (${
+                              (profile.business_profile?.brand_media_library?.length || 0) +
+                              (profile.business_profile?.stock_media_library?.length || 0) +
+                              (profile.business_profile?.ai_media_library?.length || 0)
+                            })`}
                             className="rounded-[9px] text-[#667085] hover:text-[#2583E9] hover:bg-[#EAF3FF]"
                           >
                             <ImageIcon className="h-4 w-4" />

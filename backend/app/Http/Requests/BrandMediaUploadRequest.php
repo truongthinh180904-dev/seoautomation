@@ -19,6 +19,7 @@ class BrandMediaUploadRequest extends FormRequest
         return [
             'images' => ['required', 'array', 'min:1', 'max:15'],
             'images.*' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:10240'],
+            'pool' => ['nullable', 'string', 'in:brand,stock,ai'],
             'alt' => ['nullable', 'string', 'max:255'],
             'caption' => ['nullable', 'string', 'max:300'],
         ];

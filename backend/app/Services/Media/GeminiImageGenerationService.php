@@ -295,7 +295,11 @@ class GeminiImageGenerationService
      */
     protected function catalogIntoMediaPool(Article $article, string $poolKey, array $entry): void
     {
-        if (! in_array($poolKey, ['ai_media_library', 'stock_media_library'], true)) {
+        $poolMap = [
+            'ai_media_library' => \App\Services\Brand\BrandMediaLibraryService::POOL_AI,
+            'stock_media_library' => \App\Services\Brand\BrandMediaLibraryService::POOL_STOCK,
+        ];
+        if (! isset($poolMap[$poolKey])) {
             return;
         }
 
@@ -304,32 +308,7 @@ class GeminiImageGenerationService
             return;
         }
 
-        $profile = is_array($brand->business_profile) ? $brand->business_profile : [];
-        $pool = array_values(array_filter((array) ($profile[$poolKey] ?? []), 'is_array'));
-
-        $uniqueKey = trim((string) ($entry['local_path'] ?? $entry['source_url'] ?? ''));
-        if ($uniqueKey === '') {
-            return;
-        }
-
-        foreach ($pool as $existing) {
-            $existingKey = trim((string) ($existing['local_path'] ?? $existing['source_url'] ?? ''));
-            if ($existingKey !== '' && $existingKey === $uniqueKey) {
-                return;
-            }
-        }
-
-        $pool[] = array_merge($entry, [
-            'saved_at' => now()->toIso8601String(),
-        ]);
-
-        // Giữ tối đa 100 ảnh mới nhất mỗi kho để JSON gọn nhẹ
-        if (count($pool) > 100) {
-            $pool = array_slice($pool, -100);
-        }
-
-        $profile[$poolKey] = $pool;
-        $brand->forceFill(['business_profile' => $profile])->save();
+        app(\App\Services\Brand\BrandMediaLibraryService::class)->upsertAutoCatalogedItem($brand, $poolMap[$poolKey], $entry);
     }
 
     /**
@@ -1281,21 +1260,27 @@ class GeminiImageGenerationService
             throw new RuntimeException('Gemini image generation returned invalid base64 image bytes.');
         }
 
+        $rawHash = hash('sha256', $bytes);
         $image = $this->optimizer->optimize($bytes, 'image/png');
+        $contentHash = hash('sha256', (string) $image['contents']);
         $plannedItem = $this->findPlannedItemByPrompt($article, $prompt);
         $seoSlug = ! empty($plannedItem['seo_filename'])
             ? pathinfo((string) $plannedItem['seo_filename'], PATHINFO_FILENAME)
-            : Str::uuid()->toString();
+            : Str::limit(Str::slug((string) ($targetHeadingOverride ?: $article->focus_keyword ?: 'ai-photo')) ?: 'ai-photo', 50, '');
+        $brandForFolder = $this->resolveBrandForArticle($article);
+        $siteFolder = \App\Services\Brand\BrandMediaLibraryService::folderForWebsite($brandForFolder);
         $path = sprintf(
-            'media/%d/ai-generated/%s-%s.%s',
-            $article->tenant_id,
+            'media/ai/%s/%s-%s.%s',
+            $siteFolder,
             $seoSlug,
-            substr(Str::uuid()->toString(), 0, 8),
+            substr($contentHash, 0, 8),
             $image['extension']
         );
-        Storage::put($path, $image['contents']);
-        Storage::disk('public')->put($path, $image['contents']);
-        $publicUrl = rtrim((string) config('app.url', 'http://127.0.0.1:8000'), '/').'/storage/'.$path;
+        if (! Storage::disk('public')->exists($path)) {
+            Storage::put($path, $image['contents']);
+            Storage::disk('public')->put($path, $image['contents']);
+        }
+        $publicUrl = '/storage/'.$path;
 
         $effectiveH2Index = $targetH2IndexOverride ?? ($plannedItem['target_h2_index'] ?? null);
         $effectiveHeading = $targetHeadingOverride ?: ($plannedItem['target_heading'] ?? null);
@@ -1333,7 +1318,7 @@ class GeminiImageGenerationService
             ],
         ]);
 
-        // Lưu tự động vào kho Gemini AI (`ai_media_library`) của Website để các bài sau cùng chủ đề tái sử dụng 0đ
+        // Lưu tự động vào kho Gemini AI (`ai_media_library`) của Website để các bài sau cùng chủ đề tái sử dụng 0đ (có chống trùng SHA-256)
         $this->catalogIntoMediaPool($article, 'ai_media_library', [
             'local_path' => $path,
             'public_url' => $publicUrl,
@@ -1343,8 +1328,12 @@ class GeminiImageGenerationService
             'caption' => $captionText,
             'target_heading' => $effectiveHeading,
             'keyword' => $article->focus_keyword,
+            'mime_type' => $image['mime_type'],
+            'size_bytes' => $image['size_bytes'],
             'width' => $image['width'],
             'height' => $image['height'],
+            'raw_hash' => $rawHash,
+            'content_hash' => $contentHash,
         ]);
 
         // Khi chạy trong pipeline, việc chèn ảnh vào HTML được gom về bước assemble tuần tự để tránh race condition

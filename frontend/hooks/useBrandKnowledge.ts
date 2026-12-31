@@ -9,18 +9,37 @@ export interface ProductCatalogItem {
   unit?: string | null;
 }
 
+export type MediaPoolType = 'brand' | 'stock' | 'ai';
+
 export interface BrandMediaItem {
+  pool?: MediaPoolType;
   local_path: string;
   public_url: string;
   source_url?: string | null;
   gallery_page_url?: string | null;
   alt: string;
   caption?: string | null;
+  provider?: string | null;
+  target_heading?: string | null;
+  keyword?: string | null;
   mime_type?: string | null;
   size_bytes?: number | null;
   width?: number | null;
   height?: number | null;
+  content_hash?: string | null;
   uploaded_at?: string | null;
+}
+
+export interface ThreePoolMediaResponse {
+  brand: BrandMediaItem[];
+  stock: BrandMediaItem[];
+  ai: BrandMediaItem[];
+  counts: {
+    brand: number;
+    stock: number;
+    ai: number;
+    total: number;
+  };
 }
 
 export interface BusinessProfileInfo {
@@ -44,6 +63,8 @@ export interface BusinessProfileInfo {
   address?: string;
   pricing_info?: string;
   brand_media_library?: BrandMediaItem[];
+  stock_media_library?: BrandMediaItem[];
+  ai_media_library?: BrandMediaItem[];
 }
 
 export interface VerifiedClaimItem {
@@ -360,13 +381,14 @@ export function useExtractStyleBlueprint() {
   });
 }
 
-export function useBrandMediaLibrary(brandKnowledgeId?: number) {
+export function useBrandMediaLibrary(brandKnowledgeId?: number, pool: MediaPoolType = 'brand') {
   return useQuery({
-    queryKey: ['brand-media-library', brandKnowledgeId],
+    queryKey: ['brand-media-library', brandKnowledgeId, pool],
     queryFn: async (): Promise<BrandMediaItem[]> => {
       if (!brandKnowledgeId) return [];
       const response = await apiClient.get<{ success: boolean; data: BrandMediaItem[] }>(
-        `/brand-knowledge/${brandKnowledgeId}/media`
+        `/brand-knowledge/${brandKnowledgeId}/media`,
+        { params: { pool } }
       );
       return response.data.data;
     },
@@ -374,10 +396,35 @@ export function useBrandMediaLibrary(brandKnowledgeId?: number) {
   });
 }
 
+export function useBrandMediaPools(brandKnowledgeId?: number) {
+  return useQuery({
+    queryKey: ['brand-media-pools', brandKnowledgeId],
+    queryFn: async (): Promise<ThreePoolMediaResponse> => {
+      if (!brandKnowledgeId) {
+        return { brand: [], stock: [], ai: [], counts: { brand: 0, stock: 0, ai: 0, total: 0 } };
+      }
+      const response = await apiClient.get<{ success: boolean; data: ThreePoolMediaResponse }>(
+        `/brand-knowledge/${brandKnowledgeId}/media`,
+        { params: { pool: 'all' } }
+      );
+      return response.data.data;
+    },
+    enabled: Boolean(brandKnowledgeId),
+  });
+}
+
+export interface BrandMediaUploadResult {
+  pool: MediaPoolType;
+  uploaded: BrandMediaItem[];
+  skipped_duplicates?: Array<{ filename: string; existing_path: string; existing_pool: string }>;
+  library: BrandMediaItem[];
+}
+
 export function useBrandMediaActions(brandKnowledgeId?: number) {
   const queryClient = useQueryClient();
 
   const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['brand-media-pools', brandKnowledgeId] });
     queryClient.invalidateQueries({ queryKey: ['brand-media-library', brandKnowledgeId] });
     queryClient.invalidateQueries({ queryKey: ['brand-knowledge'] });
   };
@@ -387,17 +434,19 @@ export function useBrandMediaActions(brandKnowledgeId?: number) {
       mutationFn: async (params: {
         id: number;
         files: File[];
+        pool?: MediaPoolType;
         alt?: string;
         caption?: string;
-      }): Promise<{ uploaded: BrandMediaItem[]; library: BrandMediaItem[] }> => {
+      }): Promise<BrandMediaUploadResult> => {
         const formData = new FormData();
         params.files.forEach((file) => formData.append('images[]', file));
+        if (params.pool) formData.append('pool', params.pool);
         if (params.alt?.trim()) formData.append('alt', params.alt.trim());
         if (params.caption?.trim()) formData.append('caption', params.caption.trim());
 
         const response = await apiClient.post<{
           success: boolean;
-          data: { uploaded: BrandMediaItem[]; library: BrandMediaItem[] };
+          data: BrandMediaUploadResult;
         }>(`/brand-knowledge/${params.id}/media`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
@@ -409,14 +458,18 @@ export function useBrandMediaActions(brandKnowledgeId?: number) {
     updateItem: useMutation({
       mutationFn: async (params: {
         id: number;
+        pool?: MediaPoolType;
         local_path: string;
+        source_url?: string | null;
         alt: string;
         caption: string;
       }): Promise<BrandMediaItem[]> => {
         const response = await apiClient.patch<{ success: boolean; data: BrandMediaItem[] }>(
           `/brand-knowledge/${params.id}/media`,
           {
+            pool: params.pool ?? 'brand',
             local_path: params.local_path,
+            source_url: params.source_url ?? undefined,
             alt: params.alt,
             caption: params.caption,
           }
@@ -427,11 +480,20 @@ export function useBrandMediaActions(brandKnowledgeId?: number) {
     }),
 
     removeItem: useMutation({
-      mutationFn: async (params: { id: number; local_path: string }): Promise<BrandMediaItem[]> => {
+      mutationFn: async (params: {
+        id: number;
+        pool?: MediaPoolType;
+        local_path: string;
+        source_url?: string | null;
+      }): Promise<BrandMediaItem[]> => {
         const response = await apiClient.delete<{ success: boolean; data: BrandMediaItem[] }>(
           `/brand-knowledge/${params.id}/media`,
           {
-            params: { local_path: params.local_path },
+            params: {
+              pool: params.pool ?? 'brand',
+              local_path: params.local_path,
+              source_url: params.source_url ?? undefined,
+            },
           }
         );
         return response.data.data;

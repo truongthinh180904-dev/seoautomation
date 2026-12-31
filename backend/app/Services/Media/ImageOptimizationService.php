@@ -59,10 +59,10 @@ class ImageOptimizationService
             $initialQuality = ($outputMimeType === 'image/webp') ? $this->webpQuality() : $this->jpegQuality();
             $optimized = $this->encodeWithinSizeBudget($image, $outputMimeType, $initialQuality, $maxSizeBytes);
 
-            // Nếu ảnh chi tiết cao vẫn vượt trần dung lượng (<= 100KB), giảm kích thước ngang thêm tối đa 2 bước
+            // Nếu ảnh chi tiết cao vẫn vượt trần dung lượng (<= 100KB), giảm kích thước ngang thêm tối đa 2 bước nhưng giữ >= 800px để không bị mờ
             $downscaleAttempts = 0;
-            while ($optimized && strlen($optimized) > $maxSizeBytes && $width > 640 && $downscaleAttempts < 2) {
-                $targetWidth = max(640, (int) round($width * 0.8));
+            while ($optimized && strlen($optimized) > $maxSizeBytes && $width > 800 && $downscaleAttempts < 2) {
+                $targetWidth = max(800, (int) round($width * 0.85));
                 $targetHeight = max(1, (int) round($height * ($targetWidth / $width)));
                 $resized = imagecreatetruecolor($targetWidth, $targetHeight);
 
@@ -104,8 +104,8 @@ class ImageOptimizationService
             if (! $optimized || strlen($optimized) <= $maxSizeBytes) {
                 break;
             }
-            $quality -= 8;
-        } while ($quality >= 30);
+            $quality -= 6;
+        } while ($quality >= 52);
 
         return $optimized;
     }

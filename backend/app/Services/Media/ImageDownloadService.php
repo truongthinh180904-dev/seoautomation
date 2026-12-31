@@ -2,11 +2,14 @@
 
 namespace App\Services\Media;
 
+use App\Models\BrandKnowledgeBase;
 use App\Models\MediaAsset;
 use App\Services\Article\ArticleMutationService;
+use App\Services\Brand\BrandMediaLibraryService;
 use App\Services\Security\UrlSafetyValidator;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class ImageDownloadService
@@ -48,18 +51,42 @@ class ImageDownloadService
             throw new RuntimeException('Image is larger than 10MB.');
         }
 
+        $rawHash = hash('sha256', $contents);
         $image = $this->optimizer->optimize($contents, $mimeType);
+        $contentHash = hash('sha256', (string) $image['contents']);
 
-        $path = sprintf(
-            'media/%d/%d-%s.%s',
-            $asset->tenant_id,
-            $asset->id,
-            bin2hex(random_bytes(4)),
-            $image['extension']
-        );
+        // Xác định đúng kho (stock / brand) để lưu đường dẫn gọn gàng trỏ thẳng vào kho của Website
+        $article = $asset->article()->with(['website', 'brandKnowledge'])->first();
+        $brand = $article?->brandKnowledge;
+        if (! $brand && $article?->website_id) {
+            $brand = BrandKnowledgeBase::withoutGlobalScopes()
+                ->with('website')
+                ->where('website_id', $article->website_id)
+                ->orderByDesc('is_default')
+                ->first();
+        }
 
-        // Lưu vào public disk để cả màn hình xem trước trong app lẫn WordPressMediaService đều dùng chung file WebP đã nén
-        Storage::disk('public')->put($path, $image['contents']);
+        $provider = strtolower((string) data_get($asset->metadata, 'provider', ''));
+        $isStockAsset = in_array($provider, ['unsplash', 'pexels', 'openverse', 'wikimedia', 'stock'], true);
+
+        if ($brand && $isStockAsset) {
+            $siteFolder = BrandMediaLibraryService::folderForWebsite($brand);
+            $slugBase = Str::limit(Str::slug((string) ($asset->alt_text ?: 'stock-photo')) ?: 'stock-photo', 50, '');
+            $path = sprintf('media/stock/%s/%s-%s.%s', $siteFolder, $slugBase, substr($contentHash, 0, 8), $image['extension']);
+        } else {
+            $path = sprintf(
+                'media/%d/%d-%s.%s',
+                $asset->tenant_id,
+                $asset->id,
+                substr($contentHash, 0, 8),
+                $image['extension']
+            );
+        }
+
+        // Lưu vào public disk (chống ghi trùng nếu file cùng hash đã tồn tại)
+        if (! Storage::disk('public')->exists($path)) {
+            Storage::disk('public')->put($path, $image['contents']);
+        }
 
         $publicUrl = '/storage/'.ltrim($path, '/');
 
@@ -75,8 +102,30 @@ class ImageDownloadService
                 'height' => $image['height'],
                 'optimized' => $image['optimized'],
                 'public_url' => $publicUrl,
+                'raw_hash' => $rawHash,
+                'content_hash' => $contentHash,
             ]),
         ]);
+
+        // Đồng bộ đường dẫn WebP local + kích thước + SHA-256 vào `stock_media_library` (chống trùng, không tạo bản ghi thứ 2)
+        if ($brand && $isStockAsset) {
+            app(BrandMediaLibraryService::class)->upsertAutoCatalogedItem($brand, BrandMediaLibraryService::POOL_STOCK, [
+                'local_path' => $path,
+                'public_url' => $publicUrl,
+                'source_url' => (string) $asset->source_url,
+                'provider' => $provider ?: 'stock',
+                'alt' => (string) ($asset->alt_text ?? ''),
+                'caption' => (string) ($asset->caption ?? ''),
+                'target_heading' => data_get($asset->metadata, 'target_heading'),
+                'keyword' => data_get($asset->metadata, 'keyword'),
+                'mime_type' => $image['mime_type'],
+                'size_bytes' => $image['size_bytes'],
+                'width' => $image['width'],
+                'height' => $image['height'],
+                'raw_hash' => $rawHash,
+                'content_hash' => $contentHash,
+            ]);
+        }
 
         // Đồng bộ thay URL ngoài trong nội dung bài viết và featured_image_url sang file local đã nén WebP
         if ($asset->article_id && $asset->source_url) {

@@ -448,15 +448,27 @@ class BrandKnowledgeController extends Controller
     }
 
     /**
-     * GET /api/v1/brand-knowledge/{id}/media
-     * Danh sách kho hình ảnh thực tế của doanh nghiệp/dự án.
+     * GET /api/v1/brand-knowledge/{id}/media?pool=brand|stock|ai|all
+     * Danh sách kho hình ảnh doanh nghiệp (hỗ trợ cả 3 kho: thực tế, Unsplash/Stock, Gemini AI).
      */
     public function listMedia(Request $request, int $id, BrandMediaLibraryService $mediaLibrary): JsonResponse
     {
         $workspace = $this->resolveWorkspace($request);
+        $poolParam = strtolower(trim((string) $request->query('pool', '')));
 
         try {
-            $items = $mediaLibrary->list($workspace, $id);
+            if ($poolParam === 'all') {
+                $pools = $mediaLibrary->listAllPools($workspace, $id);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Lấy đầy đủ 3 kho hình ảnh doanh nghiệp thành công.',
+                    'data' => $pools,
+                ]);
+            }
+
+            $pool = BrandMediaLibraryService::normalizePool($poolParam !== '' ? $poolParam : null);
+            $items = $mediaLibrary->list($workspace, $id, $pool);
 
             return response()->json([
                 'success' => true,
@@ -470,11 +482,12 @@ class BrandKnowledgeController extends Controller
 
     /**
      * POST /api/v1/brand-knowledge/{id}/media
-     * Tải lên 1 hoặc nhiều hình ảnh thực tế của doanh nghiệp (tự động nén WebP <= 100KB).
+     * Tải lên 1 hoặc nhiều hình ảnh vào kho được chọn (`brand` | `stock` | `ai`), tự nén WebP sắc nét và chống lưu trùng.
      */
     public function uploadMedia(BrandMediaUploadRequest $request, int $id, BrandMediaLibraryService $mediaLibrary): JsonResponse
     {
         $workspace = $this->resolveWorkspace($request);
+        $pool = BrandMediaLibraryService::normalizePool($request->input('pool'));
 
         try {
             $files = $request->file('images', []);
@@ -483,18 +496,25 @@ class BrandKnowledgeController extends Controller
                 brandKnowledgeId: $id,
                 files: is_array($files) ? $files : [$files],
                 defaultAlt: $request->input('alt'),
-                defaultCaption: $request->input('caption')
+                defaultCaption: $request->input('caption'),
+                pool: $pool
             );
+
+            $uploadedCount = count($result['uploaded']);
+            $skippedCount = count($result['skipped_duplicates'] ?? []);
+            $msg = $skippedCount > 0
+                ? "Đã tải lên {$uploadedCount} ảnh (nén WebP), bỏ qua {$skippedCount} ảnh trùng đã tồn tại trong kho."
+                : "Đã tải lên và nén WebP {$uploadedCount} hình ảnh vào kho dự án.";
 
             return response()->json([
                 'success' => true,
-                'message' => 'Đã tải lên và nén WebP '.count($result['uploaded']).' hình ảnh vào kho dự án.',
+                'message' => $msg,
                 'data' => $result,
             ], 201);
         } catch (InvalidArgumentException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (Throwable $e) {
-            Log::error('BrandKnowledge uploadMedia failed: '.$e->getMessage(), ['brand_knowledge_id' => $id]);
+            Log::error('BrandKnowledge uploadMedia failed: '.$e->getMessage(), ['brand_knowledge_id' => $id, 'pool' => $pool]);
 
             return response()->json(['success' => false, 'message' => 'Không thể tải hình ảnh lên: '.$e->getMessage()], 500);
         }
@@ -502,17 +522,19 @@ class BrandKnowledgeController extends Controller
 
     /**
      * PATCH /api/v1/brand-knowledge/{id}/media
-     * Cập nhật Alt / Caption cho 1 ảnh trong kho hình ảnh dự án.
+     * Cập nhật Alt / Caption cho 1 ảnh trong kho (`brand` | `stock` | `ai`).
      */
     public function updateMedia(Request $request, int $id, BrandMediaLibraryService $mediaLibrary): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'local_path' => ['required', 'string', 'max:500'],
+            'pool' => ['nullable', 'string', 'in:brand,stock,ai'],
+            'local_path' => ['nullable', 'string', 'max:500'],
+            'source_url' => ['nullable', 'string', 'max:1000'],
             'alt' => ['nullable', 'string', 'max:255'],
             'caption' => ['nullable', 'string', 'max:300'],
         ]);
 
-        if ($validator->fails()) {
+        if ($validator->fails() || (trim((string) $request->input('local_path', '')) === '' && trim((string) $request->input('source_url', '')) === '')) {
             return response()->json([
                 'success' => false,
                 'message' => 'Dữ liệu cập nhật ảnh không hợp lệ.',
@@ -522,12 +544,20 @@ class BrandKnowledgeController extends Controller
 
         $workspace = $this->resolveWorkspace($request);
         $data = $validator->validated();
+        $pool = BrandMediaLibraryService::normalizePool($data['pool'] ?? null);
 
         try {
-            $library = $mediaLibrary->updateItem($workspace, $id, $data['local_path'], [
-                'alt' => $data['alt'] ?? '',
-                'caption' => $data['caption'] ?? '',
-            ]);
+            $library = $mediaLibrary->updateItem(
+                workspace: $workspace,
+                brandKnowledgeId: $id,
+                localPath: (string) ($data['local_path'] ?? ''),
+                attributes: [
+                    'alt' => $data['alt'] ?? '',
+                    'caption' => $data['caption'] ?? '',
+                ],
+                pool: $pool,
+                sourceUrl: $data['source_url'] ?? null
+            );
 
             return response()->json([
                 'success' => true,
@@ -541,19 +571,21 @@ class BrandKnowledgeController extends Controller
 
     /**
      * DELETE /api/v1/brand-knowledge/{id}/media
-     * Xóa 1 hình ảnh khỏi kho hình ảnh dự án.
+     * Xóa 1 hình ảnh khỏi kho (`brand` | `stock` | `ai`).
      */
     public function deleteMedia(Request $request, int $id, BrandMediaLibraryService $mediaLibrary): JsonResponse
     {
         $localPath = trim((string) ($request->input('local_path') ?: $request->query('local_path', '')));
-        if ($localPath === '') {
+        $sourceUrl = trim((string) ($request->input('source_url') ?: $request->query('source_url', '')));
+        if ($localPath === '' && $sourceUrl === '') {
             return response()->json(['success' => false, 'message' => 'Thiếu đường dẫn hình ảnh cần xóa.'], 422);
         }
 
         $workspace = $this->resolveWorkspace($request);
+        $pool = BrandMediaLibraryService::normalizePool((string) ($request->input('pool') ?: $request->query('pool', '')));
 
         try {
-            $library = $mediaLibrary->deleteItem($workspace, $id, $localPath);
+            $library = $mediaLibrary->deleteItem($workspace, $id, $localPath, $pool, $sourceUrl !== '' ? $sourceUrl : null);
 
             return response()->json([
                 'success' => true,

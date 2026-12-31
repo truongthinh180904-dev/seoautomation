@@ -131,16 +131,18 @@ class ThreePoolMediaAndCostOptimizationTest extends TestCase
 
         // Mock ImageOptimizationService để tránh phụ thuộc thư viện GD khi test tạo ảnh giả lập
         $mockOptimizer = Mockery::mock(ImageOptimizationService::class);
-        $mockOptimizer->shouldReceive('optimize')->andReturn([
-            'contents' => 'optimized-webp-bytes',
-            'extension' => 'webp',
-            'mime_type' => 'image/webp',
-            'size_bytes' => 1234,
-            'original_size_bytes' => 4567,
-            'width' => 1200,
-            'height' => 675,
-            'optimized' => true,
-        ]);
+        $mockOptimizer->shouldReceive('optimize')->andReturnUsing(function (string $raw) {
+            return [
+                'contents' => 'optimized-webp-'.$raw,
+                'extension' => 'webp',
+                'mime_type' => 'image/webp',
+                'size_bytes' => 1234,
+                'original_size_bytes' => 4567,
+                'width' => 1200,
+                'height' => 675,
+                'optimized' => true,
+            ];
+        });
         $this->app->instance(ImageOptimizationService::class, $mockOptimizer);
 
         config()->set('ai.image_generation.enabled', true);
@@ -149,15 +151,14 @@ class ThreePoolMediaAndCostOptimizationTest extends TestCase
         config()->set('ai.providers.gemini.api_key', 'test-gemini-key');
         config()->set('ai_costs.credits.image_generation', 0);
 
-        $fakeBase64 = base64_encode('fake-png-binary');
         $geminiCalls = 0;
 
-        Http::fake(function ($request) use ($fakeBase64, &$geminiCalls) {
+        Http::fake(function ($request) use (&$geminiCalls) {
             if (str_contains($request->url(), 'generativelanguage.googleapis.com')) {
                 $geminiCalls++;
 
                 return Http::response([
-                    'predictions' => [['bytesBase64Encoded' => $fakeBase64]],
+                    'predictions' => [['bytesBase64Encoded' => base64_encode('fake-png-binary-'.$geminiCalls)]],
                 ], 200);
             }
 
@@ -288,5 +289,84 @@ class ThreePoolMediaAndCostOptimizationTest extends TestCase
 
         $this->assertSame('gpt-4.1', $routePillar['model_by_provider']['openai']);
         $this->assertSame('gpt-4.1-mini', $routeStandard['model_by_provider']['openai']);
+    }
+
+    public function test_three_pool_manual_upload_deduplicates_across_pools_and_supports_update_delete(): void
+    {
+        Storage::fake('public');
+
+        // Tạo ảnh PNG hợp lệ bằng GD (hoặc mock optimizer nếu không có GD)
+        $mockOptimizer = Mockery::mock(ImageOptimizationService::class);
+        $mockOptimizer->shouldReceive('optimize')->andReturnUsing(function (string $raw, string $mime) {
+            return [
+                'contents' => 'webp-compressed:'.$raw,
+                'extension' => 'webp',
+                'mime_type' => 'image/webp',
+                'size_bytes' => strlen('webp-compressed:'.$raw),
+                'original_size_bytes' => strlen($raw),
+                'width' => 1200,
+                'height' => 800,
+                'optimized' => true,
+            ];
+        });
+        $this->app->instance(ImageOptimizationService::class, $mockOptimizer);
+
+        $svc = app(\App\Services\Brand\BrandMediaLibraryService::class);
+
+        $tmpFile1 = tempnam(sys_get_temp_dir(), 'img1_');
+        file_put_contents($tmpFile1, 'unique-image-bytes-A');
+        $upload1 = new \Illuminate\Http\UploadedFile($tmpFile1, 'anh-bao-ve-a.png', 'image/png', null, true);
+
+        $tmpFile1Copy = tempnam(sys_get_temp_dir(), 'img1c_');
+        file_put_contents($tmpFile1Copy, 'unique-image-bytes-A');
+        $upload1Copy = new \Illuminate\Http\UploadedFile($tmpFile1Copy, 'anh-bao-ve-a-copy.png', 'image/png', null, true);
+
+        $tmpFile2 = tempnam(sys_get_temp_dir(), 'img2_');
+        file_put_contents($tmpFile2, 'unique-image-bytes-B');
+        $upload2 = new \Illuminate\Http\UploadedFile($tmpFile2, 'anh-ai-b.png', 'image/png', null, true);
+
+        try {
+            // 1. Tải 2 bản giống nhau vào kho `stock` -> chỉ lưu 1 ảnh, bỏ qua 1 ảnh trùng
+            $resStock = $svc->upload($this->workspace, $this->brand->id, [$upload1, $upload1Copy], 'Ảnh Stock A', null, 'stock');
+            $this->assertSame('stock', $resStock['pool']);
+            $this->assertCount(1, $resStock['uploaded']);
+            $this->assertCount(1, $resStock['skipped_duplicates']);
+            $this->assertStringStartsWith('media/stock/', $resStock['uploaded'][0]['local_path']);
+            $this->assertTrue(Storage::disk('public')->exists($resStock['uploaded'][0]['local_path']));
+
+            // 2. Tải lại đúng ảnh A sang kho `ai` -> PHẢI bị chặn chống trùng chéo giữa các kho!
+            $tmpFile1Again = tempnam(sys_get_temp_dir(), 'img1x_');
+            file_put_contents($tmpFile1Again, 'unique-image-bytes-A');
+            $upload1Again = new \Illuminate\Http\UploadedFile($tmpFile1Again, 'anh-trung-kho-khac.png', 'image/png', null, true);
+
+            $resAi = $svc->upload($this->workspace, $this->brand->id, [$upload1Again, $upload2], 'Ảnh Gemini B', null, 'ai');
+            @unlink($tmpFile1Again);
+
+            $this->assertSame('ai', $resAi['pool']);
+            $this->assertCount(1, $resAi['uploaded']);
+            $this->assertCount(1, $resAi['skipped_duplicates']);
+            $this->assertSame('stock', $resAi['skipped_duplicates'][0]['existing_pool']);
+            $this->assertStringStartsWith('media/ai/', $resAi['uploaded'][0]['local_path']);
+
+            // 3. listAllPools trả đủ cả 3 kho với số lượng chính xác
+            $all = $svc->listAllPools($this->workspace, $this->brand->id);
+            $this->assertSame(6, $all['counts']['brand']);
+            $this->assertSame(1, $all['counts']['stock']);
+            $this->assertSame(1, $all['counts']['ai']);
+            $this->assertSame(8, $all['counts']['total']);
+
+            // 4. Sửa ALT & xóa ảnh khỏi kho `ai` (file trên public disk cũng bị xóa gọn)
+            $aiPath = $resAi['uploaded'][0]['local_path'];
+            $updatedAi = $svc->updateItem($this->workspace, $this->brand->id, $aiPath, ['alt' => 'ALT mới cho ảnh AI'], 'ai');
+            $this->assertSame('ALT mới cho ảnh AI', $updatedAi[0]['alt']);
+
+            $afterDelete = $svc->deleteItem($this->workspace, $this->brand->id, $aiPath, 'ai');
+            $this->assertCount(0, $afterDelete);
+            $this->assertFalse(Storage::disk('public')->exists($aiPath));
+        } finally {
+            @unlink($tmpFile1);
+            @unlink($tmpFile1Copy);
+            @unlink($tmpFile2);
+        }
     }
 }
