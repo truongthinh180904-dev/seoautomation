@@ -60,6 +60,7 @@ class PublishContentGateService
             $this->checkFaqAnswersComplete($article),
             $this->checkReferencesCleanAndUsed($article, $website, $brand),
             $this->checkNoRedundantRepetition($article),
+            $this->checkContentCoherenceIntegrity($article, $website, $brand),
             $this->checkWordCountWithinTarget($article),
             $this->checkInternalLinksPublishedOnly($article, $website),
         ];
@@ -372,6 +373,37 @@ class PublishContentGateService
             'passed' => true,
             'status' => 'passed',
             'message' => "Độ dài bài viết ({$actualWords} từ) nằm đúng trong giới hạn mục tiêu {$target} từ ({$minAllowed}–{$maxAllowed} từ)",
+        ];
+    }
+
+    /**
+     * Gate 12B: Kiểm tra toàn vẹn ngữ nghĩa & cấu trúc sau biên tập/tự sửa (đa ngành):
+     * danh sách đủ số thứ tự, bảng không có ô vô nghĩa/rỗng, không có tiêu đề mồ côi, không có câu trỏ tới ý đã bị xóa.
+     */
+    protected function checkContentCoherenceIntegrity(
+        Article $article,
+        ?Website $website = null,
+        ?BrandKnowledgeBase $brand = null
+    ): array {
+        $policy = app(IndustryRiskPolicyService::class)->resolveForWebsite($website, $brand);
+        $industryKey = (string) ($policy['industry_key'] ?? 'other');
+        $result = app(ContentCoherenceValidator::class)->analyze((string) $article->content, $industryKey);
+
+        if (! $result['passed']) {
+            return [
+                'key' => 'content_coherence_integrity',
+                'passed' => false,
+                'status' => 'failed',
+                'message' => 'Chặn đăng: Phát hiện '.count($result['issues']).' lỗi mạch lạc/toàn vẹn cấu trúc nội dung — '.implode(' | ', array_slice($result['issues'], 0, 3)),
+                'details' => $result['issues'],
+            ];
+        }
+
+        return [
+            'key' => 'content_coherence_integrity',
+            'passed' => true,
+            'status' => 'passed',
+            'message' => 'Nội dung mạch lạc: danh sách đủ thứ tự, bảng biểu hợp lệ, không có câu trỏ lơ lửng hay tiêu đề rỗng',
         ];
     }
 

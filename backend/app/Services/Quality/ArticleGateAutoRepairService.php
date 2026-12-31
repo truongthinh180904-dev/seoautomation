@@ -16,16 +16,19 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Tự động sửa các câu/mục bị PublishContentGateService chặn (tối đa 2 vòng),
- * dựa duy nhất vào `article_facts` đã xác minh và dữ liệu doanh nghiệp đã xác minh,
- * sau đó chạy lại toàn bộ gate. TUYỆT ĐỐI KHÔNG nới bất kỳ gate nào.
+ * Tự động sửa các mục bị PublishContentGateService chặn (tối đa 2 vòng) — 100% ĐA NGÀNH:
+ * 1. KHÔNG dùng câu/chữ chèn sẵn cứng theo ngành (không bao giờ chèn "Theo hướng dẫn của bác sĩ", "Chăm sóc răng miệng"...).
+ * 2. KHÔNG sửa câu bịa bằng cách đổi từ cơ học ("nhiều vụ" -> "một số sự cố").
+ * 3. Ưu tiên viết lại CẢ MỤC mạch lạc theo `article_facts` đã xác minh; mục không còn dữ kiện thì BỎ CẢ TIÊU ĐỀ.
+ * 4. Sau khi sửa BẮT BUỘC chạy `ContentCoherenceValidator` (đủ số thứ tự danh sách, bảng không có ô vô nghĩa, không có câu trỏ tới ý đã xóa, không có tiêu đề rỗng).
+ *    Không đạt thì GIỮ BẢN CŨ và CHẶN ĐĂNG — TUYỆT ĐỐI không nới gate và không lưu bản sửa cụt nghĩa.
  */
 class ArticleGateAutoRepairService
 {
     public const MAX_REPAIR_ROUNDS = 2;
 
     /**
-     * Danh sách các gate có thể tự động viết lại / dọn sạch câu vi phạm.
+     * Danh sách các gate có thể tự động sửa (viết lại cả mục hoặc làm sạch cấu trúc an toàn).
      * Lưu ý: `medical_reviewer_required` là duyệt của con người -> KHÔNG bao giờ tự vượt qua.
      *
      * @var array<int, string>
@@ -41,6 +44,7 @@ class ArticleGateAutoRepairService
         'cta_topic_aligned',
         'price_promise_verified',
         'no_redundant_repetition',
+        'content_coherence_integrity',
         'internal_links_published_only',
     ];
 
@@ -49,23 +53,26 @@ class ArticleGateAutoRepairService
         protected ?ArticleFactVerificationService $factVerifier = null,
         protected ?ArticleMutationService $mutationService = null,
         protected ?ArticleCostGuardService $costGuard = null,
-        protected ?ArticleContentFormatter $formatter = null
+        protected ?ArticleContentFormatter $formatter = null,
+        protected ?ContentCoherenceValidator $coherenceValidator = null
     ) {
         $this->gateService = $this->gateService ?? app(PublishContentGateService::class);
         $this->factVerifier = $this->factVerifier ?? app(ArticleFactVerificationService::class);
         $this->mutationService = $this->mutationService ?? app(ArticleMutationService::class);
         $this->costGuard = $this->costGuard ?? app(ArticleCostGuardService::class);
         $this->formatter = $this->formatter ?? app(ArticleContentFormatter::class);
+        $this->coherenceValidator = $this->coherenceValidator ?? app(ContentCoherenceValidator::class);
     }
 
     /**
-     * Chạy vòng lặp tự sửa tối đa 2 vòng rồi chạy lại toàn bộ gate.
+     * Chạy vòng lặp tự sửa tối đa 2 vòng rồi kiểm tra toàn vẹn ngữ nghĩa + chạy lại toàn bộ gate.
      *
      * @return array{
      *     rounds_run: int,
      *     initial_failed_gates: array<int, string>,
      *     final_failed_gates: array<int, string>,
      *     auto_repairable_passed: bool,
+     *     rewrite_rejected_reason?: ?string,
      *     gate_result: array<string, mixed>
      * }
      */
@@ -76,8 +83,9 @@ class ArticleGateAutoRepairService
     ): array {
         $current = $article->fresh(['keyword', 'website', 'brandKnowledge']) ?? $article;
         $brand = $brand ?? $this->resolveBrand($current);
+        $industryKey = $this->resolveIndustryKey($current, $brand);
 
-        // Trước tiên bảo đảm luôn có mục "Nguồn tham khảo" sạch từ article_facts đã xác minh (loại Facebook/YouTube)
+        // Bảo đảm mục "Nguồn tham khảo" sạch từ article_facts đã xác minh
         $withRefs = $this->factVerifier->appendOrRefreshReferenceSection((string) $current->content, $current);
         if ($withRefs !== (string) $current->content) {
             $current = $this->saveRepairedContent($current, $withRefs);
@@ -95,6 +103,7 @@ class ArticleGateAutoRepairService
                 'initial_failed_gates' => $initialFailed,
                 'final_failed_gates' => $initialFailed,
                 'auto_repairable_passed' => true,
+                'rewrite_rejected_reason' => null,
                 'gate_result' => $initialGate,
             ];
         }
@@ -112,13 +121,15 @@ class ArticleGateAutoRepairService
             $roundsRun = $round;
             $html = (string) $current->content;
             $updatedHtml = $html;
+            $aiAppliedThisRound = false;
 
-            // 1. Vòng 1 ưu tiên AI viết lại có mục tiêu từ article_facts (nếu cho phép và còn ngân sách)
-            // Đầu ra bắt buộc theo JSON schema và qua kiểm tra hợp lệ; sai thì GIỮ BẢN CŨ và đánh dấu chặn đăng.
-            if ($round === 1 && $allowAiRewrite && ! $this->costGuard->isOverBudget($current)) {
-                $aiOutcome = $this->attemptAiTargetedRewrite($current, $brand, $repairableFailures, $round);
+            // 1. Ưu tiên AI viết lại TRỌN VẸN CẢ MỤC lỗi dựa trên article_facts đã xác minh (tối đa MAX_REPAIR_ROUNDS vòng, tôn trọng trần ngân sách)
+            // Đầu ra bắt buộc theo JSON schema + kiểm tra toàn vẹn ngữ nghĩa; sai thì GIỮ BẢN CŨ và chặn đăng.
+            if ($allowAiRewrite && ! $this->costGuard->isOverBudget($current)) {
+                $aiOutcome = $this->attemptAiTargetedRewrite($current, $brand, $repairableFailures, $round, $industryKey);
                 if ($aiOutcome['valid'] && $aiOutcome['status'] === 'repaired' && is_string($aiOutcome['html'])) {
                     $updatedHtml = $this->formatter->normalize($aiOutcome['html'], $current->title);
+                    $aiAppliedThisRound = true;
                 } elseif (! $aiOutcome['valid'] && $aiOutcome['reason'] !== null) {
                     $rewriteRejectedReason = $aiOutcome['reason'];
                     Log::warning('[ArticleGateAutoRepair] Rejected invalid AI rewrite output, keeping original content', [
@@ -129,29 +140,53 @@ class ArticleGateAutoRepairService
                 }
             }
 
-            // 2. Luôn chạy bước làm sạch deterministic theo đúng danh sách lỗi gate (cả khi AI tắt/hết ngân sách hoặc vòng 2 xử lý triệt để câu còn sót)
+            // 2. Làm sạch cấu trúc an toàn (chỉ thao tác an toàn đa ngành, KHÔNG cắt câu làm cụt nghĩa, KHÔNG chèn chữ sẵn, KHÔNG đổi từ cơ học)
             $updatedHtml = $this->applyDeterministicRepairs($updatedHtml, $current, $repairableFailures);
 
             // 3. Khử lặp ảnh và làm mới mục Nguồn tham khảo sạch
             $updatedHtml = ArticleMutationService::deduplicateImagesInHtml($updatedHtml);
             $updatedHtml = $this->factVerifier->appendOrRefreshReferenceSection($updatedHtml, $current);
 
+            // 4. KIỂM TRA TOÀN VẸN NGỮ NGHĨA SAU KHI SỬA:
+            // Danh sách đủ số thứ tự, bảng không có ô vô nghĩa, không có câu trỏ tới ý đã xóa, không có tiêu đề rỗng.
+            // Không đạt -> TỪ CHỐI bản sửa, GIỮ BẢN CŨ và đánh dấu CHẶN ĐĂNG!
+            if ($updatedHtml !== $html) {
+                $coherence = $this->coherenceValidator->analyze($updatedHtml, $industryKey);
+                if (! $coherence['passed']) {
+                    $rewriteRejectedReason = 'Bản tự sửa không đạt kiểm tra toàn vẹn ngữ nghĩa (đã giữ bản cũ và chặn đăng): '
+                        .implode(' | ', array_slice($coherence['issues'], 0, 3));
+                    Log::warning('[ArticleGateAutoRepair] Rejected incoherent repaired HTML, keeping original', [
+                        'article_id' => $current->id,
+                        'round' => $round,
+                        'issues' => $coherence['issues'],
+                    ]);
+                    $updatedHtml = $html;
+                }
+            }
+
             if ($updatedHtml !== $html) {
                 $current = $this->saveRepairedContent($current, $updatedHtml);
             }
 
-            // 4. Lưu trạng thái nếu AI rewrite trả về sai schema để Publish Gate chặn đăng ngay
+            // 5. Nếu bản sửa bị từ chối -> ghi cờ chặn đăng ngay và DỪNG (giữ nguyên bản cũ)
             if ($rewriteRejectedReason !== null) {
                 $this->recordRewriteRejection($current, $rewriteRejectedReason);
                 $current = $current->fresh(['keyword', 'website', 'brandKnowledge']) ?? $current;
+                $latestGate = $this->gateService->evaluate($current, requireSystemApproval: false);
+                break;
             }
 
-            // 5. Chạy lại đối chiếu article_facts + TOÀN BỘ gate (KHÔNG nới gate)
+            // 6. Chạy lại đối chiếu article_facts + TOÀN BỘ gate (KHÔNG nới gate)
             $this->factVerifier->verifyArticleGroundedAgainstFacts($current, $brand);
             $current = $current->fresh(['keyword', 'website', 'brandKnowledge']) ?? $current;
             $latestGate = $this->gateService->evaluate($current, requireSystemApproval: false);
 
             if (empty($this->extractRepairableChecks($latestGate))) {
+                break;
+            }
+
+            // Nếu vòng này không thay đổi được gì (cần AI hoặc người biên tập xử lý) -> dừng sớm, không lặp vô ích
+            if (! $aiAppliedThisRound && $updatedHtml === $html) {
                 break;
             }
         }
@@ -172,8 +207,8 @@ class ArticleGateAutoRepairService
     }
 
     /**
-     * Gọi AI viết lại CHỈ những câu/mục bị gate chặn dựa trên article_facts đã xác minh.
-     * BẮT BUỘC trả về JSON đúng schema; kiểm tra chặt trước khi chấp nhận, sai thì giữ bản cũ và chặn đăng.
+     * Gọi AI viết lại TRỌN VẸN CẢ MỤC bị gate chặn dựa trên `article_facts` đã xác minh.
+     * BẮT BUỘC trả về JSON đúng schema + qua kiểm tra toàn vẹn ngữ nghĩa; sai thì giữ bản cũ và chặn đăng.
      *
      * @param  array<string, array<string, mixed>>  $repairableFailures
      * @return array{valid: bool, status: string, html: ?string, reason: ?string}
@@ -182,7 +217,8 @@ class ArticleGateAutoRepairService
         Article $article,
         ?BrandKnowledgeBase $brand,
         array $repairableFailures,
-        int $round
+        int $round,
+        string $industryKey = 'other'
     ): array {
         if (! app()->bound(AIProviderService::class)) {
             return ['valid' => true, 'status' => 'skipped', 'html' => null, 'reason' => null];
@@ -198,20 +234,20 @@ class ArticleGateAutoRepairService
         }
 
         $systemPrompt = <<<'TXT'
-Bạn là biên tập viên kiểm chứng sự thật chuẩn SEO. Nhiệm vụ của bạn là SỬA CHỮA HTML bài viết để khắc phục ĐÚNG các lỗi bị Publish Gate chặn dưới đây.
-NGUYÊN TẮC BẮT BUỘC:
-1. Chỉ dùng số liệu/mốc thời gian xuất hiện trong danh sách `article_facts` đã xác minh hoặc dữ liệu doanh nghiệp đã xác minh. Câu nào chứa số liệu/claim không có căn cứ thì VIẾT LẠI cho khớp đúng 1 fact HOẶC XÓA HẲN câu đó.
-2. KHÔNG ghép 2 nguồn khác nhau vào cùng một câu.
-3. XÓA mọi câu kinh nghiệm lâm sàng bịa đặt (ví dụ "Trong thực tế lâm sàng, nhiều bệnh nhân...").
-4. Sửa tiêu đề/nội dung có mốc thời gian mâu thuẫn để thống nhất hoàn toàn theo `article_facts`.
-5. Xóa quảng cáo dịch vụ lạc chủ đề trong phần Kết luận/CTA, chỉ giữ CTA đúng chủ đề bài viết.
-6. TUYỆT ĐỐI KHÔNG để lại mã tham chiếu nội bộ ([@Fact1], [Fact #1], [Source #1]), KHÔNG dùng khẳng định tần suất không có nguồn ("nhiều vụ", "nhiều nhất", "phổ biến nhất"), KHÔNG viện dẫn quy định pháp luật đã bãi bỏ (như vốn pháp định 2 tỷ cho dịch vụ bảo vệ), KHÔNG lặp lại cùng một ý giữa các mục H2 và KHÔNG giữ liên kết nội bộ trỏ tới bài viết chưa đăng.
-7. Giữ nguyên thẻ HTML, hình ảnh hợp lệ (không lặp lại cùng 1 ảnh), bảng biểu, đầy đủ câu trả lời FAQ và các đoạn đã đạt chuẩn.
-8. ĐỊNH DẠNG ĐẦU RA BẮT BUỘC (DUY NHẤT 1 JSON OBJECT, KHÔNG giải thích ngoài JSON, KHÔNG bọc markdown ```):
+Bạn là biên tập viên kiểm chứng sự thật chuẩn SEO cho hệ thống đa ngành. Nhiệm vụ của bạn là SỬA CHỮA HTML bài viết để khắc phục ĐÚNG các lỗi bị Publish Gate chặn dưới đây.
+
+NGUYÊN TẮC BẮT BUỘC (VI PHẠM BẤT KỲ MỤC NÀO = BỊ TỪ CHỐI VÀ GIỮ BẢN CŨ):
+1. VIẾT LẠI TRỌN VẸN CẢ MỤC (<h2> hoặc <h3>) BỊ LỖI — TUYỆT ĐỐI KHÔNG xóa/cắt lẻ từng câu làm đoạn văn cụt nghĩa, mất câu tiền đề ("Quy định này...", "Đây là căn cứ...") hoặc đứt số thứ tự ("ba bước" nhưng mất "Thứ nhất", nhảy thẳng "Thứ hai").
+2. MỤC KHÔNG CÒN DỮ KIỆN HỢP LỆ THÌ BỎ TRỌN CẢ TIÊU ĐỀ (<h2>/<h3>) LẪN NỘI DUNG BÊN DƯỚI (ví dụ: mục về quy định pháp luật đã bãi bỏ như vốn pháp định 2 tỷ cho dịch vụ bảo vệ -> xóa toàn bộ <h3> và đoạn dưới).
+3. KHÔNG ĐƯỢC SỬA CÂU BỊA CHỈ BẰNG CÁCH ĐỔI TỪ: TUYỆT ĐỐI KHÔNG đổi "nhiều vụ" thành "một số vụ" / "một số sự cố" hay đổi "nhiều nhất" thành "thường gặp" để lách gate. Hãy viết lại cả đoạn sang phân tích rủi ro theo cơ chế vận hành/nguyên tắc (không khẳng định tần suất xảy ra khi không có nguồn) HOẶC bỏ hẳn nhận định không có căn cứ.
+4. CHỈ dùng số liệu/quy định pháp luật còn hiệu lực từ `article_facts` đã xác minh hoặc dữ liệu doanh nghiệp đã xác minh; KHÔNG ghép 2 nguồn vào 1 câu; KHÔNG chèn chữ mẫu viết sẵn (như "Theo hướng dẫn của bác sĩ", "N/A", "Đang cập nhật").
+5. BẢNG BIỂU: nếu một dòng bảng chứa dữ kiện bị loại/không xác minh thì xóa trọn cả dòng <tr> đó hoặc viết lại dòng có căn cứ rõ ràng — KHÔNG bao giờ để ô trống hay ô vô nghĩa.
+6. KHÔNG để lại mã tham chiếu nội bộ ([@Fact1], [Fact #1], [Source #1]), KHÔNG giữ liên kết nội bộ trỏ bài chưa đăng, KHÔNG lặp ý giữa các H2, giữ nguyên hình ảnh hợp lệ và đầy đủ câu hỏi + câu trả lời FAQ.
+7. ĐỊNH DẠNG ĐẦU RA BẮT BUỘC (DUY NHẤT 1 JSON OBJECT, KHÔNG giải thích ngoài JSON, KHÔNG bọc markdown ```):
 {
   "status": "repaired" | "unchanged" | "cannot_repair",
-  "html": "Toàn bộ HTML bài viết sạch khi status=repaired (TUYỆT ĐỐI KHÔNG chứa lời giải thích, lời chào hay bình luận của AI; để chuỗi rỗng nếu status!=repaired)",
-  "changes": ["Mô tả ngắn từng chỗ đã sửa"],
+  "html": "Toàn bộ HTML bài viết sạch, mạch lạc khi status=repaired (để chuỗi rỗng nếu status!=repaired)",
+  "changes": ["Mô tả ngắn từng mục đã viết lại hoặc bỏ trọn mục"],
   "reason": "Lý do ngắn gọn nếu status=unchanged hoặc cannot_repair"
 }
 TXT;
@@ -248,9 +284,9 @@ TXT;
 
             $raw = trim((string) ($response->content ?? ''));
 
-            return $this->validateAiRewriteResponse($raw, $originalHtml);
+            return $this->validateAiRewriteResponse($raw, $originalHtml, $repairableFailures, $industryKey);
         } catch (Throwable $e) {
-            Log::warning('[ArticleGateAutoRepair] AI targeted rewrite failed, using deterministic repair', [
+            Log::warning('[ArticleGateAutoRepair] AI targeted rewrite failed', [
                 'article_id' => $article->id,
                 'round' => $round,
                 'error' => $e->getMessage(),
@@ -266,13 +302,18 @@ TXT;
     }
 
     /**
-     * Kiểm tra chặt đầu ra JSON schema và độ toàn vẹn HTML của bước AI tự viết lại.
-     * Nếu sai schema, dính văn hội thoại AI, hoặc HTML bị cắt cụt -> từ chối, giữ bản cũ và chặn đăng.
+     * Kiểm tra chặt đầu ra JSON schema, độ toàn vẹn HTML, mạch lạc ngữ nghĩa và cấm đổi từ cơ học.
+     * Nếu sai -> từ chối, giữ bản cũ và chặn đăng.
      *
+     * @param  array<string, array<string, mixed>>  $repairableFailures
      * @return array{valid: bool, status: string, html: ?string, reason: ?string}
      */
-    public function validateAiRewriteResponse(string $rawResponse, string $originalHtml): array
-    {
+    public function validateAiRewriteResponse(
+        string $rawResponse,
+        string $originalHtml,
+        array $repairableFailures = [],
+        string $industryKey = 'other'
+    ): array {
         if (trim($rawResponse) === '') {
             return [
                 'valid' => false,
@@ -309,7 +350,7 @@ TXT;
                 'valid' => false,
                 'status' => 'cannot_repair',
                 'html' => null,
-                'reason' => 'AI báo không thể tự sửa lỗi gate (giữ bản cũ, chặn đăng)'.($reason !== '' ? ': '.$reason : '.'),
+                'reason' => $reason !== '' ? 'AI xác nhận không thể tự sửa theo dữ kiện hiện có: '.$reason : 'AI xác nhận không thể tự sửa theo dữ kiện hiện có.',
             ];
         }
 
@@ -322,30 +363,19 @@ TXT;
             ];
         }
 
-        if (! isset($parsed['html']) || ! is_string($parsed['html'])) {
+        $repairedHtml = trim((string) ($parsed['html'] ?? ''));
+        $repairedHtml = trim((string) (preg_replace('/^```(?:html)?\s*|\s*```$/iu', '', $repairedHtml) ?? $repairedHtml));
+
+        if ($repairedHtml === '' || ! str_contains($repairedHtml, '<')) {
             return [
                 'valid' => false,
                 'status' => 'invalid',
                 'html' => null,
-                'reason' => 'Schema đầu ra AI tự viết lại thiếu trường html dạng chuỗi.',
+                'reason' => 'Trường html trong đầu ra AI tự viết lại rỗng hoặc không phải HTML.',
             ];
         }
 
-        $repairedHtml = trim($parsed['html']);
-        $repairedHtml = (string) (preg_replace('/^```(?:html)?\s*|\s*```$/iu', '', $repairedHtml) ?? $repairedHtml);
-        $repairedHtml = trim($repairedHtml);
-
-        $repairedPlainLen = mb_strlen(trim(strip_tags($repairedHtml)), 'UTF-8');
-        if ($repairedPlainLen < 150) {
-            return [
-                'valid' => false,
-                'status' => 'invalid',
-                'html' => null,
-                'reason' => 'HTML đầu ra AI tự viết lại quá ngắn hoặc rỗng.',
-            ];
-        }
-
-        // Chặn tuyệt đối văn hội thoại / lời phản hồi của AI lọt vào trường html
+        // 1. Chặn văn hội thoại / lời phản hồi của AI
         $conversationalMatches = $this->gateService->detectAiConversationalText($repairedHtml);
         if (! empty($conversationalMatches)) {
             return [
@@ -356,7 +386,7 @@ TXT;
             ];
         }
 
-        // Kiểm tra HTML không bị cắt cụt giữa thẻ (vd "<p" hoặc "<td" ở cuối chuỗi)
+        // 2. Chặn thẻ HTML bị cắt cụt
         if (preg_match('/<[a-zA-Z][^>]*$/u', $repairedHtml)) {
             return [
                 'valid' => false,
@@ -366,10 +396,10 @@ TXT;
             ];
         }
 
-        // Kiểm tra không bị cắt cụt mất > 35% nội dung gốc (chống hit max_tokens)
+        // 3. Chặn bị cắt cụt mất > 40% nội dung gốc (vẫn cho phép bỏ trọn mục sai dữ kiện)
         $originalWords = $this->formatter->wordCount($originalHtml);
         $repairedWords = $this->formatter->wordCount($repairedHtml);
-        if ($originalWords >= 300 && $repairedWords < (int) floor($originalWords * 0.65)) {
+        if ($originalWords >= 300 && $repairedWords < (int) floor($originalWords * 0.60)) {
             return [
                 'valid' => false,
                 'status' => 'invalid',
@@ -378,7 +408,7 @@ TXT;
             ];
         }
 
-        // Kiểm tra không làm mất câu trả lời FAQ so với bản gốc
+        // 4. Kiểm tra không làm mất câu trả lời FAQ
         $faqIssues = $this->gateService->findIncompleteHtmlFaqQuestions($repairedHtml);
         if (! empty($faqIssues)) {
             return [
@@ -386,6 +416,30 @@ TXT;
                 'status' => 'invalid',
                 'html' => null,
                 'reason' => 'HTML đầu ra AI tự viết lại có câu hỏi FAQ bị thiếu câu trả lời: '.implode('; ', $faqIssues),
+            ];
+        }
+
+        // 5. Cấm sửa câu khẳng định tần suất bịa chỉ bằng cách đổi từ cơ học ("nhiều vụ" -> "một số vụ"/"một số sự cố")
+        if (isset($repairableFailures['no_unsourced_frequency_claims'])) {
+            $lazySwap = $this->detectMechanicalFrequencyWordSwap($originalHtml, $repairedHtml);
+            if ($lazySwap !== null) {
+                return [
+                    'valid' => false,
+                    'status' => 'invalid',
+                    'html' => null,
+                    'reason' => 'Đầu ra AI tự viết lại chỉ đổi từ cơ học cho câu tần suất không nguồn ('.$lazySwap.'); cần viết lại cả mục theo cơ chế rủi ro hoặc bỏ nhận định bịa.',
+                ];
+            }
+        }
+
+        // 6. Kiểm tra toàn vẹn ngữ nghĩa & cấu trúc (đủ thứ tự danh sách, bảng sạch, không trỏ lơ lửng, không tiêu đề rỗng)
+        $coherence = $this->coherenceValidator->analyze($repairedHtml, $industryKey);
+        if (! $coherence['passed']) {
+            return [
+                'valid' => false,
+                'status' => 'invalid',
+                'html' => null,
+                'reason' => 'HTML đầu ra AI tự viết lại không đạt kiểm tra toàn vẹn ngữ nghĩa: '.implode(' | ', array_slice($coherence['issues'], 0, 3)),
             ];
         }
 
@@ -398,7 +452,45 @@ TXT;
     }
 
     /**
-     * Sửa hoặc xóa trực tiếp các câu/mục bị gate chặn bằng code deterministic.
+     * Phát hiện AI sửa câu bịa tần suất chỉ bằng cách đổi từ ("nhiều vụ" -> "một số vụ"/"một số sự cố"/"vài vụ").
+     */
+    public function detectMechanicalFrequencyWordSwap(string $originalHtml, string $repairedHtml): ?string
+    {
+        $origPlain = $this->plainText($originalHtml);
+        $repPlain = $this->plainText($repairedHtml);
+
+        $origHadFrequencyClaim = (bool) preg_match('/(?:rất\s+)?nhiều\s+vụ|(?:hàng\s+loạt|hàng\s+trăm|đa\s+số|phần\s+lớn(?:\s+các)?)\s+vụ/iu', $origPlain);
+        if (! $origHadFrequencyClaim) {
+            return null;
+        }
+
+        // Nếu bản gốc có "nhiều vụ <X>" mà bản sửa đổi thành "một số vụ <X>" / "một số sự cố <X>" / "vài vụ <X>" / "một vài sự cố <X>"
+        if (preg_match('/\b(?:một\s+số|một\s+vài|vài|không\s+ít)\s+(?:vụ|sự\s+cố|trường\s+hợp)\s+(?:mất|trộm|cháy|tai\s+nạn|vi\s+phạm|khiếu\s+nại|hư\s+hỏng|thất\s+thoát|sai\s+sót|bị)[\p{L}\p{N}\s]{0,40}xảy\s+ra\b/iu', $repPlain, $m)) {
+            return 'đổi "nhiều vụ" thành "'.trim($m[0]).'"';
+        }
+
+        // Kiểm tra tương đồng trực tiếp: câu gốc chứa "nhiều vụ" -> câu sửa giữ nguyên đuôi câu chỉ thay "nhiều vụ" bằng "một số..."
+        if (preg_match_all('/(?:rất\s+)?nhiều\s+vụ\s+([\p{L}\p{N}\s]{8,40})/iu', $origPlain, $origMatches)) {
+            foreach ($origMatches[1] as $tail) {
+                $tailClean = trim($tail);
+                if (mb_strlen($tailClean, 'UTF-8') < 8) {
+                    continue;
+                }
+                $pattern = '/\b(?:một\s+số|một\s+vài|vài|những|không\s+ít)\s+(?:vụ|sự\s+cố|trường\s+hợp)\s+'.preg_quote($tailClean, '/').'/iu';
+                if (preg_match($pattern, $repPlain, $rm)) {
+                    return 'chỉ thay từ thành "'.trim($rm[0]).'"';
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Làm sạch cấu trúc an toàn bằng code deterministic (100% ĐA NGÀNH):
+     * - KHÔNG dùng bất kỳ chuỗi chèn sẵn nào theo ngành (không "Theo hướng dẫn của bác sĩ", không CTA viết sẵn).
+     * - KHÔNG đổi từ cơ học cho câu tần suất bịa ("nhiều" -> "một số").
+     * - KHÔNG cắt lẻ 1 câu trong đoạn văn danh sách/đánh số làm đứt mạch; chỉ xóa trọn khối độc lập (dòng <tr>, đoạn <p> đơn câu bịa, hoặc trọn mục <h3> không còn dữ kiện).
      *
      * @param  array<string, array<string, mixed>>  $repairableFailures
      */
@@ -411,140 +503,150 @@ TXT;
             $updated = ArticleMutationService::deduplicateImagesInHtml($updated);
         }
 
-        // A2. Gỡ thẻ <a> cho các liên kết nội bộ trỏ bài viết chưa đăng (giữ nguyên anchor text)
+        // B. Gỡ thẻ <a> cho liên kết nội bộ trỏ bài chưa đăng (giữ nguyên anchor text sạch)
         if (isset($repairableFailures['internal_links_published_only'])) {
             $updated = $this->unwrapUnpublishedInternalLinks($updated, (array) ($repairableFailures['internal_links_published_only']['details'] ?? []));
         }
 
-        // A3. Xóa các câu chứa quy định pháp luật đã bãi bỏ / thiếu văn bản còn hiệu lực
+        // C. Bỏ trọn mục <h3> hoặc dòng bảng <tr> vi phạm pháp luật đã bãi bỏ (không để lại tiêu đề mồ côi hay câu "Quy định này...")
         if (isset($repairableFailures['legal_facts_official_and_in_force'])) {
-            $updated = $this->stripBlockedClaimsFromHtml($updated, (array) ($repairableFailures['legal_facts_official_and_in_force']['details'] ?? []));
+            $updated = $this->removeRepealedLegalSubsectionsAndRows($updated, (array) ($repairableFailures['legal_facts_official_and_in_force']['details'] ?? []));
         }
 
-        // A4. Trung hòa hoặc xóa các câu khẳng định tần suất không có nguồn ("nhiều vụ", "nhiều nhất")
-        if (isset($repairableFailures['no_unsourced_frequency_claims'])) {
-            $updated = $this->neutralizeUnsourcedFrequencyClaims($updated);
-        }
-
-        // A5. Loại bỏ đoạn/câu lặp ý giữa các mục H2 (no_redundant_repetition)
-        if (isset($repairableFailures['no_redundant_repetition'])) {
-            $updated = $this->repairRedundantRepetitionInHtml($updated, (array) ($repairableFailures['no_redundant_repetition']['details'] ?? []));
-        }
-
-        // B. Xóa/viết lại các claim chưa xác minh & kinh nghiệm lâm sàng bịa (unverified_claims_blocked)
+        // D. Xóa đoạn <p> đơn câu chứa claim chưa xác minh / kinh nghiệm lâm sàng bịa (unverified_claims_blocked)
         if (isset($repairableFailures['unverified_claims_blocked'])) {
-            $updated = $this->stripBlockedClaimsFromHtml($updated, (array) ($repairableFailures['unverified_claims_blocked']['details'] ?? []));
+            $updated = $this->stripStandaloneBlockedParagraphs($updated, (array) ($repairableFailures['unverified_claims_blocked']['details'] ?? []));
         }
 
-        // C. Sửa câu/mục có mốc thời gian mâu thuẫn (timeline_consistency_checked)
+        // E. Sửa tiêu đề mục có mốc thời gian mâu thuẫn bằng chính chữ gốc của tiêu đề (không chèn chuỗi cứng)
         if (isset($repairableFailures['timeline_consistency_checked'])) {
             $updated = $this->repairTimelineConflictsInHtml($updated, (array) ($repairableFailures['timeline_consistency_checked']['details'] ?? []));
         }
 
-        // D. Xóa hoặc thay thế các câu số liệu chưa có căn cứ trong article_facts (article_facts_grounded)
+        // F. Xử lý câu/dòng bảng chứa số liệu chưa có căn cứ trong article_facts:
+        //    - Dòng bảng <tr> có ô chưa có căn cứ -> XÓA TRỌN DÒNG <tr> (KHÔNG bao giờ điền chữ viết sẵn vào <td>).
+        //    - Đoạn <p> đơn câu chưa có căn cứ -> viết lại theo đúng 1 fact xác minh hoặc xóa trọn <p> đó.
         if (isset($repairableFailures['article_facts_grounded'])) {
             $verifiedFacts = ArticleFact::query()
                 ->where('article_id', $article->id)
                 ->where('verification_status', ArticleFact::STATUS_VERIFIED)
                 ->orderBy('id')
                 ->get();
-            $updated = $this->repairUngroundedSentencesInHtml(
+            $updated = $this->repairUngroundedBlocksInHtml(
                 $updated,
                 (array) ($repairableFailures['article_facts_grounded']['details'] ?? []),
                 $verifiedFacts
             );
         }
 
-        // E. Sửa CTA lạc chủ đề trong phần Kết luận (cta_topic_aligned)
+        // G. Xóa riêng đoạn <p> quảng cáo dịch vụ lạc chủ đề trong phần Kết luận/CTA (KHÔNG chèn đoạn CTA viết sẵn)
         if (isset($repairableFailures['cta_topic_aligned'])) {
-            $updated = $this->repairOffTopicCtaInHtml($updated, $article);
+            $updated = $this->removeOffTopicCtaParagraphs($updated);
         }
 
-        // Dọn sạch thẻ rỗng sau khi xóa câu
+        // H. Dọn sạch thẻ rỗng & tự động bỏ trọn mọi tiêu đề <h3> mồ côi không còn nội dung bên dưới
         $updated = (string) preg_replace('/<(p|li|h3)\b[^>]*>\s*(?:&nbsp;|\.)*\s*<\/\1>/iu', '', $updated);
-        $updated = (string) preg_replace('/<tr>\s*(?:<td[^>]*>\s*<\/td>\s*)+<\/tr>/iu', '', $updated);
+        $updated = (string) preg_replace('/<tr\b[^>]*>\s*(?:<td[^>]*>\s*<\/td>\s*)+<\/tr>/iu', '', $updated);
+        $updated = $this->pruneEmptySubsections($updated);
 
         return trim($updated);
     }
 
     /**
-     * Xóa các câu chứa claim bị gate chặn (ví dụ kinh nghiệm lâm sàng bịa, chuẩn Châu Âu, tu nghiệp...).
+     * Bỏ trọn mục <h3> (gồm cả tiêu đề lẫn toàn bộ nội dung bên dưới) khi mục đó xoay quanh quy định pháp luật đã bãi bỏ,
+     * đồng thời xóa trọn dòng bảng <tr> vi phạm pháp luật đã bãi bỏ.
      *
-     * @param  array<int, string>  $violationMessages
+     * @param  array<int, string>  $violationDetails
      */
-    protected function stripBlockedClaimsFromHtml(string $html, array $violationMessages): string
+    protected function removeRepealedLegalSubsectionsAndRows(string $html, array $violationDetails): string
     {
-        $quotedNeedles = [];
-        foreach ($violationMessages as $msg) {
-            if (preg_match('/"([^"]{6,})"/u', $msg, $m)) {
-                $quotedNeedles[] = trim($m[1]);
-            }
-        }
+        $legalPolicy = app(LegalFactPolicyService::class);
+        $updated = $html;
 
-        // Xóa hẳn dòng bảng <tr> nếu cả dòng chứa quy định/claim bị chặn (vd dòng bảng vốn pháp định 2 tỷ đã bãi bỏ)
-        $updated = preg_replace_callback('/<tr\b[^>]*>[\s\S]*?<\/tr>/iu', static function (array $m) use ($quotedNeedles): string {
+        // 1. Xóa trọn mục <h3> nếu tiêu đề hoặc nội dung chứa quy định pháp luật đã bãi bỏ (vd: <h3>Vốn pháp định...</h3>)
+        $updated = (string) preg_replace_callback(
+            '/<h3\b[^>]*>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h[23]\b|<blockquote\b|$)/iu',
+            static function (array $m) use ($legalPolicy): string {
+                $headingPlain = trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                $bodyPlain = trim(html_entity_decode(strip_tags($m[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+                if (
+                    $legalPolicy->detectRepealedLegalRule($headingPlain.' '.$bodyPlain) !== null
+                    || preg_match('/\bvốn\s+pháp\s+định\b/iu', $headingPlain)
+                ) {
+                    return '';
+                }
+
+                return $m[0];
+            },
+            $updated
+        );
+
+        // 2. Xóa trọn dòng bảng <tr> chứa quy định pháp luật đã bãi bỏ hoặc thiếu văn bản còn hiệu lực
+        $quotedNeedles = $this->extractQuotedNeedles($violationDetails);
+        $updated = (string) preg_replace_callback('/<tr\b[^>]*>[\s\S]*?<\/tr>/iu', static function (array $m) use ($legalPolicy, $quotedNeedles): string {
             if (stripos($m[0], '<th') !== false) {
                 return $m[0];
             }
-            $rowPlain = trim(html_entity_decode((string) preg_replace('/<[^>]+>/u', ' ', $m[0]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-            $rowPlain = trim((string) preg_replace('/\s+/u', ' ', $rowPlain));
+            $rowPlain = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode((string) preg_replace('/<[^>]+>/u', ' ', $m[0]), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
             if ($rowPlain === '') {
                 return $m[0];
             }
+            if ($legalPolicy->detectRepealedLegalRule($rowPlain) !== null) {
+                return '';
+            }
             foreach ($quotedNeedles as $needle) {
-                $cleanNeedle = rtrim(trim($needle), '.');
-                $shortNeedle = mb_substr($cleanNeedle, 0, 45, 'UTF-8');
-                if ($shortNeedle !== '' && mb_stripos($rowPlain, $shortNeedle, 0, 'UTF-8') !== false) {
+                $short = mb_substr(rtrim($needle, '.'), 0, 45, 'UTF-8');
+                if ($short !== '' && mb_stripos($rowPlain, $short, 0, 'UTF-8') !== false) {
                     return '';
                 }
             }
 
             return $m[0];
-        }, $html) ?? $html;
+        }, $updated);
 
-        // Bổ sung nhận diện câu kinh nghiệm lâm sàng bịa
-        $updated = preg_replace_callback('/<(p|li)\b([^>]*)>([\s\S]*?)<\/\1>/iu', function (array $m) use ($quotedNeedles): string {
-            $tag = $m[1];
-            $attrs = $m[2];
+        return $updated;
+    }
+
+    /**
+     * Chỉ xóa trọn đoạn <p>/<li> độc lập chứa claim chưa xác minh (hoặc kinh nghiệm lâm sàng bịa);
+     * không cắt lẻ câu trong đoạn danh sách đánh số để tránh làm đứt mạch.
+     *
+     * @param  array<int, string>  $violationMessages
+     */
+    protected function stripStandaloneBlockedParagraphs(string $html, array $violationMessages): string
+    {
+        $quotedNeedles = $this->extractQuotedNeedles($violationMessages);
+
+        return (string) preg_replace_callback('/<(p|li)\b([^>]*)>([\s\S]*?)<\/\1>/iu', static function (array $m) use ($quotedNeedles): string {
             $inner = $m[3];
             $plain = trim(html_entity_decode(strip_tags($inner), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
             if ($plain === '') {
                 return $m[0];
             }
 
-            $sentences = preg_split('/(?<=[\.\!\?])\s+/u', $inner) ?: [$inner];
-            $kept = [];
-            foreach ($sentences as $sent) {
-                $sentPlain = trim(html_entity_decode(strip_tags($sent), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                $shouldDrop = false;
+            // Không cắt đoạn chứa danh sách đánh số "Thứ nhất / Thứ hai / Thứ ba" (phải do AI viết lại cả mục)
+            if (preg_match('/\bthứ\s+(?:nhất|hai|ba|tư)\b/iu', $plain)) {
+                return $m[0];
+            }
 
-                if (preg_match('/(?:trong|qua|từ|theo)\s+thực\s+tế\s+(?:lâm\s+sàng|điều\s+trị)|(?:tôi|chúng\s+tôi)\s+(?:từng|đã)\s+(?:gặp|tiếp\s+nhận)\s+nhiều\s+bệnh\s+nhân/iu', $sentPlain)) {
-                    $shouldDrop = true;
+            $sentenceCount = count(array_filter(preg_split('/(?<=[\.\!\?])\s+/u', $plain) ?: [$plain], static fn ($s) => trim($s) !== ''));
+
+            // Nếu là đoạn đơn câu (1 câu độc lập) khớp claim bị chặn -> xóa trọn đoạn <p>/<li>
+            if ($sentenceCount <= 1) {
+                if (preg_match('/(?:trong|qua|từ|theo)\s+thực\s+tế\s+(?:lâm\s+sàng|điều\s+trị)|(?:tôi|chúng\s+tôi)\s+(?:từng|đã)\s+(?:gặp|tiếp\s+nhận)\s+nhiều\s+bệnh\s+nhân/iu', $plain)) {
+                    return '';
                 }
-
-                if (! $shouldDrop) {
-                    foreach ($quotedNeedles as $needle) {
-                        $shortNeedle = mb_substr($needle, 0, 50, 'UTF-8');
-                        if ($shortNeedle !== '' && mb_stripos($sentPlain, $shortNeedle, 0, 'UTF-8') !== false) {
-                            $shouldDrop = true;
-                            break;
-                        }
+                foreach ($quotedNeedles as $needle) {
+                    $shortNeedle = mb_substr($needle, 0, 50, 'UTF-8');
+                    if ($shortNeedle !== '' && mb_stripos($plain, $shortNeedle, 0, 'UTF-8') !== false) {
+                        return '';
                     }
                 }
-
-                if (! $shouldDrop && trim($sentPlain) !== '') {
-                    $kept[] = $sent;
-                }
             }
 
-            if (empty($kept)) {
-                return '';
-            }
-
-            return "<{$tag}{$attrs}>".implode(' ', $kept)."</{$tag}>";
-        }, $updated) ?? $updated;
-
-        return $updated;
+            return $m[0];
+        }, $html);
     }
 
     /**
@@ -579,87 +681,8 @@ TXT;
     }
 
     /**
-     * Trung hòa các cụm khẳng định tần suất không có nguồn ("nhiều vụ", "nhiều nhất", "phổ biến nhất") sang diễn đạt thận trọng có căn cứ.
-     */
-    protected function neutralizeUnsourcedFrequencyClaims(string $html): string
-    {
-        $replacements = [
-            '/(?<![\p{L}\p{N}])(?:rất\s+)?nhiều\s+vụ(?![\p{L}\p{N}])/iu' => 'một số sự cố',
-            '/(?<![\p{L}\p{N}])(?:hàng\s+loạt|hàng\s+trăm|hàng\s+nghìn|hàng\s+ngàn)\s+vụ(?![\p{L}\p{N}])/iu' => 'những sự cố đáng lưu ý',
-            '/(?<![\p{L}\p{N}])(?:đa\s+số|phần\s+lớn(?:\s+các)?)\s+vụ(?![\p{L}\p{N}])/iu' => 'không ít trường hợp',
-            '/(?<![\p{L}\p{N}])lặp\s+lại\s+nhiều\s+nhất(?![\p{L}\p{N}])/iu' => 'thường được các ban quản lý lưu ý',
-            '/(?<![\p{L}\p{N}])(xảy\s+ra|gặp|mắc\s+phải|phát\s+sinh|thường\s+gặp)\s+nhiều\s+nhất(?![\p{L}\p{N}])/iu' => '$1 đáng lưu ý',
-            '/(?<![\p{L}\p{N}])(nguyên\s+nhân|lý\s+do|sai\s+lầm|lỗ\s+hổng|tình\s+huống|sự\s+cố)\s+(?:phổ\s+biến|thường\s+gặp|xảy\s+ra)\s+nhất(?![\p{L}\p{N}])/iu' => '$1 thường gặp trong vận hành',
-            '/(?<![\p{L}\p{N}])chiếm\s+(?:đa\s+số|tỷ\s+lệ\s+cao\s+nhất|tỷ\s+lệ\s+lớn\s+nhất)(?![\p{L}\p{N}])/iu' => 'xuất hiện thường xuyên trong quá trình rà soát',
-        ];
-
-        $parts = preg_split('/(<[^>]+>)/u', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
-        if (! is_array($parts)) {
-            return $html;
-        }
-
-        foreach ($parts as &$part) {
-            if ($part === '' || str_starts_with($part, '<')) {
-                continue;
-            }
-            foreach ($replacements as $pattern => $replacement) {
-                $part = (string) preg_replace($pattern, $replacement, $part);
-            }
-        }
-        unset($part);
-
-        return implode('', $parts);
-    }
-
-    /**
-     * Xóa các câu lặp ý xuất hiện ở mục H2 phía sau (dựa trên details từ gate `no_redundant_repetition`).
-     *
-     * @param  array<int, string>  $violationDetails
-     */
-    protected function repairRedundantRepetitionInHtml(string $html, array $violationDetails): string
-    {
-        $needles = [];
-        foreach ($violationDetails as $detail) {
-            if (preg_match('/:\s*"([^"]{15,})"\s*$/u', trim($detail), $m)) {
-                $needles[] = trim($m[1]);
-            }
-        }
-        if (empty($needles)) {
-            return $html;
-        }
-
-        return (string) preg_replace_callback('/<(p|li)\b([^>]*)>([\s\S]*?)<\/\1>/iu', static function (array $m) use ($needles): string {
-            $tag = $m[1];
-            $attrs = $m[2];
-            $inner = $m[3];
-            $sentences = preg_split('/(?<=[\.\!\?])\s+/u', $inner) ?: [$inner];
-            $kept = [];
-
-            foreach ($sentences as $sent) {
-                $plain = trim(html_entity_decode(strip_tags($sent), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                $isDup = false;
-                foreach ($needles as $needle) {
-                    $prefix = mb_substr($needle, 0, 55, 'UTF-8');
-                    if ($prefix !== '' && mb_stripos($plain, $prefix, 0, 'UTF-8') !== false) {
-                        $isDup = true;
-                        break;
-                    }
-                }
-                if (! $isDup && $plain !== '') {
-                    $kept[] = $sent;
-                }
-            }
-
-            if (empty($kept)) {
-                return '';
-            }
-
-            return "<{$tag}{$attrs}>".implode(' ', $kept)."</{$tag}>";
-        }, $html);
-    }
-
-    /**
-     * Sửa mâu thuẫn tiêu đề giai đoạn (vd "Giai đoạn từ ngày thứ 3 đến ngày thứ 10" chứa "Sau 24 giờ") hoặc xóa câu mâu thuẫn.
+     * Sửa tiêu đề mục có mốc thời gian mâu thuẫn bằng cách bỏ phần mốc thời gian mâu thuẫn,
+     * chỉ giữ lại phần nội dung gốc của chính tiêu đề (KHÔNG dùng chuỗi cứng theo ngành).
      *
      * @param  array<int, string>  $conflicts
      */
@@ -668,7 +691,6 @@ TXT;
         $updated = $html;
 
         foreach ($conflicts as $conflict) {
-            // Nếu là mâu thuẫn giữa tiêu đề mục H3 (vd "Giai đoạn từ ngày thứ 3 đến ngày thứ 10: ...") và câu bên trong -> đổi tiêu đề thành mô tả không gán mốc mâu thuẫn
             if (preg_match('/tiêu đề mục "([^"]+)"/u', $conflict, $m)) {
                 $badHeading = $m[1];
                 $cleanedHeading = trim((string) preg_replace(
@@ -676,13 +698,11 @@ TXT;
                     '',
                     $badHeading
                 ));
-                if ($cleanedHeading === '') {
-                    $cleanedHeading = 'Vệ sinh răng miệng sau 24 giờ và các ngày tiếp theo';
-                } else {
+                $cleanedHeading = trim($cleanedHeading, " \t\n\r\0\x0B:-");
+                if ($cleanedHeading !== '' && mb_strlen($cleanedHeading, 'UTF-8') >= 4) {
                     $cleanedHeading = mb_strtoupper(mb_substr($cleanedHeading, 0, 1, 'UTF-8'), 'UTF-8').mb_substr($cleanedHeading, 1, null, 'UTF-8');
+                    $updated = str_replace($badHeading, $cleanedHeading, $updated);
                 }
-
-                $updated = str_replace($badHeading, $cleanedHeading, $updated);
             }
         }
 
@@ -690,14 +710,15 @@ TXT;
     }
 
     /**
-     * Với mỗi câu định lượng bị gate `article_facts_grounded` chặn:
-     * - Nếu có 1 article_fact duy nhất tương đồng (cùng chủ đề & 1 nguồn, không ghép 2 nguồn) -> viết lại theo đúng fact đó kèm nguồn.
-     * - Nếu không có nguồn nào chống lưng -> XÓA câu đó (không bịa).
+     * Xử lý khối bị gate `article_facts_grounded` chặn (100% đa ngành, KHÔNG chèn chữ mẫu):
+     * - Dòng bảng `<tr>` có ô chứa số liệu không xác minh -> XÓA TRỌN DÒNG `<tr>` (tuyệt đối không thay `<td>` bằng chữ viết sẵn).
+     * - Đoạn `<p>` đơn câu không có căn cứ -> thay bằng đúng 1 fact xác minh tương đồng hoặc xóa trọn `<p>`.
+     * - Đoạn nhiều câu -> KHÔNG tự ý cắt 1 câu làm cụt nghĩa/để lại đại từ hồi chỉ lơ lửng (để AI viết lại cả mục hoặc chặn đăng).
      *
      * @param  array<int, string>  $ungroundedSentences
      * @param  \Illuminate\Support\Collection<int, ArticleFact>  $verifiedFacts
      */
-    protected function repairUngroundedSentencesInHtml(string $html, array $ungroundedSentences, $verifiedFacts): string
+    protected function repairUngroundedBlocksInHtml(string $html, array $ungroundedSentences, $verifiedFacts): string
     {
         if (empty($ungroundedSentences)) {
             return $html;
@@ -709,7 +730,6 @@ TXT;
             ->sortBy(fn (ArticleFact $f) => $f->source_origin === ArticleFact::ORIGIN_BRAND_VERIFIED ? 0 : $authority->authorityTier((string) $f->source_url))
             ->values();
 
-        // Chuẩn hóa danh sách câu bị chặn (bỏ dấu chấm dư ở cuối)
         $blockedPrefixes = [];
         foreach ($ungroundedSentences as $s) {
             $clean = trim(rtrim(trim($s), '.'));
@@ -718,100 +738,119 @@ TXT;
             }
         }
 
-        // 1. Xử lý tiêu đề H3 bị chặn vì chứa mốc chưa có nguồn (vd "Giai đoạn 2 ngày đầu: ...")
-        $updated = preg_replace_callback('/<(h3)\b([^>]*)>([\s\S]*?)<\/\1>/iu', function (array $m) use ($blockedPrefixes): string {
+        // 1. Tiêu đề H3 chứa mốc thời gian chưa xác minh -> chỉ bỏ mốc số, giữ nguyên chữ gốc của tiêu đề (không chèn chữ cứng)
+        $updated = (string) preg_replace_callback('/<(h3)\b([^>]*)>([\s\S]*?)<\/\1>/iu', static function (array $m) use ($blockedPrefixes): string {
             $plain = trim(rtrim(html_entity_decode(strip_tags($m[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8'), '.'));
             foreach ($blockedPrefixes as $blocked) {
                 if ($plain === $blocked || mb_stripos($blocked, $plain, 0, 'UTF-8') !== false || mb_stripos($plain, $blocked, 0, 'UTF-8') !== false) {
                     $neutral = trim((string) preg_replace('/\b\d+(?:\s*(?:\-|–|đến)\s*\d+)?\s*(?:phút|giờ|h|ngày|tuần|tháng|năm)\s*(?:đầu)?\b/iu', '', $plain));
                     $neutral = trim((string) preg_replace('/^giai\s+đoạn\s*:?\s*/iu', '', $neutral), " \t\n\r\0\x0B:-");
-                    if ($neutral === '' || mb_strlen($neutral, 'UTF-8') < 6) {
-                        $neutral = 'Chăm sóc răng miệng giai đoạn đầu';
+                    if ($neutral !== '' && mb_strlen($neutral, 'UTF-8') >= 6) {
+                        return '<h3'.$m[2].'>'.e(mb_strtoupper(mb_substr($neutral, 0, 1, 'UTF-8'), 'UTF-8').mb_substr($neutral, 1, null, 'UTF-8')).'</h3>';
                     }
-
-                    return '<h3'.$m[2].'>'.e(mb_strtoupper(mb_substr($neutral, 0, 1, 'UTF-8'), 'UTF-8').mb_substr($neutral, 1, null, 'UTF-8')).'</h3>';
                 }
             }
 
             return $m[0];
-        }, $html) ?? $html;
+        }, $html);
 
-        // 2. Xử lý từng câu trong <p>, <li>, <td>
-        $updated = preg_replace_callback('/<(p|li|td)\b([^>]*)>([\s\S]*?)<\/\1>/iu', function (array $m) use ($blockedPrefixes, $cleanFacts, $authority): string {
+        // 2. Dòng bảng <tr> có ô chứa số liệu chưa có căn cứ -> XÓA TRỌN DÒNG <tr> (tuyệt đối không điền chữ viết sẵn vào <td>)
+        $updated = (string) preg_replace_callback('/<tr\b[^>]*>[\s\S]*?<\/tr>/iu', static function (array $m) use ($blockedPrefixes): string {
+            if (stripos($m[0], '<th') !== false) {
+                return $m[0];
+            }
+            if (! preg_match_all('/<td\b[^>]*>([\s\S]*?)<\/td>/iu', $m[0], $tdMatches)) {
+                return $m[0];
+            }
+            foreach ($tdMatches[1] as $tdInner) {
+                $tdPlain = trim(rtrim(html_entity_decode(strip_tags($tdInner), ENT_QUOTES | ENT_HTML5, 'UTF-8'), '.'));
+                if ($tdPlain === '') {
+                    continue;
+                }
+                foreach ($blockedPrefixes as $blocked) {
+                    if ($tdPlain === $blocked || mb_stripos($blocked, $tdPlain, 0, 'UTF-8') !== false || mb_stripos($tdPlain, $blocked, 0, 'UTF-8') !== false) {
+                        return '';
+                    }
+                }
+            }
+
+            return $m[0];
+        }, $updated);
+
+        // 3. Đoạn <p>/<li> đơn câu bị chặn -> thay bằng 1 fact xác minh hoặc xóa trọn đoạn <p> đơn câu đó
+        $updated = (string) preg_replace_callback('/<(p|li)\b([^>]*)>([\s\S]*?)<\/\1>/iu', function (array $m) use ($blockedPrefixes, $cleanFacts, $authority): string {
             $tag = $m[1];
             $attrs = $m[2];
             $inner = $m[3];
-
-            if ($tag === 'td') {
-                $tdPlain = trim(rtrim(html_entity_decode(strip_tags($inner), ENT_QUOTES | ENT_HTML5, 'UTF-8'), '.'));
-                foreach ($blockedPrefixes as $blocked) {
-                    if ($tdPlain !== '' && ($tdPlain === $blocked || mb_stripos($blocked, $tdPlain, 0, 'UTF-8') !== false)) {
-                        $replacement = $this->findBestSingleFactRewrite($tdPlain, $cleanFacts, $authority, concise: true);
-
-                        return $replacement !== null ? "<td{$attrs}>".e($replacement).'</td>' : "<td{$attrs}>Theo hướng dẫn của bác sĩ</td>";
-                    }
-                }
-
+            $plain = trim(rtrim(html_entity_decode(strip_tags($inner), ENT_QUOTES | ENT_HTML5, 'UTF-8'), '.'));
+            if ($plain === '') {
                 return $m[0];
             }
 
-            $sentences = preg_split('/(?<=[\.\!\?])\s+/u', $inner) ?: [$inner];
-            $kept = [];
-
-            foreach ($sentences as $sent) {
-                $sentPlain = trim(rtrim(html_entity_decode(strip_tags($sent), ENT_QUOTES | ENT_HTML5, 'UTF-8'), '.'));
-                if ($sentPlain === '') {
-                    continue;
-                }
-
-                $isBlocked = false;
-                foreach ($blockedPrefixes as $blocked) {
-                    $cmpA = mb_strtolower((string) preg_replace('/\s+/u', ' ', $sentPlain), 'UTF-8');
-                    $cmpB = mb_strtolower((string) preg_replace('/\s+/u', ' ', $blocked), 'UTF-8');
-                    if (
-                        $cmpA === $cmpB
-                        || str_contains($cmpA, mb_substr($cmpB, 0, min(45, mb_strlen($cmpB, 'UTF-8')), 'UTF-8'))
-                        || str_contains($cmpB, mb_substr($cmpA, 0, min(45, mb_strlen($cmpA, 'UTF-8')), 'UTF-8'))
-                    ) {
-                        $isBlocked = true;
-                        break;
-                    }
-                }
-
-                if (! $isBlocked) {
-                    $kept[] = $sent;
-
-                    continue;
-                }
-
-                // Tìm 1 fact duy nhất (ưu tiên Tier 1) khớp chủ đề câu bị chặn để viết lại (không ghép 2 nguồn)
-                $rewritten = $this->findBestSingleFactRewrite($sentPlain, $cleanFacts, $authority, concise: false);
-                if ($rewritten !== null) {
-                    $kept[] = e($rewritten);
-                }
-                // Nếu không có fact nào chống lưng -> XÓA hẳn câu đó
+            $sentences = array_values(array_filter(preg_split('/(?<=[\.\!\?])\s+/u', $plain) ?: [$plain], static fn ($s) => trim($s) !== ''));
+            if (count($sentences) > 1) {
+                // Đoạn nhiều câu: không cắt lẻ từng câu để tránh để lại câu nối cụt nghĩa ("Đây là căn cứ...")
+                return $m[0];
             }
 
-            if (empty($kept)) {
-                return '';
+            $isBlocked = false;
+            $cmpA = mb_strtolower((string) preg_replace('/\s+/u', ' ', $plain), 'UTF-8');
+            foreach ($blockedPrefixes as $blocked) {
+                $cmpB = mb_strtolower((string) preg_replace('/\s+/u', ' ', $blocked), 'UTF-8');
+                if (
+                    $cmpA === $cmpB
+                    || str_contains($cmpA, mb_substr($cmpB, 0, min(45, mb_strlen($cmpB, 'UTF-8')), 'UTF-8'))
+                    || str_contains($cmpB, mb_substr($cmpA, 0, min(45, mb_strlen($cmpA, 'UTF-8')), 'UTF-8'))
+                ) {
+                    $isBlocked = true;
+                    break;
+                }
             }
 
-            return "<{$tag}{$attrs}>".implode(' ', $kept)."</{$tag}>";
-        }, $updated) ?? $updated;
+            if (! $isBlocked) {
+                return $m[0];
+            }
+
+            $rewritten = $this->findBestSingleFactRewrite($plain, $cleanFacts, $authority);
+            if ($rewritten !== null) {
+                return "<{$tag}{$attrs}>".e($rewritten)."</{$tag}>";
+            }
+
+            return '';
+        }, $updated);
 
         return $updated;
     }
 
     /**
-     * Tìm đúng 1 article_fact phù hợp nhất để thay thế câu bị chặn (tuyệt đối không gộp 2 nguồn).
+     * Xóa các tiêu đề <h3> mồ côi (không còn đoạn văn/danh sách/bảng nào bên dưới sau khi bỏ dữ kiện sai).
+     */
+    protected function pruneEmptySubsections(string $html): string
+    {
+        return (string) preg_replace_callback(
+            '/<h3\b[^>]*>[\s\S]*?<\/h3>([\s\S]*?)(?=<h[23]\b|<blockquote\b|$)/iu',
+            static function (array $m): string {
+                $bodyNoMedia = (string) preg_replace('/<figure\b[^>]*>[\s\S]*?<\/figure>/iu', '', $m[1]);
+                $bodyPlain = trim(html_entity_decode(strip_tags($bodyNoMedia), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                if (mb_strlen($bodyPlain, 'UTF-8') < 10) {
+                    return '';
+                }
+
+                return $m[0];
+            },
+            $html
+        );
+    }
+
+    /**
+     * Tìm đúng 1 article_fact phù hợp nhất để thay thế đoạn đơn câu bị chặn (tuyệt đối không gộp 2 nguồn).
      *
      * @param  \Illuminate\Support\Collection<int, ArticleFact>  $facts
      */
     protected function findBestSingleFactRewrite(
         string $sentence,
         $facts,
-        SourceAuthorityPolicyService $authority,
-        bool $concise = false
+        SourceAuthorityPolicyService $authority
     ): ?string {
         $sentTokens = $this->tokenize($sentence);
         if (empty($sentTokens)) {
@@ -842,10 +881,6 @@ TXT;
         $quote = ltrim($quote, "•–-* \t");
         $quote = rtrim($quote, '.: ');
 
-        if ($concise) {
-            return $quote;
-        }
-
         $sourceName = trim((string) ($bestFact->source_title ?: $authority->extractDomain((string) $bestFact->source_url)));
         $domain = $authority->extractDomain((string) $bestFact->source_url);
         $citation = $domain !== '' ? " (Nguồn: {$domain})" : ($sourceName !== '' ? " (Nguồn: {$sourceName})" : '');
@@ -854,26 +889,16 @@ TXT;
     }
 
     /**
-     * Sửa phần Kết luận/CTA đang quảng cáo dịch vụ lạc chủ đề thành CTA đúng chủ đề bài viết.
+     * Xóa đoạn <p> quảng cáo dịch vụ lạc chủ đề trong phần Kết luận/CTA — KHÔNG chèn đoạn CTA viết sẵn.
      */
-    protected function repairOffTopicCtaInHtml(string $html, Article $article): string
+    protected function removeOffTopicCtaParagraphs(string $html): string
     {
-        $brandName = trim((string) ($article->brandKnowledge?->brand_name ?: $article->website?->name ?: 'phòng khám chuyên khoa'));
-        $topic = trim((string) ($article->focus_keyword ?: $article->title));
-
-        $cleanCtaParagraph = '<p>Nếu gặp dấu hiệu bất thường trong quá trình hồi phục hoặc cần hướng dẫn trực tiếp về '
-            .e($topic)
-            .', bạn nên đặt lịch tái khám và tư vấn cùng bác sĩ chuyên khoa tại '
-            .e($brandName)
-            .' để được kiểm tra phù hợp với tình trạng cụ thể.</p>';
-
         return (string) preg_replace_callback(
             '/(<h2[^>]*>[^<]*(?:kết\s+luận|tổng\s+kết|liên\s+hệ|đặt\s+lịch)[^<]*<\/h2>)([\s\S]*?)(?=<h2\b|<blockquote\b|$)/iu',
-            static function (array $m) use ($cleanCtaParagraph): string {
+            static function (array $m): string {
                 $heading = $m[1];
                 $body = $m[2];
 
-                // Xóa riêng đoạn <p> chứa quảng cáo dịch vụ lạc chủ đề (bọc răng sứ, Veneer, Invisalign, niềng răng, Implant)
                 $cleanedBody = (string) preg_replace_callback('/<p\b[^>]*>[\s\S]*?<\/p>/iu', static function (array $pm): string {
                     $pPlain = mb_strtolower(strip_tags($pm[0]), 'UTF-8');
                     if (preg_match('/bọc\s+răng\s+sứ|dán\s+sứ|veneer|invisalign|niềng\s+răng|cấy\s+ghép\s+implant|tẩy\s+trắng\s+răng/u', $pPlain)) {
@@ -883,10 +908,42 @@ TXT;
                     return $pm[0];
                 }, $body);
 
-                return $heading.$cleanedBody."\n".$cleanCtaParagraph."\n";
+                return $heading.$cleanedBody;
             },
             $html
         );
+    }
+
+    /**
+     * @param  array<int, string>  $messages
+     * @return array<int, string>
+     */
+    protected function extractQuotedNeedles(array $messages): array
+    {
+        $quoted = [];
+        foreach ($messages as $msg) {
+            if (preg_match('/"([^"]{6,})"/u', $msg, $m)) {
+                $quoted[] = trim($m[1]);
+            }
+        }
+
+        return array_values(array_unique($quoted));
+    }
+
+    protected function plainText(string $html): string
+    {
+        $spaced = (string) preg_replace('/<[^>]+>/u', ' ', $html);
+        $decoded = html_entity_decode($spaced, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim((string) preg_replace('/\s+/u', ' ', $decoded));
+    }
+
+    protected function resolveIndustryKey(Article $article, ?BrandKnowledgeBase $brand): string
+    {
+        $website = $article->relationLoaded('website') ? $article->website : $article->website()->first();
+        $policy = app(IndustryRiskPolicyService::class)->resolveForWebsite($website, $brand);
+
+        return (string) ($policy['industry_key'] ?? 'other');
     }
 
     /**
@@ -1001,11 +1058,11 @@ TXT;
     {
         $cleaned = preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($text, 'UTF-8'));
         $words = preg_split('/\s+/u', trim((string) $cleaned), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $stop = ['là', 'của', 'và', 'các', 'cho', 'trong', 'với', 'được', 'có', 'từ', 'tại', 'theo', 'về', 'khi', 'để', 'bạn', 'nên', 'cần', 'thì', 'một', 'những', 'này', 'đó', 'sau'];
+        $stop = ['là', 'của', 'và', 'các', 'cho', 'trong', 'với', 'được', 'có', 'từ', 'tại', 'theo', 'về', 'khi', 'để', 'này', 'đó', 'những', 'một', 'như', 'bạn', 'nên'];
 
         return array_values(array_unique(array_filter(
             $words,
-            static fn (string $w): bool => mb_strlen($w, 'UTF-8') >= 2 && ! in_array($w, $stop, true)
+            static fn (string $w) => mb_strlen($w, 'UTF-8') >= 2 && ! in_array($w, $stop, true)
         )));
     }
 }

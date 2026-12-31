@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\DTOs\AIResponseDTO;
+use App\Enums\AIProvider;
 use App\Enums\ArticleStatus;
 use App\Models\Article;
 use App\Models\ArticleFact;
@@ -13,11 +15,13 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Website;
 use App\Models\Workspace;
+use App\Services\AI\AIProviderService;
 use App\Services\Article\ArticleContentFormatter;
 use App\Services\Media\GeminiImageGenerationService;
 use App\Services\Memory\WorkspaceKnowledgeMemoryService;
 use App\Services\Quality\ArticleFactVerificationService;
 use App\Services\Quality\ArticleGateAutoRepairService;
+use App\Services\Quality\ContentCoherenceValidator;
 use App\Services\Quality\PublishContentGateService;
 use App\Services\SEO\InternalLinkingEngine;
 use App\Traits\BelongsToTenant;
@@ -26,6 +30,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use Tests\TestCase;
 
 class Article29StrictRulesAndMediaMixTest extends TestCase
@@ -284,13 +289,13 @@ class Article29StrictRulesAndMediaMixTest extends TestCase
     // 3. CHẶN KHẲNG ĐỊNH TẦN SUẤT KHÔNG CÓ NGUỒN ("nhiều vụ", "nhiều nhất")
     // =========================================================================
 
-    public function test_unsourced_frequency_claims_are_blocked_and_neutralized_by_auto_repair(): void
+    public function test_unsourced_frequency_claims_are_blocked_and_never_mechanically_word_swapped(): void
     {
-        $article = $this->makeArticle29Style(
-            '<p>Mất tài sản trong ca trực, nhân viên bỏ chốt giữa đêm — đó là các tình huống lặp lại nhiều nhất khi chọn sai nhà thầu.</p>'
+        $originalHtml = '<p>Mất tài sản trong ca trực, nhân viên bỏ chốt giữa đêm — đó là các tình huống lặp lại nhiều nhất khi chọn sai nhà thầu.</p>'
             .'<h2>Quy trình giao ca trực chốt</h2>'
-            .'<p>Thực tế ghi nhận nhiều vụ mất tài sản xảy ra đúng vào khoảng giao ca lỏng lẻo giữa hai ca trực.</p>'
-        );
+            .'<p>Thực tế ghi nhận nhiều vụ mất tài sản xảy ra đúng vào khoảng giao ca lỏng lẻo giữa hai ca trực.</p>';
+
+        $article = $this->makeArticle29Style($originalHtml);
 
         $eval = app(PublishContentGateService::class)->evaluate($article, requireSystemApproval: false);
         $freqGate = collect($eval['checks'])->firstWhere('key', 'no_unsourced_frequency_claims');
@@ -298,13 +303,123 @@ class Article29StrictRulesAndMediaMixTest extends TestCase
         $this->assertFalse($freqGate['passed']);
         $this->assertCount(2, $freqGate['details']);
 
-        // Auto-repair deterministic phải trung hòa các cụm tần suất không nguồn và qua gate
-        app(ArticleGateAutoRepairService::class)->repair($article, $this->brand, allowAiRewrite: false);
+        // 1. Khi không gọi AI (allowAiRewrite: false): TUYỆT ĐỐI KHÔNG đổi từ cơ học "nhiều vụ" -> "một số sự cố"; giữ nguyên bản cũ và VẪN CHẶN ĐĂNG!
+        $detResult = app(ArticleGateAutoRepairService::class)->repair($article, $this->brand, allowAiRewrite: false);
         $article->refresh();
 
-        $evalAfter = app(PublishContentGateService::class)->evaluate($article, requireSystemApproval: false);
-        $freqGateAfter = collect($evalAfter['checks'])->firstWhere('key', 'no_unsourced_frequency_claims');
-        $this->assertTrue($freqGateAfter['passed'], $freqGateAfter['message'] ?? '');
+        $this->assertStringNotContainsString('một số sự cố', (string) $article->content);
+        $this->assertFalse($detResult['auto_repairable_passed']);
+        $this->assertContains('no_unsourced_frequency_claims', $detResult['final_failed_gates']);
+
+        // 2. Nếu AI cố lách chỉ bằng cách đổi "nhiều vụ" -> "một số sự cố": hệ thống PHẢI TỪ CHỐI bản sửa, giữ bản cũ và chặn đăng!
+        $lazySwapJson = json_encode([
+            'status' => 'repaired',
+            'html' => '<p>Mất tài sản trong ca trực và nhân viên bỏ chốt là rủi ro vận hành đáng lưu ý.</p>'
+                .'<h2>Quy trình giao ca trực chốt</h2>'
+                .'<p>Thực tế ghi nhận một số sự cố mất tài sản xảy ra đúng vào khoảng giao ca lỏng lẻo giữa hai ca trực.</p>',
+            'changes' => ['Đổi nhiều vụ thành một số sự cố'],
+        ], JSON_UNESCAPED_UNICODE);
+
+        $mockLazyAi = Mockery::mock(AIProviderService::class);
+        $mockLazyAi->shouldReceive('complete')->once()->andReturn(new AIResponseDTO(
+            content: (string) $lazySwapJson,
+            provider: AIProvider::ANTHROPIC,
+            model: 'claude-sonnet-4-6',
+            promptTokens: 500,
+            completionTokens: 200,
+            totalTokens: 700,
+            latencyMs: 200,
+            rawResponse: [],
+        ));
+        $this->app->instance(AIProviderService::class, $mockLazyAi);
+
+        $lazyOutcome = app(ArticleGateAutoRepairService::class)->repair($article->fresh(), $this->brand, allowAiRewrite: true);
+        $this->assertNotNull($lazyOutcome['rewrite_rejected_reason']);
+        $this->assertStringContainsString('đổi từ cơ học', (string) $lazyOutcome['rewrite_rejected_reason']);
+        $this->assertStringNotContainsString('một số sự cố', (string) $article->fresh()->content);
+    }
+
+    public function test_post_repair_coherence_rejects_broken_sequence_canned_table_and_dangling_reference_across_industries(): void
+    {
+        $validator = app(ContentCoherenceValidator::class);
+
+        // 1. Kiểm tra bộ lọc đa ngành phát hiện đủ 3 lỗi: mất "Thứ nhất", bảng có "Theo hướng dẫn của bác sĩ", câu mở đầu "Quy định này..." & "Đây là căn cứ..."
+        $brokenHtml = '<h2>Tiêu chuẩn pháp lý</h2>'
+            .'<h3>Vốn pháp định và năng lực tài chính</h3>'
+            .'<p>Quy định này không phải thủ tục hình thức: vốn pháp định phản ánh năng lực tài chính tối thiểu.</p>'
+            .'<h3>Chương trình huấn luyện nghiệp vụ</h3>'
+            .'<p>Đào tạo bao gồm pháp luật, PCCC, giao tiếp và sơ cứu.</p>'
+            .'<p>Đây là căn cứ để khách hàng yêu cầu xuất trình chứng chỉ còn hiệu lực.</p>'
+            .'<h2>Bảng tổng hợp tiêu chí</h2>'
+            .'<table><thead><tr><th>Tiêu chí</th><th>Yêu cầu</th></tr></thead>'
+            .'<tbody><tr><td>Chứng chỉ nghiệp vụ</td><td>Theo hướng dẫn của bác sĩ</td></tr></tbody></table>'
+            .'<h2>Kinh nghiệm kiểm tra thực tế</h2>'
+            .'<p>Ban quản lý nên thực hiện ba bước kiểm tra cơ bản. Thứ hai, xem mẫu sổ giao ca. Thứ ba, đọc kỹ điều khoản hợp đồng.</p>';
+
+        $check = $validator->analyze($brokenHtml, 'other');
+        $this->assertFalse($check['passed']);
+        $joined = implode("\n", $check['issues']);
+        $this->assertStringContainsString('Thứ nhất', $joined);
+        $this->assertStringContainsString('Theo hướng dẫn của bác sĩ', $joined);
+        $this->assertStringContainsString('Quy định này', $joined);
+        $this->assertStringContainsString('Đây là căn cứ', $joined);
+
+        // 2. Xác minh auto-repair xóa trọn mục <h3> quy định bãi bỏ (bỏ cả tiêu đề) & xóa trọn dòng bảng <tr> lỗi (KHÔNG chèn "Theo hướng dẫn của bác sĩ")
+        $articleWithRepealedAndBadRow = $this->makeArticle29Style(
+            '<h2>Tiêu chuẩn pháp lý</h2>'
+            .'<p>Doanh nghiệp bảo vệ cần có Giấy chứng nhận đủ điều kiện về an ninh, trật tự còn hiệu lực.</p>'
+            .'<h3>Vốn pháp định và năng lực tài chính</h3>'
+            .'<p>Theo quy định tại Nghị định về an ninh trật tự, mức vốn pháp định đối với ngành nghề kinh doanh dịch vụ bảo vệ là 2.000.000.000 đồng.</p>'
+            .'<p>Quy định này không phải thủ tục hình thức mà phản ánh năng lực tài chính.</p>'
+            .'<h2>Bảng tiêu chí đánh giá</h2>'
+            .'<table><thead><tr><th>Tiêu chí</th><th>Yêu cầu</th></tr></thead><tbody>'
+            .'<tr><td>Giấy phép</td><td>Giấy chứng nhận đủ điều kiện về an ninh, trật tự</td></tr>'
+            .'<tr><td>Chứng chỉ nghiệp vụ</td><td>Còn hiệu lực trong vòng 05 năm kể từ ngày cấp</td></tr>'
+            .'</tbody></table>'
+        );
+
+        app(ArticleGateAutoRepairService::class)->repair($articleWithRepealedAndBadRow, $this->brand, allowAiRewrite: false);
+        $repaired = (string) $articleWithRepealedAndBadRow->fresh()->content;
+
+        // Phải bỏ trọn cả tiêu đề <h3>Vốn pháp định...</h3> lẫn nội dung, và bỏ trọn dòng bảng 05 năm (KHÔNG chứa "Theo hướng dẫn của bác sĩ")
+        $this->assertStringNotContainsString('Vốn pháp định', $repaired);
+        $this->assertStringNotContainsString('Quy định này', $repaired);
+        $this->assertStringNotContainsString('Theo hướng dẫn của bác sĩ', $repaired);
+        $this->assertStringNotContainsString('05 năm', $repaired);
+        $this->assertStringContainsString('Giấy chứng nhận đủ điều kiện về an ninh, trật tự', $repaired);
+        $this->assertTrue($validator->analyze($repaired, 'other')['passed']);
+
+        // 3. Nếu AI trả về bản sửa bị đứt số thứ tự ("ba bước" mất "Thứ nhất") -> TỪ CHỐI bản sửa, GIỮ BẢN CŨ và CHẶN ĐĂNG!
+        $articleNeedsRewrite = $this->makeArticle29Style(
+            '<h2>Kinh nghiệm kiểm tra</h2>'
+            .'<p>Nhiều vụ mất tài sản xảy ra khi chọn sai nhà thầu.</p>'
+        );
+        $originalSnapshot = (string) $articleNeedsRewrite->content;
+
+        $incoherentAiJson = json_encode([
+            'status' => 'repaired',
+            'html' => '<h2>Kinh nghiệm kiểm tra</h2>'
+                .'<p>Cần thực hiện ba bước kiểm tra trước khi ký. Thứ hai, xem sổ giao ca. Thứ ba, kiểm tra hợp đồng.</p>',
+            'changes' => ['Viết lại mục kiểm tra'],
+        ], JSON_UNESCAPED_UNICODE);
+
+        $mockBadAi = Mockery::mock(AIProviderService::class);
+        $mockBadAi->shouldReceive('complete')->once()->andReturn(new AIResponseDTO(
+            content: (string) $incoherentAiJson,
+            provider: AIProvider::ANTHROPIC,
+            model: 'claude-sonnet-4-6',
+            promptTokens: 500,
+            completionTokens: 200,
+            totalTokens: 700,
+            latencyMs: 200,
+            rawResponse: [],
+        ));
+        $this->app->instance(AIProviderService::class, $mockBadAi);
+
+        $outcome = app(ArticleGateAutoRepairService::class)->repair($articleNeedsRewrite, $this->brand, allowAiRewrite: true);
+        $this->assertNotNull($outcome['rewrite_rejected_reason']);
+        $this->assertSame($originalSnapshot, (string) $articleNeedsRewrite->fresh()->content, 'Không đạt kiểm tra toàn vẹn thì PHẢI giữ nguyên bản cũ.');
+        $this->assertFalse($outcome['gate_result']['passed'], 'Không đạt kiểm tra toàn vẹn thì PHẢI chặn đăng.');
     }
 
     // =========================================================================
