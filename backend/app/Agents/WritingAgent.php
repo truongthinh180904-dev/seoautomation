@@ -36,8 +36,8 @@ class WritingAgent extends BaseAgent
             throw new \InvalidArgumentException('Missing required context fields.');
         }
 
-        $semanticKeywords = implode(', ', $context['semantic_keywords'] ?? []);
-        $entities = implode(', ', $context['entities'] ?? []);
+        $semanticKeywords = implode(', ', array_slice(array_values(array_unique(array_filter(array_map('strval', (array) ($context['semantic_keywords'] ?? []))))), 0, 20));
+        $entities = implode(', ', array_slice(array_values(array_unique(array_filter(array_map('strval', (array) ($context['entities'] ?? []))))), 0, 15));
         $targetWordCount = max(800, min(5000, (int) ($context['target_word_count'] ?? 1800)));
         $minRatio = (float) config('ai.content_length.min_ratio', 0.85);
         $maxRatio = (float) config('ai.content_length.max_ratio', 1.05);
@@ -47,12 +47,16 @@ class WritingAgent extends BaseAgent
 
         $faqsToAnswer = '';
         if (! empty($context['faqs']) && is_array($context['faqs'])) {
-            $faqsToAnswer = json_encode($context['faqs'], JSON_UNESCAPED_UNICODE);
+            $faqsToAnswer = json_encode(array_slice($context['faqs'], 0, 6), JSON_UNESCAPED_UNICODE);
         }
 
-        // Bỏ trường strategy_analysis quá lớn khỏi outline_json trước khi truyền vào prompt để tiết kiệm token
-        $cleanOutlineForPrompt = is_array($outline) ? $outline : [];
-        unset($cleanOutlineForPrompt['strategy_analysis']);
+        // Rút gọn outline_json trước khi đưa vào prompt để giảm 30–50% input token mà vẫn giữ trọn cấu trúc H2/H3 & góc nhìn
+        $cleanOutlineForPrompt = is_array($outline) ? self::compactOutlineForPrompt($outline) : [];
+
+        // Rút gọn strategyBlock nếu quá dài (giữ trọn góc nhìn & bối cảnh ra quyết định của người đọc)
+        if ($strategyBlock !== '' && mb_strlen($strategyBlock, 'UTF-8') > 2400) {
+            $strategyBlock = mb_substr($strategyBlock, 0, 2400, 'UTF-8')."\n...";
+        }
 
         $promptData = $this->promptBuilderService->build($this->getType(), [
             'keyword' => $keyword,
@@ -102,11 +106,11 @@ class WritingAgent extends BaseAgent
         // Scale output token budget to target word count (Vietnamese HTML + JSON ~3.5-4.0 tokens/word)
         $dynamicMaxTokens = max(4096, min(14000, (int) round($targetWordCount * 3.8) + 1200));
 
-        // Bật Extended Thinking cho bài Pillar / Money Page khi được bật cấu hình
+        // Bật Extended Thinking CHỈ cho bài Pillar / Money Page (tắt mặc định ở bài thường để tiết kiệm output token)
         $isPillarTier = in_array(strtolower((string) $qualityTier), ['pillar', 'premium', 'advanced'], true)
-            || $contentType === 'pillar_page';
+            || in_array((string) $contentType, ['pillar_page', 'service_landing_page'], true);
         $thinkingBudget = ($isPillarTier && (bool) config('ai.providers.anthropic.extended_thinking_enabled', true))
-            ? (int) config('ai.providers.anthropic.thinking_budget_tokens', 2048)
+            ? (int) config('ai.providers.anthropic.thinking_budget_tokens', 1536)
             : null;
 
         $request = new AIRequestDTO(
@@ -194,6 +198,36 @@ class WritingAgent extends BaseAgent
             tokens: $response->totalTokens,
             latency: $response->latencyMs
         );
+    }
+
+    /**
+     * Rút gọn payload outline trước khi nhét vào prompt viết bài:
+     * loại bỏ các khóa kỹ thuật nặng (strategy_analysis, serp_data, competitor_analyses, content_brief, raw...)
+     * nhưng giữ nguyên toàn bộ cấu trúc H1/H2/H3, editorial_angle, reader_decision_context và faqs.
+     *
+     * @param  array<string, mixed>  $outline
+     * @return array<string, mixed>
+     */
+    public static function compactOutlineForPrompt(array $outline): array
+    {
+        $dropKeys = [
+            'strategy_analysis',
+            'serp_data',
+            'competitor_analyses',
+            'competitor_urls',
+            'content_brief',
+            'raw',
+            'raw_response',
+            'seo_meta',
+            'debug',
+        ];
+
+        $compact = $outline;
+        foreach ($dropKeys as $k) {
+            unset($compact[$k]);
+        }
+
+        return $compact;
     }
 
     protected function buildArticleFromRawResponse(string $content, string $keyword): array

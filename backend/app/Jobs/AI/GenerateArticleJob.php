@@ -172,12 +172,17 @@ class GenerateArticleJob implements ShouldBeUnique, ShouldQueue
                 ? $brandKnowledgeService->buildPromptContext($website, $brandModel?->id ?? $brandKnowledgeId, $keyword->keyword)
                 : '';
 
-            $factSheet = $factSheetService->buildFactSheet($keyword->keyword, $competitorAnalyses, $brandModel);
-            $factSheetBlock = $factSheetService->buildPromptBlock($factSheet);
             $verifiedFactsBlock = app(\App\Services\Quality\ArticleFactVerificationService::class)
                 ->buildVerifiedFactsPromptBlock($article, $brandModel);
-            if ($verifiedFactsBlock !== '') {
-                $factSheetBlock .= "\n\n".$verifiedFactsBlock;
+            // Nếu đã có verifiedFactsBlock đầy đủ từ article_facts + brand verified, bỏ qua factSheetBlock thô để tránh lặp token
+            if ($verifiedFactsBlock !== '' && str_contains($verifiedFactsBlock, '[Fact #')) {
+                $factSheetBlock = $verifiedFactsBlock;
+            } else {
+                $factSheet = $factSheetService->buildFactSheet($keyword->keyword, $competitorAnalyses, $brandModel);
+                $factSheetBlock = $factSheetService->buildPromptBlock($factSheet);
+                if ($verifiedFactsBlock !== '') {
+                    $factSheetBlock .= "\n\n".$verifiedFactsBlock;
+                }
             }
 
             $styleBlueprintBlock = '';

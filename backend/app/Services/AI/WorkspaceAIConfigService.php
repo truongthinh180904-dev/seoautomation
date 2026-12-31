@@ -35,11 +35,14 @@ class WorkspaceAIConfigService
         $envPexelsKey = (string) (config('ai.image_generation.stock.pexels_api_key') ?: '');
         $envUnsplashKey = (string) (config('ai.image_generation.stock.unsplash_access_key') ?: '');
 
+        $costDiscount = max(0.01, min(1.0, (float) ($stored['cost_discount_multiplier'] ?? config('ai_costs.cost_discount_multiplier', 1.0))));
+
         return [
             'hybrid_routing_enabled' => (bool) ($stored['hybrid_routing_enabled'] ?? config('ai.task_routing.enabled', true)),
             'writing_provider' => (string) ($stored['writing_provider'] ?? 'auto'),
             'writing_quality_tier' => (string) ($stored['writing_quality_tier'] ?? config('ai.task_routing.default_quality_tier', 'standard')),
             'image_source_strategy' => (string) ($stored['image_source_strategy'] ?? config('ai.image_generation.source_strategy', 'stock')),
+            'cost_discount_multiplier' => $costDiscount,
             'anthropic_writing_model' => (string) ($stored['anthropic_writing_model'] ?? config('ai.providers.anthropic.default_model', 'claude-sonnet-4-6')),
             'openai_writing_model' => (string) ($stored['openai_writing_model'] ?? config('ai.task_routing.writing.standard.model', 'gpt-4.1-mini')),
             'openai_premium_model' => (string) ($stored['openai_premium_model'] ?? config('ai.task_routing.writing.premium.model', 'gpt-4.1')),
@@ -72,12 +75,14 @@ class WorkspaceAIConfigService
                 ],
             ],
             'estimated_cost_per_article' => [
-                'standard_usd' => 0.006,
-                'standard_vnd' => 150,
-                'premium_usd' => 0.035,
-                'premium_vnd' => 880,
-                'claude_sonnet_usd' => 0.045,
-                'claude_sonnet_vnd' => 1150,
+                'standard_usd' => round(0.006 * $costDiscount, 5),
+                'standard_vnd' => (int) round(150 * $costDiscount),
+                'premium_usd' => round(0.035 * $costDiscount, 5),
+                'premium_vnd' => (int) round(880 * $costDiscount),
+                'claude_sonnet_usd' => round(0.045 * $costDiscount, 5),
+                'claude_sonnet_vnd' => (int) round(1150 * $costDiscount),
+                'pillar_hybrid_usd' => round(0.30 * $costDiscount, 5),
+                'pillar_hybrid_vnd' => (int) round(7650 * $costDiscount),
             ],
         ];
     }
@@ -170,6 +175,10 @@ class WorkspaceAIConfigService
             $current['gemini_utility_model'] = trim((string) $payload['gemini_utility_model']);
         }
 
+        if (array_key_exists('cost_discount_multiplier', $payload) && is_numeric($payload['cost_discount_multiplier'])) {
+            $current['cost_discount_multiplier'] = max(0.01, min(1.0, round((float) $payload['cost_discount_multiplier'], 4)));
+        }
+
         $settings[self::SETTINGS_KEY] = $current;
         $workspace->forceFill(['settings' => $settings])->save();
 
@@ -245,9 +254,9 @@ class WorkspaceAIConfigService
             ];
         }
 
-        $tier = $qualityTierOverride
-            ?: (string) ($stored['writing_quality_tier'] ?? config('ai.task_routing.default_quality_tier', 'standard'));
-        $tier = in_array($tier, ['standard', 'premium'], true) ? $tier : 'standard';
+        $rawTier = strtolower(trim((string) ($qualityTierOverride
+            ?: ($stored['writing_quality_tier'] ?? config('ai.task_routing.default_quality_tier', 'standard')))));
+        $tier = in_array($rawTier, ['premium', 'pillar', 'advanced'], true) ? 'premium' : 'standard';
 
         $anthropicWritingModel = (string) ($stored['anthropic_writing_model'] ?? config('ai.providers.anthropic.default_model', 'claude-sonnet-4-6'));
         $openAiWritingModel = (string) ($stored['openai_writing_model'] ?? config('ai.task_routing.writing.standard.model', 'gpt-4.1-mini'));

@@ -93,6 +93,7 @@ class AIProviderService
                     promptVersion: $request->promptVersion,
                     workspaceId: $request->workspaceId,
                     qualityTier: $request->qualityTier,
+                    thinkingBudgetTokens: $request->thinkingBudgetTokens,
                 );
             }
 

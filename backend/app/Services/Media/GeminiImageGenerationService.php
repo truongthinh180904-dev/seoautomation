@@ -64,34 +64,438 @@ class GeminiImageGenerationService
         $created = 0;
         $strategy = $this->sourceStrategy($article);
         $libraryCount = $this->countAvailableBrandLibraryImages($article);
+        $brandFreshCount = $this->countFreshBrandLibraryImages($article);
 
-        // Smart Mix: khi dùng chế độ stock/hybrid và bài cần >= 2 ảnh, chia quota ảnh kho + chừa slot cho Unsplash/Stock
-        // để tránh lặp lại liên tục vài ảnh kho và đảm bảo ảnh đa dạng, khớp từng mục H2 cụ thể.
-        $brandQuota = $this->computeBrandLibraryQuota($missing, $strategy, $libraryCount);
+        // Phân bổ 3 kho ảnh thông minh (Brand Library + Stock/Unsplash + Gemini AI):
+        // - `hybrid`: 50% ảnh kho thật + 30% Unsplash khớp H2 + 20% Gemini AI;
+        //   nếu Stock không tìm được ảnh khớp -> chia đôi phần thiếu: 15% lấy thêm kho + 15% Gemini AI.
+        // - `stock`: trộn ảnh kho + Unsplash 0đ (chỉ ưu tiên Stock nhiều hơn khi ảnh kho đã lặp nhiều).
+        $alloc = $this->computeThreePoolAllocation($missing, $strategy, $libraryCount, $brandFreshCount);
 
-        if ($brandQuota > 0) {
-            $created += $this->createBrandLibraryAssets($article, $brandQuota, $attachToContent, $unfilledSlots);
+        $brandCreated = 0;
+        if ($alloc['brand'] > 0) {
+            $brandCreated = $this->createBrandLibraryAssets($article, $alloc['brand'], $attachToContent, $unfilledSlots);
+            $created += $brandCreated;
             $missing = max(0, $target - ($existing + $created));
         }
 
-        if ($missing > 0 && in_array($strategy, ['stock', 'hybrid'], true)) {
-            $created += $this->createStockAssets($article, $missing, $attachToContent, $unfilledSlots);
+        $stockCreated = 0;
+        if ($missing > 0 && $alloc['stock'] > 0 && in_array($strategy, ['stock', 'hybrid'], true)) {
+            $stockWanted = min($missing, $alloc['stock']);
+            $stockCreated = $this->createStockAssets($article, $stockWanted, $attachToContent, $unfilledSlots);
+            $created += $stockCreated;
             $missing = max(0, $target - ($existing + $created));
         }
 
-        // Fallback an toàn: nếu Stock/Unsplash không trả đủ ảnh hợp lệ, lấy bù từ kho ảnh thật của doanh nghiệp
+        // Tính phần Stock bị hụt (do lọc chặt relevance) để chia fallback 50/50 (15% Kho + 15% Gemini AI) ở chế độ hybrid
+        $stockShortfall = max(0, $alloc['stock'] - $stockCreated);
+        $extraAiFromShortfall = 0;
+        $extraBrandFromShortfall = 0;
+
+        if ($missing > 0 && $strategy === 'hybrid' && $stockShortfall > 0) {
+            $extraAiFromShortfall = min($missing, (int) ceil($stockShortfall / 2));
+            $extraBrandFromShortfall = min(max(0, $missing - $extraAiFromShortfall), $stockShortfall - $extraAiFromShortfall);
+        }
+
+        if ($missing > 0 && $extraBrandFromShortfall > 0 && $libraryCount > 0) {
+            $created += $this->createBrandLibraryAssets($article, $extraBrandFromShortfall, $attachToContent, $unfilledSlots);
+            $missing = max(0, $target - ($existing + $created));
+        }
+
+        // Kho 3 (Gemini AI): ưu tiên tái sử dụng ảnh AI cùng chủ đề trong `ai_media_library` (0đ) trước khi gọi API tạo mới
+        $aiTarget = min($missing, $alloc['ai'] + $extraAiFromShortfall);
+        if ($aiTarget > 0 && in_array($strategy, ['ai', 'hybrid'], true)) {
+            $reusedAi = $this->reuseAiLibraryAssets($article, $aiTarget, $attachToContent, $unfilledSlots);
+            $created += $reusedAi;
+            $missing = max(0, $target - ($existing + $created));
+            $aiRemaining = max(0, $aiTarget - $reusedAi);
+
+            if ($aiRemaining > 0 && config('ai.image_generation.enabled', true) && ! app(ArticleCostGuardService::class)->isOverBudget($article)) {
+                $prompts = $this->imagePromptsForSlots($article, $unfilledSlots, $aiRemaining);
+                foreach ($prompts as $entry) {
+                    try {
+                        $created += $this->generateAndStore(
+                            $article,
+                            $entry['prompt'],
+                            $attachToContent,
+                            $entry['h2_index'],
+                            $entry['heading']
+                        );
+                        $missing = max(0, $target - ($existing + $created));
+                    } catch (\Throwable) {
+                        // Nếu gọi Gemini AI lỗi/thiếu key -> để tầng fallback kho ảnh bù đủ số lượng
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Fallback an toàn cuối cùng: nếu vẫn thiếu ảnh (Stock trống hoặc AI tắt/lỗi) -> bù từ kho ảnh thật của doanh nghiệp
         if ($missing > 0 && $libraryCount > 0) {
             $created += $this->createBrandLibraryAssets($article, $missing, $attachToContent, $unfilledSlots);
             $missing = max(0, $target - ($existing + $created));
         }
 
-        if ($missing > 0 && in_array($strategy, ['ai', 'hybrid'], true) && config('ai.image_generation.enabled', true)) {
-            foreach ($this->imagePrompts($article, $missing) as $prompt) {
-                $created += $this->generateAndStore($article, $prompt, $attachToContent);
+        return $created;
+    }
+
+    /**
+     * Phân bổ số ảnh giữa 3 kho (Brand Library / Stock Unsplash / Gemini AI):
+     * - `hybrid`: mục tiêu 50% ảnh kho + 30% Stock + 20% Gemini AI;
+     *   nếu kho ảnh thật đã lặp nhiều (`brandFreshCount < brand`), tự động giảm bớt tỷ lệ kho nhường cho Stock/Unsplash.
+     * - `stock`: trộn ảnh kho + Stock (0đ), đẩy thêm slot sang Stock nếu ảnh kho đã lặp nhiều.
+     * - `ai`: toàn bộ sinh AI (giữ tối đa 1 ảnh kho nếu có).
+     *
+     * @return array{brand: int, stock: int, ai: int}
+     */
+    public function computeThreePoolAllocation(
+        int $missing,
+        string $strategy,
+        int $brandLibraryCount,
+        ?int $brandFreshCount = null
+    ): array {
+        if ($missing <= 0) {
+            return ['brand' => 0, 'stock' => 0, 'ai' => 0];
+        }
+
+        $effectiveFresh = $brandFreshCount ?? $brandLibraryCount;
+
+        if ($strategy === 'ai') {
+            $brand = $brandLibraryCount > 0 && $missing >= 2 ? 1 : 0;
+
+            return ['brand' => $brand, 'stock' => 0, 'ai' => max(0, $missing - $brand)];
+        }
+
+        if ($strategy === 'hybrid') {
+            if ($missing === 1) {
+                return $brandLibraryCount > 0
+                    ? ['brand' => 1, 'stock' => 0, 'ai' => 0]
+                    : ['brand' => 0, 'stock' => 1, 'ai' => 0];
+            }
+
+            if ($missing === 2) {
+                $brand = $brandLibraryCount > 0 ? 1 : 0;
+
+                return ['brand' => $brand, 'stock' => 1, 'ai' => $brand === 0 ? 1 : 0];
+            }
+
+            if ($missing === 3) {
+                $brand = $brandLibraryCount > 0 ? 1 : 0;
+                $ai = 1;
+                $stock = max(0, $missing - $brand - $ai);
+
+                return ['brand' => $brand, 'stock' => $stock, 'ai' => $ai];
+            }
+
+            // Bài >= 4 ảnh: 50% ảnh kho + 30% Stock + 20% Gemini AI
+            $brand = min($brandLibraryCount, (int) round($missing * 0.50));
+            // Nếu ảnh kho đã lặp nhiều trên website, tránh spam bằng cách hạ tỷ lệ kho và đẩy thêm sang Stock
+            if ($brand > 1 && $effectiveFresh < $brand) {
+                $brand = max(1, $effectiveFresh);
+            }
+            $ai = max(1, (int) round($missing * 0.20));
+            $stock = max(0, $missing - $brand - $ai);
+
+            return ['brand' => $brand, 'stock' => $stock, 'ai' => $ai];
+        }
+
+        // Chế độ `stock` (0đ): trộn ảnh kho + Unsplash
+        $brand = $this->computeBrandLibraryQuota($missing, 'stock', $brandLibraryCount);
+        if ($brand > 1 && $effectiveFresh < $brand) {
+            $brand = max(1, $effectiveFresh);
+        }
+
+        return [
+            'brand' => $brand,
+            'stock' => max(0, $missing - $brand),
+            'ai' => 0,
+        ];
+    }
+
+    /**
+     * Đếm số ảnh kho thương hiệu còn "tươi" (chưa lặp quá 2 lần trên các bài khác cùng Website) để phát hiện nguy cơ spam kho.
+     */
+    protected function countFreshBrandLibraryImages(Article $article): int
+    {
+        $brand = $this->resolveBrandForArticle($article);
+        $library = (array) data_get($brand?->business_profile, 'brand_media_library', []);
+        if (empty($library)) {
+            return 0;
+        }
+
+        $usedElsewhere = $this->brandLibraryUsageCountsOnWebsite($article);
+        $fresh = 0;
+
+        foreach ($library as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $localPath = ltrim((string) ($item['local_path'] ?? ''), '/');
+            $sourceUrl = trim((string) ($item['source_url'] ?? ''));
+            if ($localPath === '' && $sourceUrl === '') {
+                continue;
+            }
+            if ($localPath !== '' && ! Storage::disk('public')->exists($localPath)) {
+                continue;
+            }
+
+            $usage = ($localPath !== '' ? ($usedElsewhere['paths'][$localPath] ?? 0) : 0)
+                + ($sourceUrl !== '' ? ($usedElsewhere['urls'][$sourceUrl] ?? 0) : 0);
+
+            if ($usage < 2) {
+                $fresh++;
             }
         }
 
+        return $fresh;
+    }
+
+    /**
+     * Trả về tổng quan 3 kho chứa hình ảnh của doanh nghiệp (Kho thực tế / Kho Unsplash-Stock / Kho Gemini AI).
+     *
+     * @return array{
+     *     brand: array{count: int, items: array<int, array<string, mixed>>},
+     *     stock: array{count: int, items: array<int, array<string, mixed>>},
+     *     ai: array{count: int, items: array<int, array<string, mixed>>}
+     * }
+     */
+    public function getThreePoolMediaSummary(?\App\Models\BrandKnowledgeBase $brand): array
+    {
+        $brandItems = array_values(array_filter((array) data_get($brand?->business_profile, 'brand_media_library', []), 'is_array'));
+        $stockItems = array_values(array_filter((array) data_get($brand?->business_profile, 'stock_media_library', []), 'is_array'));
+        $aiItems = array_values(array_filter((array) data_get($brand?->business_profile, 'ai_media_library', []), 'is_array'));
+
+        return [
+            'brand' => ['count' => count($brandItems), 'items' => $brandItems],
+            'stock' => ['count' => count($stockItems), 'items' => $stockItems],
+            'ai' => ['count' => count($aiItems), 'items' => $aiItems],
+        ];
+    }
+
+    protected function resolveBrandForArticle(Article $article): ?\App\Models\BrandKnowledgeBase
+    {
+        if ($article->brandKnowledge) {
+            return $article->brandKnowledge;
+        }
+
+        if ($article->website_id) {
+            return \App\Models\BrandKnowledgeBase::query()
+                ->where('website_id', $article->website_id)
+                ->orderByDesc('is_default')
+                ->first();
+        }
+
+        return null;
+    }
+
+    /**
+     * Lưu ảnh mới (Gemini AI hoặc Unsplash/Stock đã qua lọc chặt) vào đúng kho trong business_profile để quản lý 3 kho tách biệt và tái sử dụng 0đ.
+     *
+     * @param  array<string, mixed>  $entry
+     */
+    protected function catalogIntoMediaPool(Article $article, string $poolKey, array $entry): void
+    {
+        if (! in_array($poolKey, ['ai_media_library', 'stock_media_library'], true)) {
+            return;
+        }
+
+        $brand = $this->resolveBrandForArticle($article);
+        if (! $brand) {
+            return;
+        }
+
+        $profile = is_array($brand->business_profile) ? $brand->business_profile : [];
+        $pool = array_values(array_filter((array) ($profile[$poolKey] ?? []), 'is_array'));
+
+        $uniqueKey = trim((string) ($entry['local_path'] ?? $entry['source_url'] ?? ''));
+        if ($uniqueKey === '') {
+            return;
+        }
+
+        foreach ($pool as $existing) {
+            $existingKey = trim((string) ($existing['local_path'] ?? $existing['source_url'] ?? ''));
+            if ($existingKey !== '' && $existingKey === $uniqueKey) {
+                return;
+            }
+        }
+
+        $pool[] = array_merge($entry, [
+            'saved_at' => now()->toIso8601String(),
+        ]);
+
+        // Giữ tối đa 100 ảnh mới nhất mỗi kho để JSON gọn nhẹ
+        if (count($pool) > 100) {
+            $pool = array_slice($pool, -100);
+        }
+
+        $profile[$poolKey] = $pool;
+        $brand->forceFill(['business_profile' => $profile])->save();
+    }
+
+    /**
+     * Tái sử dụng ảnh từ kho Gemini AI (`ai_media_library`) với chi phí 0đ khi có ảnh khớp ngữ cảnh H2 và chưa bị lặp nhiều.
+     *
+     * @param  array<int, array{h2_index: int, heading: string}>  $unfilledSlots
+     */
+    protected function reuseAiLibraryAssets(Article $article, int $needed, bool $attachToContent, array &$unfilledSlots): int
+    {
+        if ($needed <= 0) {
+            return 0;
+        }
+
+        $brand = $this->resolveBrandForArticle($article);
+        $aiPool = array_values(array_filter((array) data_get($brand?->business_profile, 'ai_media_library', []), 'is_array'));
+        if (empty($aiPool)) {
+            return 0;
+        }
+
+        $usedElsewhere = $this->brandLibraryUsageCountsOnWebsite($article);
+        $alreadyInArticle = MediaAsset::query()
+            ->where('article_id', $article->id)
+            ->pluck('local_path')
+            ->filter()
+            ->map(static fn ($p) => ltrim((string) $p, '/'))
+            ->all();
+
+        $created = 0;
+
+        foreach ($unfilledSlots as $slotKey => $slot) {
+            if ($created >= $needed) {
+                break;
+            }
+
+            $heading = trim((string) ($slot['heading'] ?? ''));
+            $hTokens = array_values(array_unique(array_filter(
+                preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($heading.' '.$article->focus_keyword, 'UTF-8')) ?: [],
+                static fn (string $t): bool => mb_strlen($t, 'UTF-8') >= 2
+            )));
+
+            $bestItem = null;
+            $bestScore = 0;
+
+            foreach ($aiPool as $item) {
+                $localPath = ltrim((string) ($item['local_path'] ?? ''), '/');
+                if ($localPath === '' || in_array($localPath, $alreadyInArticle, true) || ! Storage::disk('public')->exists($localPath)) {
+                    continue;
+                }
+
+                // Tránh spam lặp lại cùng 1 ảnh AI quá 2 lần trên website
+                if (($usedElsewhere['paths'][$localPath] ?? 0) >= 2) {
+                    continue;
+                }
+
+                $searchable = mb_strtolower(trim(implode(' ', [
+                    (string) ($item['target_heading'] ?? ''),
+                    (string) ($item['alt'] ?? ''),
+                    (string) ($item['keyword'] ?? ''),
+                ])), 'UTF-8');
+
+                $score = 0;
+                foreach ($hTokens as $tok) {
+                    if (str_contains($searchable, $tok)) {
+                        $score++;
+                    }
+                }
+
+                if ($score >= 3 && $score > $bestScore) {
+                    $bestScore = $score;
+                    $bestItem = $item;
+                }
+            }
+
+            if (! $bestItem) {
+                continue;
+            }
+
+            $localPath = ltrim((string) ($bestItem['local_path'] ?? ''), '/');
+            $publicUrl = '/storage/'.$localPath;
+            $alreadyInArticle[] = $localPath;
+
+            $asset = MediaAsset::firstOrCreate(
+                [
+                    'tenant_id' => $article->tenant_id,
+                    'article_id' => $article->id,
+                    'source_url' => $publicUrl,
+                ],
+                [
+                    'workspace_id' => $article->workspace_id,
+                    'campaign_id' => $article->campaign_id,
+                    'source_type' => 'ai_generated',
+                    'local_path' => $localPath,
+                    'alt_text' => $heading !== '' ? ('Hình minh họa: '.$heading) : (string) ($bestItem['alt'] ?? $article->title),
+                    'caption' => $heading !== '' ? ($heading.' — Ảnh minh họa') : ($bestItem['caption'] ?? null),
+                    'status' => 'downloaded',
+                    'metadata' => [
+                        'role' => 'inline',
+                        'keyword' => $article->focus_keyword,
+                        'provider' => 'ai_library',
+                        'reused_from_ai_library' => true,
+                        'public_url' => $publicUrl,
+                        'target_h2_index' => $slot['h2_index'] ?? null,
+                        'target_heading' => $heading !== '' ? $heading : null,
+                        'optimized' => true,
+                    ],
+                ]
+            );
+
+            if ($asset->wasRecentlyCreated) {
+                if ($attachToContent) {
+                    $this->attachImageToArticleHtml(
+                        $article,
+                        $publicUrl,
+                        (string) $asset->alt_text,
+                        (string) ($asset->caption ?? ''),
+                        $slot['h2_index'] ?? null
+                    );
+                }
+                unset($unfilledSlots[$slotKey]);
+                $created++;
+            }
+        }
+
+        $unfilledSlots = array_values($unfilledSlots);
+
         return $created;
+    }
+
+    /**
+     * Tạo prompt Gemini AI gắn chặt với từng mục H2 còn trống để ảnh AI khớp sát ngữ cảnh mục đó.
+     *
+     * @param  array<int, array{h2_index: int, heading: string}>  $unfilledSlots
+     * @return array<int, array{prompt: string, h2_index: ?int, heading: ?string}>
+     */
+    protected function imagePromptsForSlots(Article $article, array &$unfilledSlots, int $count): array
+    {
+        $keyword = $article->focus_keyword ?: $article->keyword?->keyword ?: $article->title;
+        $planned = (array) data_get($article->media_plan, 'image_plan.inline_image_plans', []);
+        $plannedByH2 = [];
+        foreach ($planned as $p) {
+            if (is_array($p) && isset($p['target_h2_index'])) {
+                $plannedByH2[(int) $p['target_h2_index']] = $p;
+            }
+        }
+
+        $results = [];
+        for ($i = 0; $i < $count; $i++) {
+            $slot = ! empty($unfilledSlots) ? array_shift($unfilledSlots) : null;
+            $h2Idx = $slot['h2_index'] ?? null;
+            $heading = trim((string) ($slot['heading'] ?? ''));
+
+            if ($h2Idx !== null && ! empty($plannedByH2[$h2Idx]['prompt'])) {
+                $prompt = (string) $plannedByH2[$h2Idx]['prompt'];
+            } else {
+                $section = $heading !== '' ? $heading : $article->title;
+                $prompt = "A realistic commercial editorial photograph for a Vietnamese SEO article about {$keyword}. Section concept: {$section}. Natural lighting, modern authentic Vietnamese professional setting, 16:9 aspect ratio, NO text overlay, NO watermark, NO company logos.";
+            }
+
+            $results[] = [
+                'prompt' => $prompt,
+                'h2_index' => $h2Idx,
+                'heading' => $heading !== '' ? $heading : null,
+            ];
+        }
+
+        return $results;
     }
 
     /**
@@ -493,6 +897,7 @@ class GeminiImageGenerationService
 
         $seenInArticle = array_flip($alreadyAttachedOnThisArticle);
         $created = 0;
+        $stillUnfilled = [];
 
         for ($slotNum = 0; $slotNum < $missing; $slotNum++) {
             $slot = ! empty($unfilledSlots) ? array_shift($unfilledSlots) : null;
@@ -538,6 +943,10 @@ class GeminiImageGenerationService
             }
 
             if ($chosen === null) {
+                if ($slot !== null) {
+                    $stillUnfilled[] = $slot;
+                }
+
                 continue;
             }
 
@@ -582,6 +991,15 @@ class GeminiImageGenerationService
 
             if ($asset->wasRecentlyCreated) {
                 DownloadImageJob::dispatch($asset->id)->onQueue('imports');
+                $this->catalogIntoMediaPool($article, 'stock_media_library', [
+                    'source_url' => $chosenUrl,
+                    'provider' => $chosen['provider'] ?? 'stock',
+                    'alt' => $vietnameseAlt,
+                    'caption' => $vietnameseCaption,
+                    'target_heading' => $heading !== '' ? $heading : null,
+                    'keyword' => $article->focus_keyword,
+                    'search_query' => $chosenQuery,
+                ]);
                 if ($attachToContent) {
                     $this->attachImageToArticleHtml(
                         $article,
@@ -593,6 +1011,10 @@ class GeminiImageGenerationService
                 }
                 $created++;
             }
+        }
+
+        if (! empty($stillUnfilled)) {
+            $unfilledSlots = array_values(array_merge($stillUnfilled, $unfilledSlots));
         }
 
         return $created;
@@ -744,8 +1166,13 @@ class GeminiImageGenerationService
         return [];
     }
 
-    protected function generateAndStore(Article $article, string $prompt, bool $attachToContent = true): int
-    {
+    protected function generateAndStore(
+        Article $article,
+        string $prompt,
+        bool $attachToContent = true,
+        ?int $targetH2IndexOverride = null,
+        ?string $targetHeadingOverride = null
+    ): int {
         $apiKey = config('ai.providers.gemini.api_key');
         if (! $apiKey) {
             throw new RuntimeException('GEMINI_API_KEY is missing for image generation.');
@@ -870,8 +1297,10 @@ class GeminiImageGenerationService
         Storage::disk('public')->put($path, $image['contents']);
         $publicUrl = rtrim((string) config('app.url', 'http://127.0.0.1:8000'), '/').'/storage/'.$path;
 
-        $altText = $plannedItem['alt_text'] ?? ($article->focus_keyword ?: $article->title);
-        $captionText = $plannedItem['caption'] ?? $this->captionFromPrompt($prompt);
+        $effectiveH2Index = $targetH2IndexOverride ?? ($plannedItem['target_h2_index'] ?? null);
+        $effectiveHeading = $targetHeadingOverride ?: ($plannedItem['target_heading'] ?? null);
+        $altText = $effectiveHeading ? ('Hình minh họa: '.$effectiveHeading) : ($plannedItem['alt_text'] ?? ($article->focus_keyword ?: $article->title));
+        $captionText = $effectiveHeading ? ($effectiveHeading.' — Ảnh minh họa') : ($plannedItem['caption'] ?? $this->captionFromPrompt($prompt));
 
         MediaAsset::create([
             'tenant_id' => $article->tenant_id,
@@ -893,8 +1322,8 @@ class GeminiImageGenerationService
                 'prompt' => $prompt,
                 'seo_filename' => $plannedItem['seo_filename'] ?? basename($path),
                 'image_title' => $plannedItem['image_title'] ?? ($article->focus_keyword ?: $article->title),
-                'target_heading' => $plannedItem['target_heading'] ?? null,
-                'target_h2_index' => $plannedItem['target_h2_index'] ?? null,
+                'target_heading' => $effectiveHeading,
+                'target_h2_index' => $effectiveH2Index,
                 'mime_type' => $image['mime_type'],
                 'size_bytes' => $image['size_bytes'],
                 'original_size_bytes' => $image['original_size_bytes'],
@@ -904,9 +1333,23 @@ class GeminiImageGenerationService
             ],
         ]);
 
+        // Lưu tự động vào kho Gemini AI (`ai_media_library`) của Website để các bài sau cùng chủ đề tái sử dụng 0đ
+        $this->catalogIntoMediaPool($article, 'ai_media_library', [
+            'local_path' => $path,
+            'public_url' => $publicUrl,
+            'provider' => $usedProvider,
+            'model' => $usedModel,
+            'alt' => $altText,
+            'caption' => $captionText,
+            'target_heading' => $effectiveHeading,
+            'keyword' => $article->focus_keyword,
+            'width' => $image['width'],
+            'height' => $image['height'],
+        ]);
+
         // Khi chạy trong pipeline, việc chèn ảnh vào HTML được gom về bước assemble tuần tự để tránh race condition
         if ($attachToContent) {
-            $this->attachImageToArticleHtml($article, $publicUrl, (string) $altText, (string) $captionText, $plannedItem['target_h2_index'] ?? null);
+            $this->attachImageToArticleHtml($article, $publicUrl, (string) $altText, (string) $captionText, $effectiveH2Index);
         }
 
         app(ArticleCostGuardService::class)->recordStepCost(

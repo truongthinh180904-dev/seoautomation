@@ -58,7 +58,8 @@ class EditorialPolishService
         }
 
         return in_array(strtolower((string) $qualityTier), ['pillar', 'premium', 'advanced'], true)
-            || in_array((string) $contentType, ['pillar_page', 'service_landing_page', 'commercial_article'], true);
+            || in_array((string) $contentType, ['pillar_page', 'service_landing_page'], true)
+            || ((string) $contentType === 'commercial_article' && (int) ($article->word_count ?? 0) >= 2200);
     }
 
     /**
@@ -107,17 +108,22 @@ TXT;
         $userPrompt = "Tiêu đề: {$article->title}\nTừ khóa: {$article->focus_keyword}\n\n=== HTML BẢN NHÁP CẦN BIÊN TẬP ===\n".$originalHtml;
 
         try {
+            $origWordCount = max(500, $this->formatter->wordCount($originalHtml));
+            $polishMaxTokens = max(3500, min(11000, (int) round($origWordCount * 3.6) + 800));
+            $polishTier = (bool) config('ai.editorial_polish.use_light_model', true) ? 'standard' : 'premium';
+
             $response = app(AIProviderService::class)->complete(new AIRequestDTO(
                 systemPrompt: $systemPrompt,
                 userPrompt: $userPrompt,
                 model: '',
                 agentType: AgentType::WRITING,
                 tenantId: $article->tenant_id,
-                maxTokens: 12000,
+                maxTokens: $polishMaxTokens,
                 temperature: 0.35,
                 articleId: $article->id,
                 keywordId: $article->keyword_id,
                 workspaceId: $article->workspace_id,
+                qualityTier: $polishTier,
             ));
 
             $costUsd = method_exists($response, 'totalCostUsd') ? (float) $response->totalCostUsd() : 0.0;
