@@ -22,6 +22,31 @@ class StockImageSearchService
     protected const ARCHIVAL_OR_OFFTOPIC_PATTERN = '/\b(?:archives?|state\s+archives|national\s+archives|library\s+of\s+congress|museum|historical|historic|vintage|antique|retro|archival|black\s+and\s+white|monochrome|sepia|newspaper|manuscript|postcard|engraving|lithograph|woodcut|illustration|cartoon|clipart|vector|logo|icon|diagram|infographic|blueprint|map|screenshot|rail\s+dental|wartime|world\s+war)\b|\b(?:18\d{2}|19\d{2}|200\d)\b/iu';
 
     /**
+     * Chủ thể lạc đề phổ biến trên kho ảnh Stock (chỉ chấp nhận nếu chính truy vấn có nhắc tới).
+     *
+     * @var array<int, string>
+     */
+    protected const UNRELATED_SUBJECT_TERMS = [
+        'dog', 'dogs', 'puppy', 'cat', 'cats', 'kitten', 'pet', 'pets',
+        'parked', 'sports car', 'race car', 'motorcycle', 'bicycle', 'skateboard',
+        'wedding', 'bride', 'groom', 'party', 'concert', 'cocktail', 'wine', 'beer',
+        'beach', 'bikini', 'vacation', 'pizza', 'burger', 'dessert', 'selfie',
+        'graffiti', 'tattoo', 'baby', 'toddler', 'rolling chair', 'rolling chairs', 'rolling chars',
+    ];
+
+    /**
+     * Từ quá chung chung (không đủ để một mình kết luận ảnh khớp chủ đề nếu truy vấn có từ chuyên biệt hơn).
+     *
+     * @var array<int, string>
+     */
+    protected const GENERIC_LOW_SIGNAL_TOKENS = [
+        'building', 'buildings', 'office', 'room', 'person', 'people', 'man', 'woman',
+        'city', 'street', 'business', 'work', 'interior', 'exterior', 'table', 'desk',
+        'chair', 'chairs', 'hand', 'hands', 'team', 'group', 'service', 'services',
+        'company', 'corporate', 'commercial', 'enterprise', 'vietnam', 'asian',
+    ];
+
+    /**
      * Từ dừng khi đánh giá độ liên quan giữa truy vấn và metadata ảnh.
      *
      * @var array<int, string>
@@ -127,11 +152,41 @@ class StockImageSearchService
             return false;
         }
 
+        // Chặn chủ thể lạc đề (chó, mèo, xe đậu, tiệc tùng, ghế trống...) trừ khi chính truy vấn có nhắc tới
+        $queryLower = mb_strtolower($query, 'UTF-8');
+        foreach (self::UNRELATED_SUBJECT_TERMS as $term) {
+            if (! str_contains($queryLower, $term) && preg_match('/\b'.preg_quote($term, '/').'\b/iu', $searchableMeta)) {
+                return false;
+            }
+        }
+
         $matchedTokens = 0;
+        $specificQueryTokens = [];
+        $matchedSpecificTokens = 0;
+
         foreach ($queryTokens as $token) {
+            $isSpecific = ! in_array($token, self::GENERIC_LOW_SIGNAL_TOKENS, true);
+            if ($isSpecific) {
+                $specificQueryTokens[] = $token;
+            }
+
             if ($this->tokenMatchesText($token, $searchableMeta)) {
                 $matchedTokens++;
+                if ($isSpecific) {
+                    $matchedSpecificTokens++;
+                }
             }
+        }
+
+        // Nếu truy vấn có từ chuyên biệt (vd: security, guard, contract, training, cctv...) thì BẮT BUỘC phải khớp ít nhất 1 từ chuyên biệt
+        // (không chấp nhận ảnh chỉ trúng 1 chữ chung chung như "building" hay "desk")
+        if (! empty($specificQueryTokens) && $matchedSpecificTokens < 1) {
+            return false;
+        }
+
+        // Nếu truy vấn dài (>= 3 từ có nghĩa), yêu cầu khớp tối thiểu 2 từ để tránh ảnh lạc ngữ cảnh
+        if (count($queryTokens) >= 3) {
+            return $matchedTokens >= 2;
         }
 
         return $matchedTokens >= 1;

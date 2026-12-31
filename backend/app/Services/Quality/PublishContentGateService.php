@@ -334,6 +334,8 @@ class PublishContentGateService
             '',
             (string) $article->content
         );
+        // Không tính chú thích ảnh (<figcaption>) vào số từ thân bài
+        $bodyHtml = (string) preg_replace('/<figcaption\b[^>]*>[\s\S]*?<\/figcaption>/iu', '', $bodyHtml);
         $actualWords = app(ArticleContentFormatter::class)->wordCount($bodyHtml);
 
         $minRatio = (float) config('ai.content_length.min_ratio', 0.85);

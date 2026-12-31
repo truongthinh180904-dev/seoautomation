@@ -266,22 +266,22 @@ class ImagePlannerService
         ];
 
         if ($wordCount > 0) {
-            $byWords = (int) round($wordCount / 400);
-            $target = max(2, min(7, $byWords));
+            $byWords = (int) round($wordCount / 500);
+            $target = max(2, min(6, $byWords));
         } elseif (isset($tierDefaults[$lengthTier])) {
-            $target = $tierDefaults[$lengthTier];
+            $target = min(6, $tierDefaults[$lengthTier]);
         } else {
             $target = (int) config('ai.image_generation.default_inline_count', 3);
         }
 
         if ($h2Count >= 2) {
-            // Tránh chèn ảnh vào mục FAQ cuối bài nếu có nhiều hơn 2 H2
-            $usableH2 = $h2Count > 3 ? $h2Count - 1 : $h2Count;
+            // Tránh chèn ảnh vào mục FAQ và Nguồn tham khảo cuối bài
+            $usableH2 = $h2Count > 4 ? $h2Count - 2 : ($h2Count > 3 ? $h2Count - 1 : $h2Count);
 
             return max(2, min($usableH2, $target));
         }
 
-        return max(2, min(7, $target));
+        return max(2, min(6, $target));
     }
 
     /**
@@ -305,27 +305,39 @@ class ImagePlannerService
             return $fallback;
         }
 
-        // Nếu H2 cuối cùng là FAQ và tổng số H2 > inlineCount, ưu tiên rải ảnh vào các H2 nội dung phía trước
-        $usableTotal = $total;
-        $lastHeading = $headings[$total - 1] ?? '';
-        if ($total > $inlineCount && preg_match('/(faq|câu hỏi thường gặp|thắc mắc)/iu', $lastHeading)) {
-            $usableTotal = max($inlineCount, $total - 1);
+        // Lọc ưu tiên các H2 nội dung chính (bỏ qua FAQ, Nguồn tham khảo, Bảng tổng hợp khi còn đủ H2 nội dung)
+        $contentCandidates = [];
+        foreach ($headings as $origIdx => $hText) {
+            if (! preg_match('/(?:câu\s+hỏi\s+thường\s+gặp|\bfaq\b|thắc\s+mắc|nguồn\s+tham\s+khảo|bảng\s+tổng\s+hợp)/iu', $hText)) {
+                $contentCandidates[] = ['orig_idx' => $origIdx, 'heading' => $hText];
+            }
         }
 
+        $pool = count($contentCandidates) >= $inlineCount
+            ? $contentCandidates
+            : array_map(
+                static fn (int $idx, string $h): array => ['orig_idx' => $idx, 'heading' => $h],
+                array_keys($headings),
+                $headings
+            );
+
+        $poolCount = count($pool);
         $selected = [];
-        $usedIndices = [];
+        $usedPoolIndices = [];
+
         for ($i = 0; $i < $inlineCount; $i++) {
-            $idx = (int) floor(($i * $usableTotal) / max(1, $inlineCount));
-            $idx = max(0, min($total - 1, $idx));
+            $pIdx = (int) floor(($i * $poolCount) / max(1, $inlineCount));
+            $pIdx = max(0, min($poolCount - 1, $pIdx));
 
-            while (in_array($idx, $usedIndices, true) && $idx < $total - 1) {
-                $idx++;
+            while (in_array($pIdx, $usedPoolIndices, true) && $pIdx < $poolCount - 1) {
+                $pIdx++;
             }
-            $usedIndices[] = $idx;
+            $usedPoolIndices[] = $pIdx;
 
+            $chosen = $pool[$pIdx] ?? ['orig_idx' => $i, 'heading' => "Khía cạnh trọng tâm số ".($i + 1)." về {$keyword}"];
             $selected[] = [
-                'h2_index' => $idx + 1, // 1-based H2 index
-                'heading' => $headings[$idx] ?? ("Khía cạnh trọng tâm số ".($i + 1)." về {$keyword}"),
+                'h2_index' => $chosen['orig_idx'], // 0-based H2 index khớp trực tiếp vị trí </h2> trong HTML
+                'heading' => $chosen['heading'],
             ];
         }
 

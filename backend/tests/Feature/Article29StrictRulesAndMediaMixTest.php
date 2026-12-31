@@ -500,4 +500,64 @@ class Article29StrictRulesAndMediaMixTest extends TestCase
         $hasPhotoSec3 = collect($article2UnsplashUrls)->contains(fn (string $u) => str_contains($u, 'photo-sec-3'));
         $this->assertTrue($hasPhotoSec3, 'Bài 2 phải ưu tiên URL Unsplash chưa dùng ở bài 1.');
     }
+
+    public function test_stock_relevance_filter_rejects_offtopic_photos_and_pillar_article_gets_dynamic_h2_image_count(): void
+    {
+        $stockSvc = app(\App\Services\Media\StockImageSearchService::class);
+
+        // Chặn ảnh dắt chó đi ngoài đường, ảnh ô tô đậu trước tòa nhà ban đêm, ảnh ghế trống
+        $this->assertFalse($stockSvc->isRelevantAndLicensed([
+            'url' => 'https://images.unsplash.com/photo-dog',
+            'title' => 'A security guard and a dog on a sidewalk in front of a building',
+            'alt' => 'A security guard and a dog on a sidewalk in front of a building',
+            'provider' => 'unsplash',
+            'license' => 'unsplash',
+        ], 'security guard officer building'));
+
+        $this->assertFalse($stockSvc->isRelevantAndLicensed([
+            'url' => 'https://images.unsplash.com/photo-car',
+            'title' => 'a car parked in front of a building at night',
+            'alt' => 'a car parked in front of a building at night',
+            'provider' => 'unsplash',
+            'license' => 'unsplash',
+        ], 'security guard officer building'));
+
+        $this->assertFalse($stockSvc->isRelevantAndLicensed([
+            'url' => 'https://images.unsplash.com/photo-chairs',
+            'title' => 'five black rolling chairs front of desk',
+            'alt' => 'five black rolling chairs front of desk',
+            'provider' => 'unsplash',
+            'license' => 'unsplash',
+        ], 'business contract document legal review'));
+
+        // Chấp nhận ảnh thực sự khớp ngữ cảnh H2
+        $this->assertTrue($stockSvc->isRelevantAndLicensed([
+            'url' => 'https://images.unsplash.com/photo-signing',
+            'title' => 'Two businessmen shaking hands at a signing ceremony event',
+            'alt' => 'Two businessmen shaking hands at a signing ceremony event',
+            'provider' => 'unsplash',
+            'license' => 'unsplash',
+        ], 'business contract signing handshake agreement'));
+
+        // Kiểm tra bài Pillar 3.000 từ có 8 H2 tự động tính ra 6 ảnh (không bị kẹt ở mặc định 3 ảnh)
+        $h2Html = '<p>Mở bài.</p>';
+        for ($i = 1; $i <= 8; $i++) {
+            $h2Html .= "<h2>Mục nội dung số {$i}</h2><p>".implode(' ', array_fill(0, 380, 'noidung')).'</p>';
+        }
+        $pillarArticle = $this->makeArticle29Style($h2Html, ['word_count' => 3050, 'media_plan' => []]);
+
+        $imgSvc = app(GeminiImageGenerationService::class);
+        $ref = new \ReflectionMethod($imgSvc, 'targetImageCount');
+        $ref->setAccessible(true);
+        $dynamicCount = $ref->invoke($imgSvc, $pillarArticle);
+
+        $this->assertSame(6, $dynamicCount, 'Bài Pillar ~3.050 từ với 8 H2 phải tự động nhận 6 ảnh inline.');
+
+        // Kiểm tra truy vấn tiếng Anh riêng theo từng tiêu đề H2
+        $queriesContract = $imgSvc->buildStockQueriesForHeading('Kinh nghiệm kiểm tra thực tế trước khi ký hợp đồng', $pillarArticle);
+        $this->assertStringContainsString('contract signing', $queriesContract[0]);
+
+        $queriesTraining = $imgSvc->buildStockQueriesForHeading('Quy trình tuyển chọn và đào tạo nhân sự', $pillarArticle);
+        $this->assertStringContainsString('training', $queriesTraining[0]);
+    }
 }
