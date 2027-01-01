@@ -57,6 +57,15 @@ class OutlineAgent extends BaseAgent
         $systemPrompt .= "\n\n".app(GoogleSeoPolicyService::class)->outlinePolicyBlock();
 
         $userPrompt = $promptData['user_prompt'];
+
+        // Khóa ngân sách số mục H2/H3 theo đúng target_word_count để bài rơi gọn trong trần độ dài (tránh sinh 8 H2 + 14 H3 khiến bài luôn vượt 2.100 từ)
+        $budgetHint = $targetWordCount <= 1500
+            ? 'NGÂN SÁCH CẤU TRÚC BẮT BUỘC: tối đa 4 mục H2 nội dung chính + 1 H2 CTA + 1 H2 FAQ (tổng <= 6 H2), tối đa 6 tiểu mục H3 nội dung.'
+            : ($targetWordCount <= 2200
+                ? 'NGÂN SÁCH CẤU TRÚC BẮT BUỘC (cho mục tiêu ~'.$targetWordCount.' từ): ĐÚNG 4–5 mục H2 nội dung chính (không kể H2 CTA kết bài và H2 FAQ), tổng cộng tối đa 6–9 tiểu mục H3 trong thân bài (mỗi H2 trọng tâm tối đa 2 H3) và 3–4 câu hỏi FAQ. BẮT BUỘC ít nhất 1 tiêu đề H2 trọng tâm chứa NGUYÊN CỤM từ khóa chính "'.$keyword.'".'
+                : 'NGÂN SÁCH CẤU TRÚC BẮT BUỘC: 5–7 mục H2 nội dung chính, 8–12 tiểu mục H3, và bắt buộc ít nhất 1 H2 trọng tâm chứa NGUYÊN CỤM từ khóa chính "'.$keyword.'".');
+        $userPrompt .= "\n\n".$budgetHint;
+
         if ($strategyBlock !== '') {
             $userPrompt .= "\n\n".$strategyBlock;
         }
@@ -123,7 +132,7 @@ class OutlineAgent extends BaseAgent
             }
         }
 
-        $parsed = $this->normalizeOutline($parsed, $keyword, $strategyAnalysis);
+        $parsed = $this->normalizeOutline($parsed, $keyword, $strategyAnalysis, $targetWordCount);
 
         if (empty($parsed['h1'])) {
             return AgentResultDTO::failure($this->getType(), 'Outline validation failed: Missing h1');
@@ -143,7 +152,7 @@ class OutlineAgent extends BaseAgent
     /**
      * @param  array<string, mixed>  $strategyAnalysis
      */
-    protected function normalizeOutline(array $outline, string $keyword, array $strategyAnalysis = []): array
+    protected function normalizeOutline(array $outline, string $keyword, array $strategyAnalysis = [], int $targetWordCount = 1800): array
     {
         if (array_is_list($outline)) {
             $outline = ['sections' => $outline];
@@ -152,20 +161,66 @@ class OutlineAgent extends BaseAgent
         $sections = $outline['sections'] ?? [];
 
         if (is_array($sections)) {
-            $outline['sections'] = array_values(array_map(function ($section) {
+            $outline['sections'] = array_values(array_map(function ($section) use ($targetWordCount) {
                 if (is_string($section)) {
                     return ['heading' => $section, 'points' => []];
                 }
 
                 if (is_array($section)) {
+                    $points = array_values((array) ($section['points'] ?? $section['bullets'] ?? $section['subheadings'] ?? []));
+                    // Giới hạn tối đa 2–3 ý con/mục cho bài <= 2.200 từ để tránh phình độ dài vượt trần
+                    if ($targetWordCount <= 2200 && count($points) > 3) {
+                        $points = array_slice($points, 0, 3);
+                    }
+
                     return [
                         'heading' => (string) ($section['heading'] ?? $section['title'] ?? $section['h2'] ?? 'Mục nội dung'),
-                        'points' => array_values((array) ($section['points'] ?? $section['bullets'] ?? $section['subheadings'] ?? [])),
+                        'points' => $points,
                     ];
                 }
 
                 return ['heading' => 'Mục nội dung', 'points' => []];
             }, $sections));
+
+            // Đảm bảo chắc chắn có ít nhất 1 thẻ H2 trọng tâm chứa NGUYÊN CỤM từ khóa chính (100% đa ngành, chuẩn hóa địa danh)
+            $cleanKw = trim($keyword);
+            if ($cleanKw !== '' && ! empty($outline['sections'])) {
+                $hasKwInH2 = false;
+                foreach ($outline['sections'] as $sec) {
+                    if (\App\Services\SEO\KeywordNormalizer::containsKeyword((string) ($sec['heading'] ?? ''), $cleanKw)) {
+                        $hasKwInH2 = true;
+                        break;
+                    }
+                }
+
+                if (! $hasKwInH2) {
+                    // Chọn H2 nội dung trọng tâm (ưu tiên H2 thứ 2, tránh FAQ / Kết luận) để lồng từ khóa tự nhiên
+                    $targetIdx = null;
+                    foreach ($outline['sections'] as $idx => $sec) {
+                        $h = mb_strtolower((string) ($sec['heading'] ?? ''), 'UTF-8');
+                        if (preg_match('/câu\s+hỏi|faq|kết\s+luận|nguồn\s+tham\s+khảo/u', $h)) {
+                            continue;
+                        }
+                        if ($idx === 1) {
+                            $targetIdx = $idx;
+                            break;
+                        }
+                        if ($targetIdx === null) {
+                            $targetIdx = $idx;
+                        }
+                    }
+
+                    if ($targetIdx !== null) {
+                        $formattedKw = (string) preg_replace('/\btphcm\b/iu', 'TPHCM', $cleanKw);
+                        $formattedKw = (string) preg_replace('/\btp\.?\s*hcm\b/iu', 'TP.HCM', $formattedKw);
+                        $existingHeading = trim((string) ($outline['sections'][$targetIdx]['heading'] ?? ''));
+                        $firstChar = mb_strtoupper(mb_substr($formattedKw, 0, 1, 'UTF-8'), 'UTF-8').mb_substr($formattedKw, 1, null, 'UTF-8');
+                        $outline['sections'][$targetIdx]['heading'] = mb_strlen($existingHeading, 'UTF-8') <= 48
+                            ? $existingHeading.': '.$firstChar
+                            : $firstChar.' — Tiêu chí đánh giá cốt lõi';
+                    }
+                }
+            }
         }
 
         $h1 = trim((string) ($outline['h1'] ?? $outline['title'] ?? $keyword));

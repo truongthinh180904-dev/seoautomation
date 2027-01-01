@@ -180,7 +180,7 @@ class OptimizeInternalLinksJob implements ShouldBeUnique, ShouldQueue
                             }
                         }
 
-                        if (! empty($data['links_added'])) {
+                        if (! empty($data['links_added']) && ! empty($article->wordpress_site_id)) {
                             foreach ($data['links_added'] as $link) {
                                 InternalLink::firstOrCreate([
                                     'source_article_id' => $article->id,

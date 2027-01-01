@@ -199,10 +199,11 @@ class GeminiImageGenerationService
             return ['brand' => $brand, 'stock' => $stock, 'ai' => $ai];
         }
 
-        // Chế độ `stock` (0đ): trộn ảnh kho + Unsplash
+        // Chế độ `stock` (0đ): trộn ảnh kho + Stock; khi kho ảnh doanh nghiệp có >= 4 ảnh thật, giữ tối thiểu 2 ảnh kho xoay vòng thay vì đẩy gần hết sang ảnh Stock
         $brand = $this->computeBrandLibraryQuota($missing, 'stock', $brandLibraryCount);
         if ($brand > 1 && $effectiveFresh < $brand) {
-            $brand = max(1, $effectiveFresh);
+            $minBrandFloor = ($brandLibraryCount >= 4 && $missing >= 3) ? 2 : 1;
+            $brand = max($minBrandFloor, $effectiveFresh);
         }
 
         return [
@@ -616,11 +617,12 @@ class GeminiImageGenerationService
 
         // Nhận diện cụm loại dịch vụ để TRỪ ĐIỂM ảnh lệch ngữ cảnh (vd: bài chung cư không lấy ảnh khu công nghiệp khi còn ảnh tòa nhà/kiểm soát cổng)
         $serviceClusters = [
-            'chung_cu' => '/chung\s+cư|khu\s+dân\s+cư|căn\s+hộ|tòa\s+nhà|toa-nha/u',
+            'chung_cu' => '/chung\s+cư|khu\s+dân\s+cư|căn\s+hộ|chung-cu/u',
+            'van_phong' => '/văn\s+phòng|van-phong|cao\s+ốc|tòa\s+nhà|toa-nha/u',
             'nha_may_kcn' => '/nhà\s+máy|khu\s+công\s+nghiệp|khu-cong-nghiep|\bkcn\b|nhà\s+xưởng/u',
-            'kho_bai' => '/kho\s+bãi|kho-bai|bến\s+cảng/u',
-            'cong_truong' => '/công\s+trường|cong-truong/u',
-            'su_kien' => '/sự\s+kiện|su-kien/u',
+            'kho_bai' => '/kho\s+bãi|kho-bai|kho\s+hàng|bến\s+cảng|logistics/u',
+            'cong_truong' => '/công\s+trường|công\s+trình|xây\s+dựng|cong-truong|cong-trinh/u',
+            'su_kien' => '/sự\s+kiện|su-kien|hội\s+nghị|triển\s+lãm/u',
             'ngan_hang' => '/ngân\s+hàng|ngan-hang/u',
         ];
         $articleClusters = [];
@@ -698,10 +700,25 @@ class GeminiImageGenerationService
                 }
             }
 
+            $isAwardOrCert = (bool) preg_match('/giải\s+thưởng|giai-thuong|vinh\s+danh|award|trophy|chứng\s+nhận|chung-nhan|certificate/u', $searchable);
+            // Kiểm tra bài viết có mục H2 phù hợp với ảnh giải thưởng/uy tín hay không
+            $hasTrustH2Slot = false;
+            foreach ($unfilledSlots as $slotCheck) {
+                $slotHeadingLower = mb_strtolower((string) ($slotCheck['heading'] ?? ''), 'UTF-8');
+                if (preg_match('/uy\s+tín|cam\s+kết|pháp\s+lý|chất\s+lượng|năng\s+lực|giới\s+thiệu|thương\s+hiệu|hồ\s+sơ|hỗ\s+trợ/u', $slotHeadingLower)) {
+                    $hasTrustH2Slot = true;
+                    break;
+                }
+            }
+
             $usageCount = ($localPath !== '' ? ($usedElsewhereCounts['paths'][$localPath] ?? 0) : 0)
                 + ($sourceUrl !== '' ? ($usedElsewhereCounts['urls'][$sourceUrl] ?? 0) : 0);
             // Trừ điểm nhẹ theo số lần đã lặp ở các bài khác để tự động xoay vòng kho ảnh
             $rotationScore = $score - min(6, $usageCount * 2);
+            // Ảnh giải thưởng/vinh danh không được đứng đầu danh sách cho mục vận hành/thực trạng; trừ điểm nếu không có H2 uy tín/cam kết
+            if ($isAwardOrCert) {
+                $rotationScore += $hasTrustH2Slot ? -1 : -12;
+            }
 
             $scored[] = [
                 'idx' => $idx,
@@ -814,13 +831,14 @@ class GeminiImageGenerationService
         }
 
         $imgLower = mb_strtolower($imageSearchable, 'UTF-8');
+        $isAwardOrCert = (bool) preg_match('/giải\s+thưởng|giai-thuong|vinh\s+danh|award|trophy|chứng\s+nhận|chung-nhan|certificate/u', $imgLower);
         $imgTokens = array_values(array_unique(array_filter(
             preg_split('/[^\p{L}\p{N}]+/u', $imgLower) ?: [],
             static fn (string $t): bool => mb_strlen($t, 'UTF-8') >= 2
         )));
 
         $bestKey = array_key_first($unfilledSlots);
-        $bestScore = -1;
+        $bestScore = PHP_INT_MIN;
 
         foreach ($unfilledSlots as $k => $slot) {
             $hLower = mb_strtolower((string) ($slot['heading'] ?? ''), 'UTF-8');
@@ -830,15 +848,24 @@ class GeminiImageGenerationService
                     $score++;
                 }
             }
+            // Ảnh giải thưởng/chứng nhận CHỈ ưu tiên gắn vào H2 uy tín/cam kết/chất lượng/pháp lý — tuyệt đối tránh H2 thực trạng/rủi ro/bảng giá
+            if ($isAwardOrCert) {
+                if (preg_match('/uy\s+tín|cam\s+kết|chất\s+lượng|thương\s+hiệu|hỗ\s+trợ|năng\s+lực|pháp\s+lý|giới\s+thiệu/u', $hLower)) {
+                    $score += 14;
+                }
+                if (preg_match('/thực\s+trạng|rủi\s+ro|bảng\s+giá|chi\s+phí|ca\s+trực|trực\s+chốt|quy\s+trình|sự\s+cố/u', $hLower)) {
+                    $score -= 20;
+                }
+            }
             // Cộng thưởng khớp nhóm ngữ nghĩa đặc trưng (đào tạo/huấn luyện, trực chốt/giao ca/kiểm soát cổng, tòa nhà/mục tiêu)
-            if (preg_match('/đào\s+tạo|huấn\s+luyện|nhân\s+sự|tuyển/u', $hLower) && preg_match('/dao-tao|huan-luyen|đào\s+tạo|huấn\s+luyện/u', $imgLower)) {
-                $score += 8;
+            if (preg_match('/đào\s+tạo|huấn\s+luyện|nhân\s+sự|tuyển|tiêu\s+chuẩn|năng\s+lực/u', $hLower) && preg_match('/dao-tao|huan-luyen|đào\s+tạo|huấn\s+luyện/u', $imgLower)) {
+                $score += 10;
             }
-            if (preg_match('/trực\s+chốt|ca\s+trực|giao\s+ca|vận\s+hành|tuần\s+tra/u', $hLower) && preg_match('/truc-chot|trực\s+chốt|giao-ban|giao\s+ban|kiem-soat|kiểm\s+soát/u', $imgLower)) {
-                $score += 8;
+            if (preg_match('/trực\s+chốt|ca\s+trực|giao\s+ca|vận\s+hành|tuần\s+tra|triển\s+khai|sự\s+cố/u', $hLower) && preg_match('/truc-chot|trực\s+chốt|giao-ban|giao\s+ban|kiem-soat|kiểm\s+soát|huan-luyen/u', $imgLower)) {
+                $score += 10;
             }
-            if (preg_match('/thực\s+trạng|mục\s+tiêu|tòa\s+nhà|chung\s+cư/u', $hLower) && preg_match('/toa-nha|tòa\s+nhà|kiem-soat|kiểm\s+soát|kho-bai/u', $imgLower)) {
-                $score += 6;
+            if (preg_match('/thực\s+trạng|mục\s+tiêu|tòa\s+nhà|chung\s+cư|kho\s+bãi|nhà\s+máy|công\s+trình|công\s+trường/u', $hLower) && preg_match('/toa-nha|tòa\s+nhà|kiem-soat|kiểm\s+soát|kho-bai|pccc|khu-cong-nghiep/u', $imgLower)) {
+                $score += 8;
             }
 
             if ($score > $bestScore) {
@@ -1008,29 +1035,48 @@ class GeminiImageGenerationService
     public function buildStockQueriesForHeading(string $heading, Article $article): array
     {
         $hLower = mb_strtolower(trim($heading), 'UTF-8');
+        $articleTopic = mb_strtolower(trim((string) ($article->focus_keyword.' '.$article->title)), 'UTF-8');
         $queries = [];
 
+        // Xác định ngữ cảnh chủ thể cụ thể của bài viết (đa ngành, tránh kéo nhầm ảnh văn phòng sang công trường/nhà máy/kho bãi/sự kiện)
+        $subjectPrefix = '';
+        if (preg_match('/công\s+trình|công\s+trường|xây\s+dựng/u', $articleTopic)) {
+            $subjectPrefix = 'construction site';
+        } elseif (preg_match('/nhà\s+máy|khu\s+công\s+nghiệp|\bkcn\b|nhà\s+xưởng/u', $articleTopic)) {
+            $subjectPrefix = 'industrial factory plant';
+        } elseif (preg_match('/kho\s+bãi|kho\s+hàng|logistics|bến\s+cảng/u', $articleTopic)) {
+            $subjectPrefix = 'logistics warehouse';
+        } elseif (preg_match('/sự\s+kiện|hội\s+nghị|triển\s+lãm/u', $articleTopic)) {
+            $subjectPrefix = 'corporate conference event';
+        } elseif (preg_match('/chung\s+cư|căn\s+hộ|khu\s+dân\s+cư/u', $articleTopic)) {
+            $subjectPrefix = 'modern apartment residential building';
+        } elseif (preg_match('/tòa\s+nhà|văn\s+phòng|cao\s+ốc/u', $articleTopic)) {
+            $subjectPrefix = 'modern office building';
+        } elseif (preg_match('/nha\s+khoa|răng|implant|niềng/u', $articleTopic)) {
+            $subjectPrefix = 'dental clinic';
+        }
+
         if ($hLower !== '') {
-            if (preg_match('/pháp\s+lý|giấy\s+chứng\s+nhận|mã\s+số\s+thuế|giấy\s+phép|quy\s+định|luật/u', $hLower)) {
-                $queries[] = 'business contract document legal review';
-                $queries[] = 'legal document signing office desk';
+            if (preg_match('/thực\s+trạng|rủi\s+ro|mục\s+tiêu|đặc\s+thù/u', $hLower) && $subjectPrefix !== '') {
+                $queries[] = "{$subjectPrefix} exterior architecture daylight";
+                $queries[] = "{$subjectPrefix} workers operations";
+            } elseif (preg_match('/pháp\s+lý|giấy\s+chứng\s+nhận|mã\s+số\s+thuế|giấy\s+phép|quy\s+định|luật|tiêu\s+chuẩn/u', $hLower)) {
+                $queries[] = $subjectPrefix !== '' ? "{$subjectPrefix} safety inspection manager clipboard" : 'corporate compliance audit meeting desk';
+                $queries[] = 'business executive reviewing contract documents modern office';
             } elseif (preg_match('/tuyển\s+chọn|đào\s+tạo|huấn\s+luyện|nhân\s+sự|đội\s+ngũ/u', $hLower)) {
-                $queries[] = 'corporate employee training seminar workshop';
-                $queries[] = 'business team training presentation office';
-            } elseif (preg_match('/trực\s+chốt|ca\s+trực|giao\s+ca|camera|giám\s+sát|tuần\s+tra|sự\s+cố/u', $hLower)) {
-                $queries[] = 'security control room cctv monitor';
-                $queries[] = 'security officer surveillance patrol';
-            } elseif (preg_match('/khảo\s+sát|báo\s+giá|chi\s+phí|bảng\s+giá|ngân\s+sách|thay\s+thế/u', $hLower)) {
-                $queries[] = 'business consultation meeting financial planning';
-                $queries[] = 'corporate team consultation meeting laptop';
-            } elseif (preg_match('/ký\s+hợp\s+đồng|hợp\s+đồng|kiểm\s+tra\s+thực\s+tế|kinh\s+nghiệm|đánh\s+giá/u', $hLower)) {
-                $queries[] = 'business contract signing handshake agreement';
-                $queries[] = 'checklist inspection audit clipboard office';
-            } elseif (preg_match('/thực\s+trạng|mục\s+tiêu|tòa\s+nhà|chung\s+cư|văn\s+phòng|khu\s+công\s+nghiệp/u', $hLower)) {
-                $queries[] = 'modern corporate office tower lobby';
-                $queries[] = 'commercial building architecture security entrance';
-            } elseif (preg_match('/bắt\s+đầu\s+từ\s+đâu|lựa\s+chọn|tổng\s+kết|phương\s+án/u', $hLower)) {
-                $queries[] = 'business strategy meeting executive decision';
+                $queries[] = $subjectPrefix !== '' ? "{$subjectPrefix} team safety briefing" : 'corporate team training workshop seminar';
+                $queries[] = 'professional safety training briefing team';
+            } elseif (preg_match('/trực\s+chốt|ca\s+trực|giao\s+ca|camera|giám\s+sát|tuần\s+tra|sự\s+cố|triển\s+khai/u', $hLower)) {
+                if (preg_match('/camera|giám\s+sát/u', $hLower)) {
+                    $queries[] = 'cctv security surveillance camera monitor control center';
+                }
+                $queries[] = $subjectPrefix !== '' ? "{$subjectPrefix} entrance gate inspection safety" : 'security officer surveillance patrol entrance';
+            } elseif (preg_match('/khảo\s+sát|báo\s+giá|chi\s+phí|bảng\s+giá|ngân\s+sách|cam\s+kết|hỗ\s+trợ/u', $hLower)) {
+                $queries[] = 'business consultation financial planning meeting table';
+                $queries[] = 'corporate manager reviewing project proposal laptop';
+            } elseif (preg_match('/ký\s+hợp\s+đồng|hợp\s+đồng|kiểm\s+tra\s+thực\s+tế|kinh\s+nghiệm|đánh\s+giá|lựa\s+chọn|phương\s+án/u', $hLower)) {
+                $queries[] = $subjectPrefix !== '' ? "{$subjectPrefix} engineer manager site inspection" : 'business team strategy planning checklist office';
+                $queries[] = 'corporate project managers reviewing blueprint plan';
             }
         }
 
@@ -1128,10 +1174,34 @@ class GeminiImageGenerationService
         $text = mb_strtolower(trim((string) ($article->focus_keyword.' '.$article->title.' '.$article->website?->niche)), 'UTF-8');
 
         if (preg_match('/bảo\s+vệ|an\s+ninh|vệ\s+sĩ|tuần\s+tra/u', $text)) {
+            if (preg_match('/công\s+trình|công\s+trường|xây\s+dựng/u', $text)) {
+                return [
+                    'construction site building safety helmet inspection',
+                    'construction project engineer site management',
+                ];
+            }
+            if (preg_match('/nhà\s+máy|khu\s+công\s+nghiệp|\bkcn\b|nhà\s+xưởng/u', $text)) {
+                return [
+                    'industrial manufacturing factory exterior logistics',
+                    'industrial plant safety inspection engineer',
+                ];
+            }
+            if (preg_match('/kho\s+bãi|kho\s+hàng|logistics/u', $text)) {
+                return [
+                    'logistics warehouse storage aisles forklift',
+                    'warehouse inventory inspection manager',
+                ];
+            }
+            if (preg_match('/sự\s+kiện|hội\s+nghị/u', $text)) {
+                return [
+                    'corporate conference hall event crowd management',
+                    'business event registration lobby guests',
+                ];
+            }
+
             return [
-                'office building security surveillance',
-                'commercial building access control lobby',
-                'business contract signing corporate office',
+                'modern commercial building exterior architecture',
+                'corporate team consultation meeting office',
             ];
         }
 

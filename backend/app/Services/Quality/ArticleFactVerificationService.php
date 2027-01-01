@@ -850,7 +850,7 @@ class ArticleFactVerificationService
 
             $uniqueSources[$normKey] = [
                 'url' => $url,
-                'title' => $title,
+                'title' => $this->resolveDescriptiveReferenceTitle($title, $domain, $url, (string) ($fact->claim_text ?? '')),
                 'domain' => $domain,
                 'tier' => $tier,
             ];
@@ -869,8 +869,8 @@ class ArticleFactVerificationService
             $safeUrl = e($src['url']);
             $safeTitle = e($src['title']);
             $safeDomain = e($src['domain']);
-            $label = mb_strtolower($src['title'], 'UTF-8') === mb_strtolower($src['domain'], 'UTF-8')
-                ? $safeDomain
+            $label = str_contains(mb_strtolower($src['title'], 'UTF-8'), mb_strtolower($src['domain'], 'UTF-8'))
+                ? $safeTitle
                 : "{$safeTitle} ({$safeDomain})";
             $itemsHtml[] = "<li><a href=\"{$safeUrl}\" target=\"_blank\" rel=\"noopener noreferrer\">{$label}</a></li>";
         }
@@ -885,6 +885,63 @@ class ArticleFactVerificationService
         }
 
         return trim($cleaned.$refBlock);
+    }
+
+    /**
+     * Xây dựng nhãn nguồn tham khảo có nghĩa (tên cơ quan / văn bản pháp luật) thay vì in trần mỗi tên miền như `phapluat.gov.vn`.
+     */
+    protected function resolveDescriptiveReferenceTitle(string $rawTitle, string $domain, string $url, string $claimText = ''): string
+    {
+        $cleanTitle = trim($rawTitle);
+        $lowerTitle = mb_strtolower($cleanTitle, 'UTF-8');
+        $lowerDomain = mb_strtolower(trim($domain), 'UTF-8');
+
+        // Nếu đã có tiêu đề mô tả rõ (không trùng tên miền và đủ dài) -> giữ nguyên
+        if ($cleanTitle !== '' && $lowerTitle !== $lowerDomain && ! str_starts_with($lowerTitle, 'http') && mb_strlen($cleanTitle, 'UTF-8') >= 12) {
+            return $cleanTitle;
+        }
+
+        // Bảng ánh xạ cơ quan chính thống phổ biến (đa ngành)
+        $agencyMap = [
+            'phapluat.gov.vn' => 'Cổng Pháp luật Quốc gia — Văn bản quy phạm pháp luật tham chiếu',
+            'vbpl.vn' => 'Cơ sở dữ liệu Quốc gia về Văn bản pháp luật',
+            'chinhphu.vn' => 'Cổng Thông tin điện tử Chính phủ',
+            'vanban.chinhphu.vn' => 'Hệ thống Văn bản Chính phủ',
+            'thuvienphapluat.vn' => 'Hệ thống Văn bản Pháp luật Việt Nam',
+            'hepza.hochiminhcity.gov.vn' => 'Ban Quản lý các Khu chế xuất và Công nghiệp TP.HCM (HEPZA)',
+            'hcmcpv.org.vn' => 'Trang tin điện tử Đảng bộ TP.HCM',
+            'moh.gov.vn' => 'Cổng Thông tin điện tử Bộ Y tế',
+            'moc.gov.vn' => 'Cổng Thông tin điện tử Bộ Xây dựng',
+            'bocongan.gov.vn' => 'Cổng Thông tin điện tử Bộ Công an',
+        ];
+
+        $agency = null;
+        foreach ($agencyMap as $domKey => $label) {
+            if ($lowerDomain === $domKey || str_ends_with($lowerDomain, '.'.$domKey)) {
+                $agency = $label;
+                break;
+            }
+        }
+
+        // Nếu trong claim có số hiệu văn bản cụ thể (Luật / Nghị định / Thông tư / Quyết định) -> trích làm tiêu đề cực chuẩn
+        if ($claimText !== '' && preg_match('/((?:Luật|Nghị\s+định|Thông\s+tư|Quyết\s+định)\s+[^.;,\n]{6,85})/iu', $claimText, $m)) {
+            $docLabel = trim($m[1]);
+            if ($agency !== null) {
+                return "{$agency} — {$docLabel}";
+            }
+
+            return "Văn bản tham chiếu: {$docLabel}";
+        }
+
+        if ($agency !== null) {
+            return $agency;
+        }
+
+        if (str_ends_with($lowerDomain, '.gov.vn')) {
+            return "Cổng thông tin cơ quan nhà nước ({$domain})";
+        }
+
+        return "Tài liệu tham khảo chính thức — {$domain}";
     }
 
     /**

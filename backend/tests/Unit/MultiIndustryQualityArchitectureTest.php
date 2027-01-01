@@ -114,4 +114,74 @@ HTML;
         $this->assertLessThanOrEqual(60, $len);
         $this->assertStringNotContainsString('Bảng giá', $res['seo_title']);
     }
+
+    public function test_award_brand_image_matches_trust_h2_instead_of_problem_h2(): void
+    {
+        $service = app(\App\Services\Media\GeminiImageGenerationService::class);
+        $method = new \ReflectionMethod($service, 'claimBestMatchingH2Slot');
+        $method->setAccessible(true);
+
+        $slots = [
+            ['h2_index' => 0, 'heading' => 'Thực trạng rủi ro an ninh công trường xây dựng'],
+            ['h2_index' => 1, 'heading' => 'Quy trình trực chốt và tuần tra ca đêm'],
+            ['h2_index' => 2, 'heading' => 'Cam kết chất lượng dịch vụ và uy tín thương hiệu'],
+        ];
+
+        $chosen = $method->invokeArgs($service, [&$slots, 'Lễ vinh danh giải thưởng Top 10 Thương Hiệu Xuất Sắc giai-thuong-top-10.webp']);
+        $this->assertSame(2, $chosen['h2_index']);
+    }
+
+    public function test_construction_article_builds_construction_stock_queries_not_office_queries(): void
+    {
+        $service = app(\App\Services\Media\GeminiImageGenerationService::class);
+        $article = new \App\Models\Article([
+            'focus_keyword' => 'dịch vụ bảo vệ công trình xây dựng tại tphcm',
+            'title' => 'Dịch vụ bảo vệ công trình xây dựng tại TPHCM',
+        ]);
+
+        $queries = $service->buildStockQueriesForHeading('Thực trạng rủi ro an ninh tại các công trình xây dựng', $article);
+        $this->assertNotEmpty($queries);
+        $this->assertStringContainsString('construction site', strtolower($queries[0]));
+        $this->assertNotContains('office building security surveillance', $queries);
+    }
+
+    public function test_outline_normalizer_guarantees_focus_keyword_in_at_least_one_h2(): void
+    {
+        $agent = app(\App\Agents\OutlineAgent::class);
+        $method = new \ReflectionMethod($agent, 'normalizeOutline');
+        $method->setAccessible(true);
+
+        $outline = $method->invoke($agent, [
+            'h1' => 'Dịch vụ bảo vệ công trình xây dựng tại TPHCM',
+            'sections' => [
+                ['heading' => 'Thực trạng rủi ro an ninh công trường', 'points' => ['Ý 1', 'Ý 2', 'Ý 3', 'Ý 4']],
+                ['heading' => 'Tiêu chuẩn pháp lý và năng lực đơn vị cung cấp', 'points' => ['Ý 1', 'Ý 2']],
+                ['heading' => 'Quy trình vận hành ca trực 24/7', 'points' => ['Ý 1', 'Ý 2']],
+            ],
+        ], 'dịch vụ bảo vệ công trình xây dựng tại tphcm', [], 2000);
+
+        $hasKwInH2 = false;
+        foreach ($outline['sections'] as $sec) {
+            if (KeywordNormalizer::containsKeyword($sec['heading'], 'dịch vụ bảo vệ công trình xây dựng tại tphcm')) {
+                $hasKwInH2 = true;
+            }
+        }
+        $this->assertTrue($hasKwInH2);
+        // Điểm con cho mục <= 2.200 từ được giới hạn tối đa 3
+        $this->assertLessThanOrEqual(3, count($outline['sections'][0]['points']));
+    }
+
+    public function test_reference_title_resolver_never_returns_bare_domain(): void
+    {
+        $service = app(\App\Services\Quality\ArticleFactVerificationService::class);
+        $method = new \ReflectionMethod($service, 'resolveDescriptiveReferenceTitle');
+        $method->setAccessible(true);
+
+        $title1 = $method->invoke($service, 'phapluat.gov.vn', 'phapluat.gov.vn', 'https://phapluat.gov.vn/legal-documents/185659', 'Nghị định số 37/2015/NĐ-CP quy định chi tiết về hợp đồng xây dựng.');
+        $this->assertNotSame('phapluat.gov.vn', $title1);
+        $this->assertStringContainsString('Cổng Pháp luật Quốc gia', $title1);
+
+        $title2 = $method->invoke($service, '', 'moh.gov.vn', 'https://moh.gov.vn/tin-tuc', '');
+        $this->assertStringContainsString('Bộ Y tế', $title2);
+    }
 }

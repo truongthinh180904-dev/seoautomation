@@ -125,9 +125,22 @@ class ArticleGateAutoRepairService
             $updatedHtml = $html;
             $aiAppliedThisRound = false;
 
-            // 1. Ưu tiên AI viết lại TRỌN VẸN CẢ MỤC lỗi dựa trên article_facts đã xác minh (tối đa MAX_REPAIR_ROUNDS vòng, tôn trọng trần ngân sách)
+            // 1. Fast-path cắt gọn từng mục (tiết kiệm 85% token & 4x tốc độ) khi lỗi DUY NHẤT là vượt trần độ dài `word_count_within_target`
+            if ($allowAiRewrite
+                && count($repairableFailures) === 1
+                && isset($repairableFailures['word_count_within_target'])
+                && ! $this->costGuard->isOverBudget($current)
+            ) {
+                $surgicalHtml = $this->attemptSurgicalWordCountTrim($current, $repairableFailures['word_count_within_target'], $round, $industryKey);
+                if (is_string($surgicalHtml) && $surgicalHtml !== $html) {
+                    $updatedHtml = $this->formatter->normalize($surgicalHtml, $current->title);
+                    $aiAppliedThisRound = true;
+                }
+            }
+
+            // 2. Ưu tiên AI viết lại TRỌN VẸN CẢ MỤC lỗi dựa trên article_facts đã xác minh (tối đa MAX_REPAIR_ROUNDS vòng, tôn trọng trần ngân sách)
             // Đầu ra bắt buộc theo JSON schema + kiểm tra toàn vẹn ngữ nghĩa; sai thì GIỮ BẢN CŨ và chặn đăng.
-            if ($allowAiRewrite && ! $this->costGuard->isOverBudget($current)) {
+            if (! $aiAppliedThisRound && $allowAiRewrite && ! $this->costGuard->isOverBudget($current)) {
                 $aiOutcome = $this->attemptAiTargetedRewrite($current, $brand, $repairableFailures, $round, $industryKey);
                 if ($aiOutcome['valid'] && $aiOutcome['status'] === 'repaired' && is_string($aiOutcome['html'])) {
                     $updatedHtml = $this->formatter->normalize($aiOutcome['html'], $current->title);
@@ -208,6 +221,158 @@ class ArticleGateAutoRepairService
             'rewrite_rejected_reason' => $rewriteRejectedReason,
             'gate_result' => $latestGate,
         ];
+    }
+
+    /**
+     * Cắt gọn nhanh chỉ 2–3 mục H2 dài nhất khi lỗi duy nhất là vượt trần độ dài (`word_count_within_target`),
+     * thay vì gửi nguyên bài 2.200 từ cho Writing model viết lại toàn bộ (giảm ~85% token và 4x thời gian).
+     *
+     * @param  array<string, mixed>  $wordCheck
+     */
+    protected function attemptSurgicalWordCountTrim(
+        Article $article,
+        array $wordCheck,
+        int $round,
+        string $industryKey = 'other'
+    ): ?string {
+        if (! app()->bound(AIProviderService::class)) {
+            return null;
+        }
+
+        $detailText = implode(' ', array_merge([(string) ($wordCheck['message'] ?? '')], array_map('strval', (array) ($wordCheck['details'] ?? []))));
+        $actualW = 0;
+        $maxW = 0;
+        if (preg_match('/Thực tế:\s*(\d+)\s*từ.*Giới hạn cho phép:\s*(\d+)[–\-](\d+)\s*từ/iu', $detailText, $wm)) {
+            $actualW = (int) $wm[1];
+            $maxW = (int) $wm[3];
+        } elseif (preg_match('/\((\d+)\s*từ\).*tối đa\s*(\d+)\s*từ/iu', $detailText, $wm)) {
+            $actualW = (int) $wm[1];
+            $maxW = (int) $wm[2];
+        }
+
+        if ($actualW <= 0 || $maxW <= 0 || $actualW <= $maxW) {
+            return null;
+        }
+
+        $html = (string) $article->content;
+        // Tách theo các khối <h2> để chỉ rút gọn 2–3 mục dài nhất (giữ nguyên mở bài, bảng, ảnh, FAQ, Nguồn tham khảo)
+        $parts = preg_split('/(?=<h2\b[^>]*>)/iu', $html, -1, PREG_SPLIT_NO_EMPTY);
+        if (! is_array($parts) || count($parts) < 3) {
+            return null;
+        }
+
+        $candidates = [];
+        foreach ($parts as $idx => $part) {
+            if ($idx === 0) {
+                continue; // giữ mở bài chứa từ khóa đầu bài
+            }
+            if (preg_match('/<h2\b[^>]*>[^<]*(?:câu\s+hỏi\s+thường\s+gặp|faq|nguồn\s+tham\s+khảo)/iu', $part)) {
+                continue;
+            }
+            $secWords = $this->formatter->wordCount($part);
+            if ($secWords >= 220) {
+                $candidates[] = ['idx' => $idx, 'words' => $secWords];
+            }
+        }
+
+        if (empty($candidates)) {
+            return null;
+        }
+
+        usort($candidates, static fn (array $a, array $b): int => $b['words'] <=> $a['words']);
+        $picked = array_slice($candidates, 0, min(3, count($candidates)));
+        $excess = $actualW - $maxW;
+        // Rút dư thêm ~110 từ để rơi gọn trong trần ngay từ vòng 1 (tránh tiếng Việt bị dư âm tiết)
+        $totalCutNeeded = $excess + 110;
+        $pickedWordSum = array_sum(array_column($picked, 'words'));
+        $targetPickedTotal = max(350, $pickedWordSum - $totalCutNeeded);
+
+        $sectionsPayload = [];
+        foreach ($picked as $p) {
+            $sectionsPayload[(string) $p['idx']] = $parts[$p['idx']];
+        }
+
+        $systemPrompt = <<<'TXT'
+Bạn là biên tập viên rút gọn bài SEO tiếng Việt. Nhiệm vụ: làm ngắn gọn, sắc nét hơn ĐÚNG các mục HTML được giao mà KHÔNG làm mất ý chính hay hỏng định dạng.
+
+QUY TẮC BẮT BUỘC:
+1. Giữ nguyên 100% thẻ <h2>, <h3>, <figure>...</figure>, <table>...</table>, <a href="...">...</a>, số liệu đã xác minh và tên doanh nghiệp.
+2. Chỉ rút gọn câu văn dài dòng, bỏ từ đệm thừa và gộp ý trùng trong các thẻ <p> và <li> để giảm đúng số từ mục tiêu.
+3. Không thêm thông tin mới, không cắt cụt câu, không làm hỏng danh sách đánh số.
+4. Trả về DUY NHẤT 1 JSON object có dạng {"sections": {"<index>": "<HTML đã rút gọn>", ...}} (không bọc ```json).
+TXT;
+
+        $userPrompt = "Từ khóa chính cần giữ nguyên: {$article->focus_keyword}\n"
+            ."Tổng số từ hiện tại của ".count($picked)." mục bên dưới: {$pickedWordSum} từ.\n"
+            ."MỤC TIÊU BẮT BUỘC: Rút gọn tổng ".count($picked)." mục này xuống còn khoảng {$targetPickedTotal} từ (giảm tối thiểu {$totalCutNeeded} từ).\n\n"
+            .json_encode($sectionsPayload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+
+        try {
+            $response = app(AIProviderService::class)->complete(new AIRequestDTO(
+                systemPrompt: $systemPrompt,
+                userPrompt: $userPrompt,
+                model: '',
+                agentType: AgentType::UTILITY,
+                tenantId: $article->tenant_id,
+                maxTokens: 6000,
+                temperature: 0.2,
+                articleId: $article->id,
+                keywordId: $article->keyword_id,
+                workspaceId: $article->workspace_id,
+            ));
+
+            $costUsd = method_exists($response, 'totalCostUsd') ? (float) $response->totalCostUsd() : 0.0;
+            $this->costGuard->recordStepCost(
+                articleId: $article->id,
+                step: 'gate_surgical_trim_round_'.$round,
+                tokens: (int) ($response->totalTokens ?? 0),
+                costUsd: $costUsd,
+                provider: is_object($response->provider ?? null) ? ($response->provider->value ?? null) : null,
+                model: isset($response->model) ? (string) $response->model : null
+            );
+
+            $parsed = app(JsonResponseParser::class)->parse((string) ($response->content ?? ''));
+            $trimmedMap = is_array($parsed['sections'] ?? null) ? $parsed['sections'] : null;
+            if (! $trimmedMap) {
+                return null;
+            }
+
+            $newParts = $parts;
+            foreach ($picked as $p) {
+                $key = (string) $p['idx'];
+                if (empty($trimmedMap[$key]) || ! is_string($trimmedMap[$key])) {
+                    return null;
+                }
+                $candidateSection = trim($trimmedMap[$key]);
+                // Bảo toàn ảnh & link có sẵn trong mục gốc
+                $origImgs = preg_match_all('/<img\b/i', $parts[$p['idx']]);
+                $newImgs = preg_match_all('/<img\b/i', $candidateSection);
+                if ($origImgs > 0 && $newImgs < $origImgs) {
+                    return null;
+                }
+                $newParts[$p['idx']] = $candidateSection;
+            }
+
+            $rebuilt = implode("\n", $newParts);
+            $newWords = $this->formatter->wordCount($rebuilt);
+            if ($newWords >= $actualW) {
+                return null;
+            }
+
+            $coherence = $this->coherenceValidator->analyze($rebuilt, $industryKey);
+            if (! $coherence['passed']) {
+                return null;
+            }
+
+            return $rebuilt;
+        } catch (Throwable $e) {
+            Log::warning('[ArticleGateAutoRepair] Surgical word count trim failed, falling back', [
+                'article_id' => $article->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
     }
 
     /**

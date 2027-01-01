@@ -33,6 +33,7 @@ class StockImageSearchService
         'beach', 'bikini', 'vacation', 'pizza', 'burger', 'dessert', 'selfie',
         'graffiti', 'tattoo', 'baby', 'toddler', 'rolling chair', 'rolling chairs', 'rolling chars',
         'shrine', 'temple', 'pagoda', 'sales value', 'sales chart', 'hotel lobby', 'german law',
+        'rubber stamp', 'card reader', 'concrete wall', 'bearded', 'baseball cap', 'home office',
     ];
 
     /**
